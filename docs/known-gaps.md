@@ -53,3 +53,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | N1 | Nobody can turn off only some kinds of notifications. | Stop watching the page or space. Mentions always arrive. |
 | N1 | The number on the bell is up to a minute old. | It is also looked up whenever another page opens. |
 | N1 | Someone who watches a space hears of a page's edits by programs, too. | Several edits by one account are one notification until it is read. |
+| I6 | The report of a check or import is in English. | The rest of the page is in every language. |
+| I6 | An upload that breaks off starts again from the beginning. | Put large exports into the folder on the server. |
+| I6 | "Stop" waits until the export has been read. | It then ends before the next page. |
+| I6 | Uploading needs a folder with hard links, which some network drives and FAT don't have. | Put the file into the folder on the server. |

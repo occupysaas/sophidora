@@ -199,6 +199,33 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ImportRunState.
+const (
+	Done    ImportRunState = "done"
+	Failed  ImportRunState = "failed"
+	Running ImportRunState = "running"
+	Stopped ImportRunState = "stopped"
+	Waiting ImportRunState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ImportRunState enum.
+func (e ImportRunState) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Failed:
+		return true
+	case Running:
+		return true
+	case Stopped:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InlineCommentResolutionStatus.
 const (
 	InlineCommentResolutionStatusDangling InlineCommentResolutionStatus = "dangling"
@@ -1507,6 +1534,56 @@ type HealthStatus string
 // Id A number, written as text.
 type Id = string
 
+// ImportFile defines model for ImportFile.
+type ImportFile struct {
+	ModifiedAt time.Time `json:"modifiedAt"`
+	Name       string    `json:"name"`
+	Size       int64     `json:"size"`
+}
+
+// ImportFileName defines model for ImportFileName.
+type ImportFileName struct {
+	// Name It has a number if the name was taken.
+	Name string `json:"name"`
+}
+
+// ImportRun defines model for ImportRun.
+type ImportRun struct {
+	CreatedAt  time.Time  `json:"createdAt"`
+	File       string     `json:"file"`
+	FinishedAt *time.Time `json:"finishedAt"`
+
+	// Id A number, written as text.
+	Id Id `json:"id"`
+
+	// Importing If not, it only checks the export.
+	Importing bool `json:"importing"`
+
+	// Pages 0 while the export is read.
+	Pages     int `json:"pages"`
+	PagesDone int `json:"pagesDone"`
+
+	// Report What it says so far, in English.
+	Report   string         `json:"report"`
+	State    ImportRunState `json:"state"`
+	Stopping bool           `json:"stopping"`
+}
+
+// ImportRunState defines model for ImportRun.State.
+type ImportRunState string
+
+// ImportStart defines model for ImportStart.
+type ImportStart struct {
+	File      string `json:"file"`
+	Importing bool   `json:"importing"`
+
+	// OwnerId Who gets the spaces. The person who asks if it is left out.
+	OwnerId *string `json:"ownerId,omitempty"`
+
+	// Versions How many versions of each page to bring. 0 for all.
+	Versions *int `json:"versions,omitempty"`
+}
+
 // ImportedPeople defines model for ImportedPeople.
 type ImportedPeople struct {
 	UnderscoreLinks ListLinks        `json:"_links"`
@@ -1523,6 +1600,19 @@ type ImportedPerson struct {
 
 	// Versions How many versions of pages they wrote.
 	Versions int `json:"versions"`
+}
+
+// Imports defines model for Imports.
+type Imports struct {
+	// Enabled Whether the server has a folder for exports.
+	Enabled bool         `json:"enabled"`
+	Files   []ImportFile `json:"files"`
+
+	// Run The last check or import.
+	Run *ImportRun `json:"run"`
+
+	// UploadLimit The largest file to upload, in bytes. 0 if that is turned off.
+	UploadLimit int64 `json:"uploadLimit"`
 }
 
 // InlineComment defines model for InlineComment.
@@ -2238,6 +2328,11 @@ type GetImportedPeopleParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// UploadExportMultipartBody defines body for UploadExport for multipart/form-data ContentType.
+type UploadExportMultipartBody struct {
+	File []byte `json:"file"`
+}
+
 // SetNotificationSettingsJSONBody defines body for SetNotificationSettings for application/json ContentType.
 type SetNotificationSettingsJSONBody struct {
 	Email    *bool   `json:"email,omitempty"`
@@ -2651,6 +2746,12 @@ type RenameGroupJSONRequestBody = GroupName
 
 // MatchImportedPersonJSONRequestBody defines body for MatchImportedPerson for application/json ContentType.
 type MatchImportedPersonJSONRequestBody = PersonMatch
+
+// StartImportJSONRequestBody defines body for StartImport for application/json ContentType.
+type StartImportJSONRequestBody = ImportStart
+
+// UploadExportMultipartRequestBody defines body for UploadExport for multipart/form-data ContentType.
+type UploadExportMultipartRequestBody UploadExportMultipartBody
 
 // SetNotificationSettingsJSONRequestBody defines body for SetNotificationSettings for application/json ContentType.
 type SetNotificationSettingsJSONRequestBody SetNotificationSettingsJSONBody

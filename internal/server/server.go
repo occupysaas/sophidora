@@ -35,6 +35,8 @@ type Config struct {
 	// links use the address of each request.
 	URL  string
 	OIDC auth.OIDCConfig
+	// Imports says where exports are.
+	Imports confluence.Service
 	// Email says whether email is set up.
 	Email bool
 	// Proxies are the networks of proxies whose X-Forwarded-For is true.
@@ -86,7 +88,8 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&notifications.Service{DB: c.DB, Origin: accounts.Origin, Email: c.Email}).Routes(mux, accounts)
 	(&links.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&search.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
-	(&confluence.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	c.Imports.DB, c.Imports.Origin = c.DB, accounts.Origin
+	c.Imports.Routes(mux, accounts)
 	files := c.Files
 	if files == nil {
 		files = &attachments.Service{DB: c.DB, Limit: 25 << 20}

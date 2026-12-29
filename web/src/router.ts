@@ -20,6 +20,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/spaces', meta: { title: 'nav.spaces' }, component: () => import('./spaces/SpacesPage.vue') },
   { path: '/search', meta: { title: 'search.title' }, component: () => import('./search/SearchPage.vue') },
   { path: '/groups', meta: { title: 'nav.groups', administrators: true }, component: () => import('./groups/GroupsPage.vue') },
+  { path: '/imports', meta: { title: 'imports.title', administrators: true }, component: () => import('./import/ImportsPage.vue') },
   { path: '/imported-people', meta: { title: 'nav.importedPeople', administrators: true }, component: () => import('./import/PeoplePage.vue') },
 ]
 

@@ -20,8 +20,14 @@ docker compose run --rm sophidora add-user -email you@example.com -name "Your na
 Then open <http://127.0.0.1:8080>. `docker compose run --rm sophidora help` lists
 the settings, including single sign-on and email.
 
-To see what of a Confluence space could move, export it as XML and check the
-file. This changes nothing:
+To move a Confluence space, export it as XML. Administrators can then upload, check and
+import the file on the page "Import from Confluence". An upload can have up to 2048 MiB:
+`SOPHIDORA_IMPORT_MB` changes that, and 0 turns uploads off. Larger files can be put into
+the folder that `SOPHIDORA_IMPORT_DIR` names, which is a volume with Compose. Without that
+setting, nobody can import on the site. The folder also holds the temporary files of an
+import, and exports stay in it until someone deletes them there.
+
+The same works with commands. This checks a file and changes nothing:
 
 ```bash
 docker compose run --rm --no-deps -v ./export.zip:/export.zip:ro sophidora check-export -file /export.zip

@@ -41,8 +41,14 @@ type slowBody struct {
 	ended bool
 }
 
+// end is when the next part must have arrived. Dividing first keeps the number
+// small enough for files of many gigabytes.
+func (b *slowBody) end() time.Time {
+	return b.until.Add(b.bytes * (time.Second / 1024))
+}
+
 func (b *slowBody) Read(p []byte) (int, error) {
-	until := b.until.Add(b.bytes * time.Second / 1024)
+	until := b.end()
 	_ = b.conn.SetReadDeadline(until)
 	_ = b.conn.SetWriteDeadline(until.Add(answer))
 	n, err := b.ReadCloser.Read(p)

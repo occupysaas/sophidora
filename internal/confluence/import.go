@@ -34,6 +34,8 @@ type ImportOptions struct {
 	Owner string
 	// Versions is how many versions of each page to bring, from the newest. 0 is all.
 	Versions int
+	// Progress hears how many pages are done, of all in the export. It can be nil.
+	Progress func(done, all int)
 }
 
 var errImported = errors.New("it was imported before")
@@ -46,7 +48,18 @@ func (e *Export) Import(ctx context.Context, db *pgxpool.Pool, o ImportOptions, 
 	before := e.Notes
 	e.Notes = nil
 	defer func() { e.Notes = before }()
+	all, passed := 0, 0
 	for _, s := range e.Spaces {
+		all += len(s.Pages)
+	}
+	tell := o.Progress
+	for _, s := range e.Spaces {
+		if tell != nil {
+			start := passed
+			o.Progress = func(done, _ int) { tell(start+done, all) }
+			tell(start, all)
+		}
+		passed += len(s.Pages)
 		var done *importer
 		notes := e.Notes
 		err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) (err error) {
@@ -76,6 +89,9 @@ func (e *Export) Import(ctx context.Context, db *pgxpool.Pool, o ImportOptions, 
 			err = errors.New("another space here has this key")
 		}
 		failed = append(failed, fmt.Errorf("nothing of the space %q was imported: %w", s.Key, err))
+	}
+	if tell != nil {
+		tell(all, all)
 	}
 	var b strings.Builder
 	e.writeNotes(&b)
@@ -158,6 +174,9 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	for i, p := range s.Pages {
 		if err := im.page(ctx, p); err != nil {
 			return nil, fmt.Errorf("page %q: %w", p.Title, err)
+		}
+		if o.Progress != nil {
+			o.Progress(i+1, len(s.Pages))
 		}
 		if n := i + 1; n%1000 == 0 {
 			if _, err := fmt.Fprintf(w, "%q: %d of %d pages\n", s.Key, n, len(s.Pages)); err != nil {
