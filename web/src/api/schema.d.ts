@@ -866,7 +866,7 @@ export interface components {
             name?: string;
             description?: string;
             status?: components["schemas"]["SpaceStatus"];
-            /** @description Refused until spaces have pages (P2). */
+            /** @description A page in this space. */
             homepageId?: components["schemas"]["Id"];
             spaceOwnerId?: string;
         };
@@ -896,6 +896,7 @@ export interface components {
         PageCreate: {
             spaceId: components["schemas"]["Id"];
             /**
+             * @description Drafts are refused until P3.
              * @default current
              * @enum {string}
              */
@@ -908,7 +909,10 @@ export interface components {
         };
         PageUpdate: {
             id: components["schemas"]["Id"];
-            /** @enum {string} */
+            /**
+             * @description Drafts are refused until P3.
+             * @enum {string}
+             */
             status: "current" | "draft";
             title: string;
             /** @description Only the space that it is in. */
@@ -919,7 +923,10 @@ export interface components {
             version: components["schemas"]["VersionWrite"];
         };
         PageTitle: {
-            /** @enum {string} */
+            /**
+             * @description Drafts are refused until P3.
+             * @enum {string}
+             */
             status: "current" | "draft";
             title: string;
         };
@@ -1850,7 +1857,7 @@ export interface operations {
     createPage: {
         parameters: {
             query?: {
-                /** @description Only its author can see it. Comes with A2. */
+                /** @description Only its author can see it. Refused if true, until pages have restrictions (A2). */
                 private?: boolean;
                 /** @description At the top of the space. Not together with `parentId`. */
                 "root-level"?: boolean;
@@ -1926,8 +1933,9 @@ export interface operations {
             query?: {
                 /** @description Other formats get 400. */
                 "body-format"?: "storage";
+                /** @description Refused if true, until there are drafts (P3). */
                 "get-draft"?: boolean;
-                /** @description An earlier version. Comes with P3. */
+                /** @description An earlier version. */
                 version?: number;
             };
             header?: never;
@@ -2061,6 +2069,7 @@ export interface operations {
             query?: {
                 /** @description Delete a page in the trash for good. */
                 purge?: boolean;
+                /** @description Refused if true, until there are drafts (P3). */
                 draft?: boolean;
             };
             header?: never;

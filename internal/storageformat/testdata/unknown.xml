@@ -1,0 +1,9 @@
+<p data-x="1">Before <time datetime="2026-12-28"/> and <ac:placeholder ac:type="mention">who</ac:placeholder> <new:thing new:a="1">deep <b>text</b></new:thing></p>
+<div class="old"><p>In a box</p></div>
+<pre>  kept   as
+it is</pre>
+Loose text with <strong>bold</strong>
+<ac:future-block ac:mode="x"><ac:part>1</ac:part></ac:future-block>
+<ul><li>ok</li><ac:odd/></ul>
+<p>A paragraph<ul><li>with a list in it</li></ul></p>
+<p>After</p>

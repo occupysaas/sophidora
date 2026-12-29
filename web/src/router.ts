@@ -23,6 +23,7 @@ export const router = createRouter({
   routes: [
     ...navigation,
     { path: '/spaces/:key', meta: { title: 'space.title' }, component: () => import('./spaces/SpacePage.vue') },
+    { path: '/pages/:id', meta: { title: 'page.page' }, component: () => import('./pages/PagePage.vue') },
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },
     { path: '/sign-in', meta: { title: 'signIn.title', public: true }, component: SignInPage },
     { path: '/:path(.*)*', meta: { title: 'notFound.title' }, component: NotFoundPage },

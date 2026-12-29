@@ -1,0 +1,11 @@
+<ac:structured-macro ac:name="toc"><ac:parameter ac:name="maxLevel">2</ac:parameter></ac:structured-macro>
+<ac:structured-macro ac:name="note" ac:schema-version="1" ac:macro-id="0f0e"><ac:parameter ac:name="title">Mind &amp; body</ac:parameter><ac:parameter ac:name="icon">false</ac:parameter><ac:rich-text-body><p>Wear a <em>helmet</em></p><ac:structured-macro ac:name="expand"><ac:parameter ac:name="title">Why</ac:parameter><ac:rich-text-body><p>Heads break</p></ac:rich-text-body></ac:structured-macro></ac:rich-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="code"><ac:parameter ac:name="title">a.go</ac:parameter><ac:parameter ac:name="language">go</ac:parameter><ac:plain-text-body><![CDATA[if a < b && c {
+	x[y[0]]]]><![CDATA[> 1
+}]]></ac:plain-text-body></ac:structured-macro>
+<p>State: <ac:structured-macro ac:name="status"><ac:parameter ac:name="colour">Green</ac:parameter><ac:parameter ac:name="title">Ready</ac:parameter></ac:structured-macro> since May</p>
+<ac:structured-macro ac:name="children"><ac:parameter ac:name="page"><ac:link><ri:page ri:content-title="Home"/></ac:link></ac:parameter></ac:structured-macro>
+<ac:structured-macro ac:name="include"><ac:parameter ac:name=""><ac:link><ri:page ri:space-key="SHOP" ri:content-title="Hours"/></ac:link></ac:parameter></ac:structured-macro>
+<ac:macro ac:name="excerpt-include"><ac:parameter ac:name="nopanel">true</ac:parameter><ac:default-parameter>Hours</ac:default-parameter></ac:macro>
+<ac:structured-macro ac:name="acme-gantt"><ac:parameter ac:name="scale">week</ac:parameter><ac:plain-text-body><![CDATA[Plan <1>]]></ac:plain-text-body></ac:structured-macro>
+<ac:structured-macro ac:name="acme-frame"><ac:parameter ac:name="tint">blue</ac:parameter><ac:rich-text-body><p>Words inside a macro that nobody knows</p></ac:rich-text-body></ac:structured-macro>

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/pages"
 	"github.com/occupysaas/sophidora/internal/spaces"
 )
 
@@ -67,6 +68,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	accounts.Routes(mux)
 	accounts.PeopleRoutes(mux)
 	(&spaces.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	(&pages.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}

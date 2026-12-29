@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/pages"
 )
 
 const (
@@ -43,7 +44,7 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 var errMissing = httpapi.Fail(http.StatusNotFound, "The space was not found.")
 
 const columns = `s.id, s.key, s.name, s.description, s.type, s.status, replace(s.author_id::text, '-', ''),
-	replace(s.owner_id::text, '-', ''), s.created_at`
+	replace(s.owner_id::text, '-', ''), s.created_at, s.homepage_id::text`
 
 // space is one row. description is only sent if the request asks for it.
 type space struct {
@@ -54,7 +55,7 @@ type space struct {
 
 func (s *Service) scan(r *http.Request, row pgx.Row, more ...any) (space, error) {
 	var o space
-	err := row.Scan(append([]any{&o.id, &o.Key, &o.Name, &o.description, &o.Type, &o.Status, &o.AuthorId, &o.SpaceOwnerId, &o.CreatedAt}, more...)...)
+	err := row.Scan(append([]any{&o.id, &o.Key, &o.Name, &o.description, &o.Type, &o.Status, &o.AuthorId, &o.SpaceOwnerId, &o.CreatedAt, &o.HomepageId}, more...)...)
 	base := s.Origin(r)
 	o.Id = strconv.FormatInt(o.id, 10)
 	o.UnderscoreLinks = api.WebLinks{Base: &base, Webui: "/spaces/" + url.PathEscape(o.Key)}
@@ -184,8 +185,20 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	o, err := s.scan(r, s.DB.QueryRow(r.Context(), `INSERT INTO spaces AS s (key, name, description, author_id, owner_id)
-		VALUES ($1, $2, $3, $4, $4) RETURNING `+columns, body.Key, name, description, u.ID))
+	var o space
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		var id int64
+		err := tx.QueryRow(r.Context(), "INSERT INTO spaces (key, name, description, author_id, owner_id) VALUES ($1, $2, $3, $4, $4) RETURNING id",
+			body.Key, name, description, u.ID).Scan(&id)
+		if err != nil {
+			return err
+		}
+		if err := pages.AddHome(r.Context(), tx, id, name, u.ID); err != nil {
+			return err
+		}
+		o, err = s.scan(r, tx.QueryRow(r.Context(), "SELECT "+columns+" FROM spaces s WHERE s.id = $1", id))
+		return err
+	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "spaces_key" {
 		return httpapi.Invalid(map[string]string{"key": "Another space has this key."})
@@ -234,12 +247,13 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if owner != u.ID && !u.Administrator {
 			return httpapi.Fail(http.StatusForbidden, "Only the owner of the space or an administrator can change it.")
 		}
-		if err := checkUpdate(r.Context(), tx, &body); err != nil {
+		if err := checkUpdate(r.Context(), tx, id, &body); err != nil {
 			return err
 		}
 		o, err = s.scan(r, tx.QueryRow(r.Context(), `UPDATE spaces s SET name = coalesce($2, name), description = coalesce($3, description),
-			status = coalesce($4, status), owner_id = coalesce($5::uuid, owner_id) WHERE id = $1 RETURNING `+columns,
-			id, body.Name, body.Description, body.Status, body.SpaceOwnerId))
+			status = coalesce($4, status), owner_id = coalesce($5::uuid, owner_id),
+			homepage_id = coalesce($6::text::bigint, homepage_id) WHERE id = $1 RETURNING `+columns,
+			id, body.Name, body.Description, body.Status, body.SpaceOwnerId, body.HomepageId))
 		return err
 	})
 	if err != nil {
@@ -249,7 +263,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 	return nil
 }
 
-func checkUpdate(ctx context.Context, tx pgx.Tx, body *api.SpaceUpdate) error {
+func checkUpdate(ctx context.Context, tx pgx.Tx, id int64, body *api.SpaceUpdate) error {
 	problems := map[string]string{}
 	if body.Name != nil {
 		*body.Name = checkName(*body.Name, problems)
@@ -261,7 +275,15 @@ func checkUpdate(ctx context.Context, tx pgx.Tx, body *api.SpaceUpdate) error {
 		problems["status"] = "It must be current or archived."
 	}
 	if body.HomepageId != nil {
-		problems["homepageId"] = "Spaces have no pages yet."
+		var found bool
+		page, _ := httpapi.ParseID(*body.HomepageId)
+		err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pages WHERE id = $1 AND space_id = $2 AND status = 'current')", page, id).Scan(&found)
+		if err != nil {
+			return err
+		}
+		if !found {
+			problems["homepageId"] = "Choose a page in this space."
+		}
 	}
 	if body.SpaceOwnerId != nil {
 		var active bool

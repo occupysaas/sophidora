@@ -82,18 +82,28 @@ func JSON(w http.ResponseWriter, status int, body any) {
 
 // Read decodes the request body into a T.
 func Read[T any](w http.ResponseWriter, r *http.Request) (T, error) {
-	return read[T](w, r, false)
+	return read[T](w, r, maxBody, false)
 }
 
 // ReadKnown is Read for operations of Confluence's API. It refuses fields that T
 // doesn't have, because leaving one out could do something else than was asked.
 func ReadKnown[T any](w http.ResponseWriter, r *http.Request) (T, error) {
-	return read[T](w, r, true)
+	return read[T](w, r, maxBody, true)
 }
 
-func read[T any](w http.ResponseWriter, r *http.Request, known bool) (T, error) {
+// ReadUpTo is Read for larger bodies.
+func ReadUpTo[T any](w http.ResponseWriter, r *http.Request, most int64) (T, error) {
+	return read[T](w, r, most, false)
+}
+
+// ReadKnownUpTo is ReadKnown for larger bodies.
+func ReadKnownUpTo[T any](w http.ResponseWriter, r *http.Request, most int64) (T, error) {
+	return read[T](w, r, most, true)
+}
+
+func read[T any](w http.ResponseWriter, r *http.Request, most int64, known bool) (T, error) {
 	var body T
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, most))
 	if known {
 		decoder.DisallowUnknownFields()
 	}

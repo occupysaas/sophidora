@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { api, type Schemas } from '../api/client'
+import { nameOf } from '../app/people'
+import { useTreeStore } from '../stores/tree'
+import AppButton from '../ui/AppButton.vue'
+import ChoiceMenu from '../ui/ChoiceMenu.vue'
+import EmptyState from '../ui/EmptyState.vue'
+import LoadingSpinner from '../ui/LoadingSpinner.vue'
+import PageHeader from '../ui/PageHeader.vue'
+import DeleteDialog from './DeleteDialog.vue'
+import DocumentView from './DocumentView'
+import MoveDialog from './MoveDialog.vue'
+import TitleDialog from './TitleDialog.vue'
+
+const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const tree = useTreeStore()
+const page = ref<Schemas['Page']>()
+const document_ = ref<Schemas['PageDocument']>()
+const space = ref<Schemas['Space']>()
+const above = ref<Schemas['Page'][]>([])
+const editor = ref<string>()
+const state = ref<'loading' | 'missing' | 'failed' | 'done'>('loading')
+const asking = ref<'create' | 'copy' | 'rename'>('create')
+const titleOpen = ref(false)
+const moving = ref(false)
+const deleting = ref(false)
+
+let latest = 0
+async function load() {
+  const mine = ++latest
+  const id = String(route.params.id)
+  // Only when another page opens. After a change the old text stays until the new one is there.
+  if (page.value?.id !== id) state.value = 'loading'
+  if (!/^[1-9]\d{0,17}$/.test(id)) {
+    state.value = 'missing'
+    return
+  }
+  try {
+    const params = { path: { id } }
+    const [own, text, ancestors] = await Promise.all([
+      api.GET('/wiki/api/v2/pages/{id}', { params }),
+      api.GET('/api/sophidora/1/pages/{id}/document', { params }),
+      api.GET('/wiki/api/v2/pages/{id}/ancestors', { params: { ...params, query: { limit: 250 } } }),
+    ])
+    if (mine !== latest) return
+    if (own.response.status === 404) {
+      state.value = 'missing'
+      return
+    }
+    if (!own.data || !text.data || !ancestors.data) throw new Error()
+    const ids = ancestors.data.results.map((a) => a.id)
+    const [names, around, name] = await Promise.all([
+      ids.length ? api.GET('/wiki/api/v2/pages', { params: { query: { id: ids, limit: 250 } } }) : undefined,
+      api.GET('/wiki/api/v2/spaces/{id}', { params: { path: { id: own.data.spaceId } } }),
+      nameOf(own.data.version.authorId),
+    ])
+    if (mine !== latest) return
+    if (!around.data || (names && !names.data)) throw new Error()
+    page.value = own.data
+    document_.value = text.data
+    space.value = around.data
+    editor.value = name
+    // The home page usually has the name of the space, which is there already.
+    above.value = ids.filter((a) => a !== around.data.homepageId).flatMap((a) => names?.data?.results.find((p) => p.id === a) ?? [])
+    tree.show(around.data, id, ids)
+    state.value = 'done'
+  } catch {
+    if (mine === latest) state.value = 'failed'
+  }
+}
+watch(() => route.params.id, (id) => id !== undefined && load(), { immediate: true })
+onUnmounted(() => (tree.current = undefined))
+watch([page, locale], () => {
+  if (page.value) document.title = `${page.value.title} · Sophidora`
+}, { flush: 'post' })
+
+const changedOn = computed(() => page.value && new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(page.value.version.createdAt)))
+const isHome = computed(() => space.value?.homepageId === page.value?.id)
+const actions = computed(() => [
+  { value: 'rename' as const, label: t('page.rename') },
+  { value: 'move' as const, label: t('page.move') },
+  { value: 'copy' as const, label: t('page.copy') },
+  ...(isHome.value ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
+])
+function ask(action: 'create' | 'rename' | 'move' | 'copy' | 'delete') {
+  if (action === 'move') moving.value = true
+  else if (action === 'delete') deleting.value = true
+  else {
+    asking.value = action
+    titleOpen.value = true
+  }
+}
+function saved(result: Schemas['Page']) {
+  tree.changed()
+  if (result.id === page.value?.id) void load()
+  else void router.push(`/pages/${result.id}`)
+}
+function moved() {
+  tree.changed()
+  void load()
+}
+function deleted() {
+  tree.changed()
+  void router.push(page.value!.parentId ? `/pages/${page.value!.parentId}` : space.value!._links.webui)
+}
+</script>
+
+<template>
+  <nav v-if="state === 'done'" :aria-label="t('page.path')" class="mb-2">
+    <ol class="flex flex-wrap items-center text-sm text-muted">
+      <li class="flex min-h-8 items-center"><RouterLink :to="space!._links.webui" class="py-1 wrap-anywhere hover:underline"><bdi>{{ space!.name }}</bdi></RouterLink></li>
+      <li v-for="p in above" :key="p.id" class="flex min-h-8 items-center before:px-2 before:content-['/']"><RouterLink :to="`/pages/${p.id}`" class="py-1 wrap-anywhere hover:underline"><bdi>{{ p.title }}</bdi></RouterLink></li>
+    </ol>
+  </nav>
+  <PageHeader :title="state === 'done' ? page!.title : t(state === 'missing' ? 'notFound.title' : 'page.page')" :plain="state === 'done'">
+    <template v-if="state === 'done' && document_!.canEdit">
+      <AppButton @click="ask('create')">{{ t('page.create') }}</AppButton>
+      <ChoiceMenu icon="more" :label="t('page.more')" :options="actions" @choose="ask" />
+    </template>
+  </PageHeader>
+  <LoadingSpinner v-if="state === 'loading'" />
+  <EmptyState v-else-if="state === 'missing'" :title="t('notFound.text')"><AppButton to="/spaces">{{ t('home.open') }}</AppButton></EmptyState>
+  <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
+  <article v-else>
+    <p v-if="page!.status === 'trashed'" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ t('page.trashed') }}</p>
+    <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ changedOn }}</bdi></template></i18n-t></p>
+    <DocumentView v-if="document_!.document.content.length" :document="document_!.document" />
+    <EmptyState v-else :title="t('page.empty')" />
+    <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
+    <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />
+    <DeleteDialog v-model:open="deleting" :page="page!" @deleted="deleted" />
+  </article>
+</template>

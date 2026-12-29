@@ -736,7 +736,6 @@
       "get": {
         "operationId": "getSpacePages",
         "summary": "List the pages of a space",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
@@ -883,7 +882,6 @@
       "get": {
         "operationId": "getPages",
         "summary": "List pages",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
@@ -1024,13 +1022,12 @@
       "post": {
         "operationId": "createPage",
         "summary": "Create a page",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
             "name": "private",
             "in": "query",
-            "description": "Only its author can see it. Comes with A2.",
+            "description": "Only its author can see it. Refused if true, until pages have restrictions (A2).",
             "schema": {
               "type": "boolean",
               "default": false
@@ -1124,7 +1121,6 @@
       "get": {
         "operationId": "getPage",
         "summary": "Get a page",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
@@ -1152,12 +1148,13 @@
             "schema": {
               "type": "boolean",
               "default": false
-            }
+            },
+            "description": "Refused if true, until there are drafts (P3)."
           },
           {
             "name": "version",
             "in": "query",
-            "description": "An earlier version. Comes with P3.",
+            "description": "An earlier version.",
             "schema": {
               "type": "integer",
               "minimum": 1
@@ -1210,7 +1207,6 @@
       "put": {
         "operationId": "updatePage",
         "summary": "Change a page",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
@@ -1308,7 +1304,6 @@
       "delete": {
         "operationId": "deletePage",
         "summary": "Move a page to the trash, or delete it from there",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
@@ -1334,7 +1329,8 @@
             "schema": {
               "type": "boolean",
               "default": false
-            }
+            },
+            "description": "Refused if true, until there are drafts (P3)."
           }
         ],
         "responses": {
@@ -1388,7 +1384,6 @@
       "put": {
         "operationId": "updatePageTitle",
         "summary": "Rename a page",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
         "parameters": [
           {
@@ -1478,7 +1473,6 @@
       "get": {
         "operationId": "getPageChildren",
         "summary": "List the pages right below a page",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-children/",
         "parameters": [
           {
@@ -1564,7 +1558,6 @@
       "get": {
         "operationId": "getPageAncestors",
         "summary": "List the pages above a page, highest first",
-        "x-planned": "P2",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-ancestors/",
         "parameters": [
           {
@@ -3255,7 +3248,6 @@
       "get": {
         "operationId": "getTree",
         "summary": "List pages for the sidebar",
-        "x-planned": "P2",
         "parameters": [
           {
             "name": "id",
@@ -3348,7 +3340,6 @@
       "get": {
         "operationId": "getPageDocument",
         "summary": "Get a page to show or edit",
-        "x-planned": "P2",
         "parameters": [
           {
             "name": "id",
@@ -3405,7 +3396,6 @@
       "put": {
         "operationId": "savePageDocument",
         "summary": "Publish an edited page",
-        "x-planned": "P2",
         "parameters": [
           {
             "name": "id",
@@ -3504,7 +3494,6 @@
       "post": {
         "operationId": "movePage",
         "summary": "Move a page and what is below it",
-        "x-planned": "P2",
         "parameters": [
           {
             "name": "id",
@@ -3586,7 +3575,6 @@
       "post": {
         "operationId": "copyPage",
         "summary": "Copy a page",
-        "x-planned": "P2",
         "parameters": [
           {
             "name": "id",
@@ -4854,12 +4842,8 @@
             "$ref": "#/components/schemas/SpaceStatus"
           },
           "homepageId": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Id"
-              }
-            ],
-            "description": "Refused until spaces have pages (P2)."
+            "$ref": "#/components/schemas/Id",
+            "description": "A page in this space."
           },
           "spaceOwnerId": {
             "type": "string"
@@ -4986,12 +4970,14 @@
               "current",
               "draft"
             ],
-            "default": "current"
+            "default": "current",
+            "description": "Drafts are refused until P3."
           },
           "title": {
             "type": "string",
             "description": "Needed unless it is a draft.",
-            "maxLength": 255
+            "maxLength": 255,
+            "minLength": 1
           },
           "parentId": {
             "$ref": "#/components/schemas/Id",
@@ -5020,7 +5006,8 @@
             "enum": [
               "current",
               "draft"
-            ]
+            ],
+            "description": "Drafts are refused until P3."
           },
           "title": {
             "type": "string",
@@ -5057,7 +5044,8 @@
             "enum": [
               "current",
               "draft"
-            ]
+            ],
+            "description": "Drafts are refused until P3."
           },
           "title": {
             "type": "string",

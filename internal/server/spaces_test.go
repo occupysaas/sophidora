@@ -36,7 +36,7 @@ func TestSpaces(t *testing.T) {
 	mei := s.signIn("mei@example.com")
 	made := mei.want(201, "POST", spacesPath, `{"key":"Work","name":" Workshop ","description":{"representation":"plain","value":"Repairs"}}`)
 	id := made.at("id").(string)
-	for name, want := range map[string]any{"key": "Work", "name": "Workshop", "type": "global", "status": "current", "authorId": s.mei, "spaceOwnerId": s.mei, "homepageId": nil} {
+	for name, want := range map[string]any{"key": "Work", "name": "Workshop", "type": "global", "status": "current", "authorId": s.mei, "spaceOwnerId": s.mei} {
 		equal(t, name, made.at(name), want)
 	}
 	equal(t, "link", made.at("_links", "webui"), "/spaces/Work")
@@ -156,7 +156,7 @@ func TestUpdateSpace(t *testing.T) {
 	for body, field := range map[string]string{
 		`{"name":" "}`:                                        "name",
 		`{"status":"gone"}`:                                   "status",
-		`{"homepageId":"1"}`:                                  "homepageId",
+		`{"homepageId":"999"}`:                                "homepageId",
 		`{"spaceOwnerId":"nobody"}`:                           "spaceOwnerId",
 		`{"spaceOwnerId":"` + s.ada + `"}`:                    "spaceOwnerId",
 		`{"description":"` + strings.Repeat("a", 5001) + `"}`: "description",

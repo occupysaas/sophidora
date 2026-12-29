@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { nameOf } from '../app/people'
 import { useSessionStore } from '../stores/session'
+import { useTreeStore } from '../stores/tree'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
@@ -14,6 +15,7 @@ import SpaceDialog from './SpaceDialog.vue'
 const { t, locale } = useI18n()
 const route = useRoute()
 const session = useSessionStore()
+const tree = useTreeStore()
 const space = ref<Schemas['Space']>()
 const owner = ref<string>()
 const state = ref<'loading' | 'missing' | 'failed' | 'done'>('loading')
@@ -35,6 +37,7 @@ async function load() {
   if (mine !== latest) return
   space.value = found
   owner.value = name
+  if (found) tree.show(found)
   state.value = found ? 'done' : data ? 'missing' : 'failed'
 }
 watch(() => route.params.key, (key) => key !== undefined && load(), { immediate: true })
@@ -72,7 +75,7 @@ async function setStatus(status: Schemas['SpaceStatus']) {
       <div class="min-w-0"><dt class="text-muted">{{ t('space.key') }}</dt><dd class="font-bold wrap-anywhere"><bdi>{{ space!.key }}</bdi></dd></div>
       <div v-if="owner" class="min-w-0"><dt class="text-muted">{{ t('space.owner') }}</dt><dd class="font-bold wrap-anywhere"><bdi>{{ owner }}</bdi></dd></div>
     </dl>
-    <EmptyState :title="t('space.noPages')" />
+    <AppButton v-if="space!.homepageId" :to="`/pages/${space!.homepageId}`">{{ t('space.openHome') }}</AppButton>
     <SpaceDialog v-model:open="editing" :space="space" :owner="owner" @saved="load" />
   </template>
 </template>
