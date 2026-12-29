@@ -2,7 +2,7 @@
 
 Programs, and people who like to type, can search with a query instead of fields. The language is
 the part of Confluence's CQL that we know so far. Use it on the search page under "Query", or with
-`GET /api/sophidora/1/search?cql=…`.
+`GET /api/sophidora/1/search?cql=…`, and programs for Confluence with `GET /wiki/rest/api/search?cql=…`.
 
 ```
 type = page and label = "how-to" and lastmodified > now("-4w") order by title

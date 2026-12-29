@@ -38,7 +38,7 @@ func requests(space, page, home string) []request {
 	const v2, own = "/wiki/api/v2", "/api/sophidora/1"
 	doc := `{"type":"doc","content":[{"type":"paragraph"}]}`
 	words := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}`
-	p, o := v2+"/pages/"+page, own+"/pages/"+page
+	p, o, c := v2+"/pages/"+page, own+"/pages/"+page, "/wiki/rest/api/content/"+page
 	return []request{
 		{"getSpace", "view", "GET", v2 + "/spaces/" + space, ""},
 		{"getSpaceRights", "view", "GET", own + "/spaces/" + space + "/rights", ""},
@@ -66,6 +66,19 @@ func requests(space, page, home string) []request {
 		{"uploadAttachment", "edit", "POST", o + "/attachments", form("a.txt", "Text", "")},
 		{"getPageAttachments", "view", "GET", p + "/attachments", ""},
 		{"getPageFile", "view", "GET", o + "/file?name=a.txt", ""},
+		{"getPageLabels", "view", "GET", p + "/labels", ""},
+		{"getPageDescendants", "view", "GET", p + "/descendants", ""},
+		{"createPageProperty", "edit", "POST", p + "/properties", `{"key":"a","value":1}`},
+		{"getPageProperties", "view", "GET", p + "/properties", ""},
+		{"getPageProperty", "view", "GET", p + "/properties/1", ""},
+		{"updatePageProperty", "edit", "PUT", p + "/properties/1", `{"key":"a","value":2,"version":{"number":2}}`},
+		{"deletePageProperty", "edit", "DELETE", p + "/properties/1", ""},
+		{"putPageFile", "edit", "PUT", c + "/child/attachment", form("a.txt", "Text", "")},
+		{"addPageFile", "edit", "POST", c + "/child/attachment", form("b.txt", "Text", "")},
+		{"updatePageFile", "edit", "POST", c + "/child/attachment/1/data", form("c.txt", "Text", "")},
+		{"addPageLabels", "edit", "POST", c + "/label", `{"prefix":"global","name":"a/b"}`},
+		{"removePageLabel", "edit", "DELETE", c + "/label?name=a/b", ""},
+		{"removePageLabelByPath", "edit", "DELETE", c + "/label/a", ""},
 		{"createComment", "comment", "POST", o + "/comments", `{"kind":"footer","document":` + words + `}`},
 		{"getCommentThreads", "view", "GET", o + "/comments", ""},
 		{"getPageFooterComments", "view", "GET", p + "/footer-comments", ""},
@@ -104,7 +117,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 		covered[r.operation] = true
 		nobody.want(401, r.method, r.path, r.body)
 		refused := other.want(404, r.method, r.path, r.body)
-		missing := strings.NewReplacer("/spaces/"+space, "/spaces/999", "/pages/"+page, "/pages/999", `"id":"`+page, `"id":"999`)
+		missing := strings.NewReplacer("/spaces/"+space, "/spaces/999", "/pages/"+page, "/pages/999", "/content/"+page, "/content/999", `"id":"`+page, `"id":"999`)
 		equal(t, r.operation+" says no more than for a missing one", fmt.Sprint(refused.body), fmt.Sprint(other.want(404, r.method, missing.Replace(r.path), missing.Replace(r.body)).body))
 
 		if r.right != "view" {
@@ -146,7 +159,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 	}
 	for path, methods := range contract.Paths {
 		for _, o := range methods {
-			if o.Planned == nil && (strings.Contains(path, "/spaces/{id}") || strings.Contains(path, "/pages/{id}")) && !covered[o.OperationID] {
+			if o.Planned == nil && (strings.Contains(path, "/spaces/{id}") || strings.Contains(path, "/pages/{id}") || strings.Contains(path, "/content/{id}")) && o.OperationID != "downloadPageFile" && !covered[o.OperationID] {
 				t.Errorf("%s isn't tested here", o.OperationID)
 			}
 		}

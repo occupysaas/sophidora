@@ -159,6 +159,60 @@ function file(f: MockFile, number = f.versions.length): Schemas['Attachment'] {
   }
 }
 
+/** The page, if it isn't in the trash or the archive. */
+function changeable(state: State, id: string | undefined) {
+  const p = pageIn(state, id)
+  if (p.status !== 'current') throw new ApiError(400, 'The page is in the trash or the archive.')
+  return p
+}
+
+function relabel(p: MockPage, more: string[] = [], less: string[] = []) {
+  const clean = (field: string, names: string[]) => names.map((name) => {
+    const label = name.trim().toLowerCase()
+    if (!label || /[\s\p{Cc},:]/u.test(label)) throw invalid(field, 'A label has up to 255 characters, without spaces, commas and colons.')
+    return label
+  })
+  const [add, remove] = [clean('add', more), clean('remove', less)]
+  const labels = [...new Set([...(p.labels ?? []).filter((l) => !remove.includes(l)), ...add])].sort()
+  if (labels.length > 100 && add.length) throw invalid('add', 'A page can have at most 100 labels.')
+  return (p.labels = labels)
+}
+const labelsInUse = (state: State) => [...new Set(state.pages.filter((p) => p.status === 'current').flatMap((p) => p.labels ?? []))].sort()
+/** Another number than the server's, but always the same for a name. */
+const labelId = (name: string) => String([...name].reduce((n, c) => (n * 31 + c.codePointAt(0)!) % 1e9, 7))
+function labelList(c: Any, path: string, names: string[]) {
+  const all = !c.query.has('prefix') || values(c.query, 'prefix').includes('global') ? names : []
+  return part(c, path, sorted(c.query, all, { name: (l) => l }, 'name').map((name) => ({ id: labelId(name), prefix: 'global' as const, name })))
+}
+const propertyIn = (p: MockPage, id: string | undefined) => p.properties?.find((o) => o.id === id) ?? fail()
+
+/** Programs can write att before the number of a file. */
+const plain = (id: string | undefined) => id?.replace(/^att/, '')
+function onPage(state: State, params: Record<string, string>) {
+  const f = fileIn(state, plain(params.attachment))
+  return f.pageId === params.id && f.status === 'current' ? f : fail()
+}
+function files(c: Any, path: string, all: MockFile[]) {
+  const [type, name, status] = [c.query.get('mediaType'), c.query.get('filename'), c.query.has('status') ? values(c.query, 'status') : ['current']]
+  const found = all.filter((f) => status.includes(f.status)).map((f) => file(f)).filter((f) => (!type || f.mediaType === type) && (!name || f.title === name))
+  return part(c, path, sorted(c.query, found, { 'created-date': (f) => f.createdAt, 'modified-date': (f) => f.version.createdAt }), 50)
+}
+/** The server reads the file before this. */
+function addFile(state: State, page: string | undefined, form: FormData | undefined, to?: MockFile) {
+  const p = pageIn(state, page)
+  const [sent, comment] = [form?.get('file'), form?.get('comment')]
+  const data = sent instanceof File ? uploaded.get(sent) : undefined
+  if (!(sent instanceof File) || !data) throw invalid('file', 'Choose a file.')
+  let f = to ?? state.files.find((o) => o.pageId === p.id && o.status === 'current' && latest(o.versions).name === sent.name)
+  if (!f) state.files.push((f = { id: newId(state), pageId: p.id, status: 'current', versions: [] }))
+  f.versions.push({ name: to ? latest(to.versions).name : sent.name, type: sent.type || 'application/octet-stream', data, comment: typeof comment === 'string' ? comment : '', authorId: state.user!.id, createdAt: now() })
+  return f
+}
+function restFile(f: MockFile): Schemas['RestContents'] {
+  const { id, title, status, comment, mediaType, fileSize, version, webuiLink, downloadLink } = file(f)
+  return { results: [{ id, type: 'attachment', status, title, version: { number: version.number, when: version.createdAt, message: comment, minorEdit: false }, extensions: { mediaType, fileSize, comment }, _links: { webui: webuiLink, download: downloadLink } }], start: 0, limit: 1, size: 1, _links: {} }
+}
+
 /** The mock has no smaller copies of pictures. */
 function sent(f: MockFile, query: URLSearchParams) {
   const v = f.versions[Number(query.get('version') ?? f.versions.length) - 1] ?? fail()
@@ -547,20 +601,7 @@ export const handlers: Handlers = {
     delete p.draft
     return document(state, p)
   },
-  changeLabels: ({ state, params, body }) => {
-    const p = pageIn(state, params.id)
-    if (p.status !== 'current') throw new ApiError(400, 'The page is in the trash or the archive.')
-    const clean = (field: string, names: string[] = []) => names.map((name) => {
-      const label = name.trim().toLowerCase()
-      if (!label || /[\s\p{Cc},:]/u.test(label)) throw invalid(field, 'A label has up to 255 characters, without spaces, commas and colons.')
-      return label
-    })
-    const [add, remove] = [clean('add', body.add), clean('remove', body.remove)]
-    const labels = [...new Set([...(p.labels ?? []).filter((l) => !remove.includes(l)), ...add])].sort()
-    if (labels.length > 100 && add.length) throw invalid('add', 'A page can have at most 100 labels.')
-    p.labels = labels
-    return { labels }
-  },
+  changeLabels: ({ state, params, body }) => ({ labels: relabel(changeable(state, params.id), body.add, body.remove) }),
   getLabels: (c) => {
     const [text, spaceId] = [c.query.get('query')?.trim().toLowerCase() ?? '', c.query.get('spaceId')]
     const all = c.state.pages.filter((p) => p.status === 'current' && (!spaceId || p.spaceId === spaceId)).flatMap((p) => p.labels ?? [])
@@ -624,9 +665,7 @@ export const handlers: Handlers = {
 
   getPageAttachments: (c) => {
     const p = pageIn(c.state, c.params.id)
-    const [type, name, status] = [c.query.get('mediaType'), c.query.get('filename'), c.query.has('status') ? values(c.query, 'status') : ['current']]
-    const found = c.state.files.filter((f) => f.pageId === p.id && status.includes(f.status)).map((f) => file(f)).filter((f) => (!type || f.mediaType === type) && (!name || f.title === name))
-    return part(c, `${v2}/pages/${p.id}/attachments`, sorted(c.query, found, { 'created-date': (f) => f.createdAt, 'modified-date': (f) => f.version.createdAt }), 50)
+    return files(c, `${v2}/pages/${p.id}/attachments`, c.state.files.filter((f) => f.pageId === p.id))
   },
   getAttachment: ({ state, params, query }) => file(fileIn(state, params.id), query.has('version') ? Number(query.get('version')) : undefined),
   deleteAttachment: ({ state, params, query }) => {
@@ -636,17 +675,103 @@ export const handlers: Handlers = {
     else state.files = state.files.filter((o) => o !== f)
     return undefined
   },
-  // The server reads the file before it calls this.
-  uploadAttachment: ({ state, params, form }) => {
-    const p = pageIn(state, params.id)
-    const [sent, comment] = [form?.get('file'), form?.get('comment')]
-    const data = sent instanceof File ? uploaded.get(sent) : undefined
-    if (!(sent instanceof File) || !data) throw invalid('file', 'Choose a file.')
-    let f = state.files.find((o) => o.pageId === p.id && o.status === 'current' && latest(o.versions).name === sent.name)
-    if (!f) state.files.push((f = { id: newId(state), pageId: p.id, status: 'current', versions: [] }))
-    f.versions.push({ name: sent.name, type: sent.type || 'application/octet-stream', data, comment: typeof comment === 'string' ? comment : '', authorId: state.user!.id, createdAt: now() })
-    return file(f)
+  uploadAttachment: ({ state, params, form }) => file(addFile(state, params.id, form)),
+  getAttachments: (c) => files(c, `${v2}/attachments`, c.state.files.filter((f) => pageIn(c.state, f.pageId).status !== 'trashed')),
+  getCompatibleAttachmentVersions: (c) => {
+    const f = fileIn(c.state, plain(c.params.id))
+    const all = f.versions.map((_, i) => file(f, i + 1)).map(({ version, id, title }) => ({ ...version, attachment: { id, title } }))
+    return part(c, `${v2}/attachments/${f.id}/versions`, sorted(c.query, all, { 'modified-date': (v) => v.number }, '-modified-date'))
   },
+  getCompatibleAttachmentVersion: ({ state, params }) => {
+    const [f, number] = [fileIn(state, plain(params.id)), Number(params.number)]
+    return { ...file(f, number).version, ...(number > 1 && { prevVersion: number - 1 }), ...(number < f.versions.length && { nextVersion: number + 1 }) }
+  },
+  putPageFile: ({ state, params, form }) => restFile(addFile(state, params.id, form)),
+  addPageFile: ({ state, params, form }) => {
+    const sent = form?.get('file')
+    if (state.files.some((f) => f.pageId === params.id && f.status === 'current' && sent instanceof File && latest(f.versions).name === sent.name)) throw invalid('file', 'The page has a file with this name.')
+    return restFile(addFile(state, params.id, form))
+  },
+  updatePageFile: ({ state, params, form }) => restFile(addFile(state, params.id, form, onPage(state, params))),
+  downloadPageFile: ({ state, params, query }) => {
+    const f = onPage(state, params)
+    return new Response(null, { status: 302, headers: { Location: file(f, query.has('version') ? Number(query.get('version')) : undefined).downloadLink } })
+  },
+
+  getPageLabels: (c) => labelList(c, `${v2}/pages/${c.params.id}/labels`, pageIn(c.state, c.params.id).labels ?? []),
+  getContentLabels: (c) => {
+    const ids = values(c.query, 'label-id')
+    return labelList(c, `${v2}/labels`, labelsInUse(c.state).filter((name) => !ids.length || ids.includes(labelId(name))))
+  },
+  getLabelPages: (c) => {
+    const name = labelsInUse(c.state).find((l) => labelId(l) === c.params.id) ?? fail()
+    const spaces = values(c.query, 'space-id')
+    return pages(c, `${v2}/labels/${c.params.id}/pages`, c.state.pages.filter((p) => p.status === 'current' && p.labels?.includes(name) && (!spaces.length || spaces.includes(p.spaceId))))
+  },
+  addPageLabels: ({ state, params, body }) => {
+    const p = changeable(state, params.id)
+    const all = Array.isArray(body) ? body : [body]
+    if (all.some((l) => l.prefix !== 'global')) throw invalid('prefix', 'Only global labels are supported here.')
+    relabel(p, all.map((l) => l.name), [])
+    const results = p.labels!.map((name) => ({ id: labelId(name), prefix: 'global', name, label: name }))
+    return { results, start: 0, limit: 100, size: results.length, _links: {} }
+  },
+  removePageLabel: ({ state, params, query }) => void relabel(changeable(state, params.id), [], [query.get('name')!]) as undefined,
+  removePageLabelByPath: ({ state, params }) => void relabel(changeable(state, params.id), [], [params.label!]) as undefined,
+
+  getPageProperties: (c) => {
+    const [p, key] = [pageIn(c.state, c.params.id), c.query.get('key')]
+    return part(c, `${v2}/pages/${p.id}/properties`, sorted(c.query, (p.properties ?? []).filter((o) => key === null || o.key === key), { key: (o) => o.key }, 'key'))
+  },
+  createPageProperty: ({ state, params, body }) => {
+    const p = changeable(state, params.id)
+    if (p.properties?.some((o) => o.key === body.key)) throw invalid('key', 'The page has a property with this key.')
+    const made = { ...body, id: newId(state), version: { number: 1, authorId: state.user!.id, createdAt: now(), message: '', minorEdit: false } }
+    ;(p.properties ??= []).push(made)
+    return made
+  },
+  getPageProperty: ({ state, params }) => propertyIn(pageIn(state, params.id), params.property),
+  updatePageProperty: ({ state, params, body }) => {
+    const o = propertyIn(changeable(state, params.id), params.property)
+    if (o.key !== body.key) throw invalid('key', 'The key of a property can’t change.')
+    if (body.version.number !== o.version.number + 1) throw conflict()
+    return Object.assign(o, { value: body.value, version: { number: body.version.number, authorId: state.user!.id, createdAt: now(), message: body.version.message ?? '', minorEdit: false } })
+  },
+  deletePageProperty: ({ state, params }) => {
+    const p = changeable(state, params.id)
+    const gone = propertyIn(p, params.property)
+    p.properties = p.properties!.filter((o) => o !== gone)
+    return undefined
+  },
+  getPageDescendants: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const found: Schemas['Descendant'][] = []
+    let level = [p]
+    for (let depth = 1; depth <= Number(c.query.get('depth') ?? 2); depth++) {
+      level = level.flatMap((parent) => childrenOf(c.state, p.spaceId, parent.id))
+      found.push(...level.map((o, i) => ({ id: o.id, status: o.status, title: latest(o.versions).title, type: 'page' as const, parentId: o.parentId!, depth, childPosition: i })))
+    }
+    return part(c, `${v2}/pages/${p.id}/descendants`, found)
+  },
+  // Like our own search, the mock knows no query language here.
+  searchContent: (c) => {
+    const { state, query } = c
+    const cql = query.get('cql')!
+    if (cql.includes('nothing')) throw invalid('cql', 'Line 1, column 1: there is no field "nothing".')
+    const [limit, start] = [Math.min(Number(query.get('limit') ?? 25), 100), Number(query.get('cursor') ?? query.get('start') ?? 0)]
+    const all = state.pages.filter((p) => p.status === 'current')
+    const results = all.slice(start, start + limit).map((p): Schemas['RestSearchResult'] => {
+      const [v, s] = [latest(p.versions), spaceIn(state, p.spaceId)]
+      return {
+        content: { id: p.id, type: 'page', status: 'current', title: v.title, space: { key: s.key, name: s.name, type: 'global', status: s.status, _links: { webui: `/spaces/${s.key}` } }, version: { number: v.number, when: v.createdAt, message: v.message, minorEdit: false }, _links: { webui: `/pages/${p.id}` } },
+        title: v.title, excerpt: escape(plainText(v.doc.content).trim().slice(0, 240)), url: `/pages/${p.id}`, resultGlobalContainer: { title: s.name, displayUrl: `/spaces/${s.key}` }, breadcrumbs: [], entityType: 'content', iconCssClass: '', lastModified: v.createdAt, friendlyLastModified: v.createdAt.slice(0, 10), score: 0,
+      }
+    })
+    const next = new URLSearchParams(query)
+    next.set('cursor', String(start + limit))
+    return { results, start, limit, size: results.length, totalSize: all.length, cqlQuery: cql, searchDuration: 0, _links: { base: c.origin, context: '', ...(limit > 0 && start + limit < all.length && { next: `/wiki/rest/api/search?${next}` }) } }
+  },
+  getCurrentUser: ({ state }) => ({ type: 'known', accountId: state.user!.id, accountType: 'atlassian', email: state.user!.email, publicName: state.user!.name, displayName: state.user!.name, _links: {} }),
   downloadAttachment: ({ state, params, query }) => sent(fileIn(state, params.id), query),
   getPageFile: ({ state, params, query }) => sent(state.files.find((f) => f.pageId === params.id && f.status === 'current' && latest(f.versions).name === query.get('name')) ?? fail(), query),
   getAttachmentVersions: (c) => {

@@ -44,6 +44,7 @@ type Service struct {
 
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET "+auth.Path+"/search", accounts.Require(s.search))
+	mux.HandleFunc("GET /wiki/rest/api/search", accounts.Require(s.compatible))
 }
 
 // Run reads what changed every second until ctx ends. After an error it waits longer.

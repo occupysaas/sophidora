@@ -192,6 +192,44 @@ func order(sort []query.Sort) string {
 	return strings.Join(append(out, "e.id DESC"), ", ")
 }
 
+// asked is a query that is ready to run.
+type asked struct {
+	compiled
+	where string // from FROM to the last condition
+	sort  []query.Sort
+}
+
+func (s *Service) ask(u auth.User, text string, archived bool) (*asked, error) {
+	parsed, err := query.Parse(text, u.ID, time.Now())
+	a, condition := asked{compiled: compiled{args: []any{u.ID, archived}, me: u.ID}}, "true"
+	if err == nil {
+		a.sort = parsed.OrderBy
+		if parsed.Where != nil {
+			condition, err = a.compiled.where(parsed.Where, false)
+		}
+	}
+	if wrong, ok := errors.AsType[*query.Error](err); ok {
+		return nil, httpapi.Invalid(map[string]string{"cql": wrong.Error()})
+	}
+	a.where = tables + access.VisiblePage + " AND " + findable + "$2) AND (" + condition + ")"
+	return &a, err
+}
+
+// order returns how good a result is, if scored, and what to sort by.
+func (a *asked) order(scored bool) (score, sort string) {
+	score = "0"
+	if len(a.ranks) > 0 && (scored || len(a.sort) == 0) {
+		score = "ts_rank(e.words, " + a.arg(strings.Join(a.ranks, " | ")) + "::text::tsquery, 1)"
+	}
+	switch {
+	case len(a.sort) > 0:
+		return score, order(a.sort)
+	case len(a.ranks) > 0:
+		return score, score + " DESC, e.id DESC"
+	}
+	return score, order([]query.Sort{{Field: "lastmodified", Desc: true}})
+}
+
 // byQuery answers a search in the query language. Its lists can have any order, so a
 // cursor counts what came before.
 func (s *Service) byQuery(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -212,32 +250,16 @@ func (s *Service) byQuery(w http.ResponseWriter, r *http.Request, u auth.User) e
 	if err := q.Err(); err != nil {
 		return err
 	}
-	c, sort := compiled{args: []any{u.ID, archived}, me: u.ID}, ""
-	condition := "true"
-	parsed, err := query.Parse(text, u.ID, time.Now())
-	if err == nil && parsed.Where != nil {
-		condition, err = c.where(parsed.Where, false)
-	}
-	if wrong, ok := errors.AsType[*query.Error](err); ok {
-		return httpapi.Invalid(map[string]string{"cql": wrong.Error()})
-	}
+	a, err := s.ask(u, text, archived)
 	if err != nil {
 		return err
 	}
-	switch {
-	case len(parsed.OrderBy) > 0:
-		sort = order(parsed.OrderBy)
-	case len(c.ranks) > 0:
-		sort = "ts_rank(e.words, " + c.arg(strings.Join(c.ranks, " | ")) + "::text::tsquery, 1) DESC, e.id DESC"
-	default:
-		sort = order([]query.Sort{{Field: "lastmodified", Desc: true}})
-	}
-	rows, err := s.DB.Query(r.Context(), "SELECT "+columns+tables+access.VisiblePage+" AND "+findable+"$2) AND ("+condition+
-		") ORDER BY "+sort+" LIMIT "+c.arg(limit+1)+" OFFSET "+c.arg(offset), c.args...)
+	_, sort := a.order(false)
+	rows, err := s.DB.Query(r.Context(), "SELECT "+columns+a.where+" ORDER BY "+sort+" LIMIT "+a.arg(limit+1)+" OFFSET "+a.arg(offset), a.args...)
 	if err != nil {
 		return err
 	}
-	results, err := pgx.AppendRows([]result{}, rows, func(row pgx.CollectableRow) (result, error) { return read(row, c.wanted) })
+	results, err := pgx.AppendRows([]result{}, rows, func(row pgx.CollectableRow) (result, error) { return read(row, a.wanted) })
 	if err != nil {
 		return err
 	}

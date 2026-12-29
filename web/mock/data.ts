@@ -24,6 +24,7 @@ export interface MockPage {
   /** Pages that went to the trash or the archive together have the same. */
   removedAt?: string
   labels?: string[]
+  properties?: Schemas['ContentProperty'][]
   restriction?: Schemas['RestrictionLevel']
   restrictions?: Schemas['PageRestriction'][]
 }

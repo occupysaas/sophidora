@@ -12,6 +12,7 @@ import (
 // PeopleRoutes adds the operations that look people up.
 func (s *Service) PeopleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /wiki/api/v2/users-bulk", s.Require(s.getAccounts))
+	mux.HandleFunc("GET /wiki/rest/api/user/current", s.Require(s.current))
 	mux.HandleFunc("GET "+Path+"/people", s.Require(s.findPeople))
 }
 
@@ -44,6 +45,16 @@ func (s *Service) getAccounts(w http.ResponseWriter, r *http.Request, u User) er
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
+// current is the person who asks, for programs that want to know whose token it is.
+func (s *Service) current(w http.ResponseWriter, r *http.Request, u User) error {
+	if err := httpapi.ReadQuery(r).Err(); err != nil {
+		return err
+	}
+	base := s.Origin(r)
+	httpapi.JSON(w, http.StatusOK, api.RestUser{Type: "known", AccountId: u.ID, AccountType: "atlassian", Email: u.Email, PublicName: u.Name, DisplayName: u.Name, UnderscoreLinks: api.RestLinks{Base: &base}})
 	return nil
 }
 

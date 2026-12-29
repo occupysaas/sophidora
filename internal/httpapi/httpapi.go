@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -60,7 +62,23 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		known = Fail(http.StatusInternalServerError, "Something went wrong on the server.")
 	}
+	if strings.HasPrefix(r.URL.Path, "/wiki/rest/") {
+		// Version 1 of Confluence's API says what its errors look like. Programs
+		// often show only the message, so everything is in it.
+		message := known.Message
+		for _, name := range slices.Sorted(maps.Keys(known.Fields)) {
+			message += " " + name + ": " + known.Fields[name]
+		}
+		JSON(w, known.Status, restProblem{known.Status, message, known.Fields})
+		return
+	}
 	JSON(w, known.Status, problem{detail{known.Message, known.Fields}})
+}
+
+type restProblem struct {
+	StatusCode int               `json:"statusCode"`
+	Message    string            `json:"message"`
+	Data       map[string]string `json:"data"`
 }
 
 type problem struct {

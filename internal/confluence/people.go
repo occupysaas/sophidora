@@ -164,6 +164,7 @@ func become(ctx context.Context, tx pgx.Tx, from, to string) error {
 		"UPDATE pages SET owner_id = $2 WHERE owner_id = $1",
 		"UPDATE page_versions SET author_id = $2 WHERE author_id = $1",
 		"UPDATE attachment_versions SET author_id = $2 WHERE author_id = $1",
+		"UPDATE page_properties SET author_id = $2 WHERE author_id = $1",
 		"UPDATE comments SET author_id = $2 WHERE author_id = $1",
 		"UPDATE comments SET resolver_id = $2 WHERE resolver_id = $1",
 		"UPDATE imported_people SET user_id = $2 WHERE user_id = $1",
