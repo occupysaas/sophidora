@@ -14,7 +14,7 @@ import (
 const maxPage = 5 << 20
 
 // Report writes what is in an export, and what of it Sophidora can't take over.
-// It reads the newest version of every page as an import would.
+// It reads the newest version of every page as an import would. An import can follow.
 func (e *Export) Report(w io.Writer) error {
 	var b strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
@@ -99,21 +99,27 @@ func (e *Export) Report(w io.Writer) error {
 	}
 	table("Not read, by the name that Confluence uses", others)
 
-	if len(e.Notes) > 0 || e.Fixed > 0 {
-		line("\nWorth a look")
-		if e.Fixed > 0 {
-			count(e.Fixed, "broken characters, which were removed or replaced.")
-		}
-		for _, n := range e.Notes {
-			count(n.Count, n.Text)
-			for _, example := range n.Examples {
-				line("             %q", example)
-			}
-		}
+	if e.Fixed > 0 {
+		e.Notes = append(e.Notes, &Note{Text: "Broken characters, which were removed or replaced.", Count: e.Fixed})
+		e.Fixed = 0
 	}
-	line("\nThis only read the file. Nothing was imported.")
+	e.writeNotes(&b)
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+func (e *Export) writeNotes(b *strings.Builder) {
+	if len(e.Notes) == 0 {
+		return
+	}
+	e.sortNotes()
+	b.WriteString("\nWorth a look\n")
+	for _, n := range e.Notes {
+		fmt.Fprintf(b, "  %7d  %s\n", n.Count, n.Text)
+		for _, example := range n.Examples {
+			fmt.Fprintf(b, "             %q\n", example)
+		}
+	}
 }
 
 // look reads the text of a page as an import would.
@@ -127,7 +133,7 @@ func (e *Export) look(p *Page, macros, unknown map[string]int) error {
 		e.note("Pages in the old wiki markup. They arrive as plain text.", p.Title)
 		return nil
 	case text.Size > maxPage:
-		e.note("Pages with more than 5 MB of text, which is too much for Sophidora.", p.Title)
+		e.note("Pages with more than 5 MB of text. They are kept whole, but can't be edited in the app.", p.Title)
 		return nil
 	}
 	source, err := e.Read(text)

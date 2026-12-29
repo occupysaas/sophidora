@@ -36,3 +36,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 30 | 2026-12-29 | A2 | Hiding a page hides everything below it, whatever is set there. | Nobody has to wonder about a visible page below a hidden one. [Design](../superpowers/specs/2026-12-29-a2-page-restrictions-design.md) |
 | 31 | 2026-12-29 | A2 | A hidden page with pages below it can't be deleted. | They would move up and open. |
 | 32 | 2026-12-29 | A2 | The owner of a page and whoever administers the space see it despite a restriction. | Otherwise a page could be lost for everyone when people leave. |
+| 33 | 2026-12-29 | I2 | An import brings the whole history, unless `-versions` limits it. | What isn't brought is lost once Confluence is gone. [Design](../superpowers/specs/2026-12-29-i2-import-pages-design.md) |
+| 34 | 2026-12-29 | I2 | Imported spaces are private, and restricted pages closed, until someone opens them. | Permissions aren't imported yet, and a mistake here would show secrets. |
+| 35 | 2026-12-29 | I2 | A space is imported whole or not at all, and only once. | Running again after a failure makes no duplicates. |

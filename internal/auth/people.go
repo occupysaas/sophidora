@@ -26,7 +26,7 @@ func (s *Service) getAccounts(w http.ResponseWriter, r *http.Request, u User) er
 		return httpapi.Invalid(map[string]string{"accountIds": "Send 1 to 250 ids."})
 	}
 	// Only administrators see the email addresses of others.
-	rows, err := s.DB.Query(r.Context(), `SELECT replace(id::text, '-', ''), name, CASE WHEN $2 OR id = $3 THEN email ELSE '' END,
+	rows, err := s.DB.Query(r.Context(), `SELECT replace(id::text, '-', ''), name, CASE WHEN ($2 OR id = $3) AND email IS NOT NULL THEN email ELSE '' END,
 		CASE WHEN active THEN 'active' ELSE 'inactive' END
 		FROM users WHERE replace(id::text, '-', '') = ANY($1) ORDER BY id`, body.AccountIds, u.Administrator, u.ID)
 	if err != nil {

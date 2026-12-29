@@ -362,8 +362,6 @@ Worth a look
              "Broken"
         1  Pages without a text. They arrive empty.
              "None"
-
-This only read the file. Nothing was imported.
 `
 	if out.String() != want {
 		t.Errorf("report:\n%s\nwant:\n%s", out.String(), want)

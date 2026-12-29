@@ -132,11 +132,11 @@ func (s *Service) getVersion(w http.ResponseWriter, r *http.Request, u auth.User
 	}
 	v := p.version
 	answer := api.VersionDetails{Number: v.Number, AuthorId: v.AuthorId, CreatedAt: v.CreatedAt, Message: v.Message}
-	if before := number - 1; before > 0 {
-		answer.PrevVersion = &before
-	}
-	if after := number + 1; after <= p.latest {
-		answer.NextVersion = &after
+	// An imported page can lack some numbers.
+	err = s.DB.QueryRow(r.Context(), `SELECT max(number) FILTER (WHERE number < $2), min(number) FILTER (WHERE number > $2)
+		FROM page_versions WHERE page_id = $1`, id, number).Scan(&answer.PrevVersion, &answer.NextVersion)
+	if err != nil {
+		return err
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
@@ -168,7 +168,11 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, u auth.User) e
 		if p.status == "trashed" {
 			return errTrashed
 		}
-		if number > p.latest {
+		var there bool
+		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM page_versions WHERE page_id = $1 AND number = $2)", p.id, number).Scan(&there); err != nil {
+			return err
+		}
+		if !there {
 			return errVersion
 		}
 		if number == p.latest {

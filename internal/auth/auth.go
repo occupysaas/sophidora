@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http"
 	netmail "net/mail"
 	"net/netip"
@@ -148,6 +149,15 @@ func AddUser(ctx context.Context, db *pgxpool.Pool, u User, password string) (st
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == "users_email_key" {
 		return "", errors.New("another account uses this email address")
+	}
+	return id, err
+}
+
+// ActiveAccount finds the id of someone who can sign in.
+func ActiveAccount(ctx context.Context, db *pgxpool.Pool, email string) (id string, err error) {
+	err = db.QueryRow(ctx, "SELECT id::text FROM users WHERE email = lower($1) AND active", email).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = fmt.Errorf("no active account has the email address %q", email)
 	}
 	return id, err
 }
