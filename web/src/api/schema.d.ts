@@ -1098,6 +1098,11 @@ export interface components {
             version: components["schemas"]["Version"];
             document: components["schemas"]["Document"];
             canEdit: boolean;
+            /**
+             * Format: date-time
+             * @description When the person who asks last saved a draft of this page. Only in the answer to reading the newest version.
+             */
+            draftSavedAt?: string;
         };
         PageDocumentUpdate: {
             /** @description The version that was edited. If a newer one exists the answer is 409. */

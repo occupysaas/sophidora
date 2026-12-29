@@ -154,7 +154,7 @@ func (s *Service) versionDocument(w http.ResponseWriter, r *http.Request, _ auth
 	if err != nil {
 		return err
 	}
-	return answerDocument(w, p)
+	return answerDocument(w, p, nil)
 }
 
 // restore publishes an old version again, so the versions since then stay.

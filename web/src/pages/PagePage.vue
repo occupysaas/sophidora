@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
@@ -16,6 +16,9 @@ import DocumentView from './DocumentView'
 import MoveDialog from './MoveDialog.vue'
 import TitleDialog from './TitleDialog.vue'
 
+// The editor is large, and most people only read.
+const EditDialog = defineAsyncComponent(() => import('./EditDialog.vue'))
+
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -31,6 +34,12 @@ const titleOpen = ref(false)
 const moving = ref(false)
 const deleting = ref(false)
 const history = ref(false)
+const editing = ref(false)
+/** Stays when the dialog closes, which still has to save the draft. */
+const editorNeeded = ref(false)
+function edit() {
+  editorNeeded.value = editing.value = true
+}
 
 let latest = 0
 async function load() {
@@ -71,6 +80,11 @@ async function load() {
     above.value = ids.filter((a) => a !== around.data.homepageId).flatMap((a) => names?.data?.results.find((p) => p.id === a) ?? [])
     tree.show(around.data, id, ids)
     state.value = 'done'
+    // A new page opens in the editor.
+    if (route.query.edit !== undefined) {
+      void router.replace({ query: {} })
+      if (text.data.canEdit) edit()
+    }
   } catch {
     if (mine === latest) state.value = 'failed'
   }
@@ -81,7 +95,7 @@ watch([page, locale], () => {
   if (page.value) document.title = `${page.value.title} · Sophidora`
 }, { flush: 'post' })
 
-const changedOn = computed(() => page.value && new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(page.value.version.createdAt)))
+const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 const isHome = computed(() => space.value?.homepageId === page.value?.id)
 const actions = computed(() => [
   { value: 'history' as const, label: t('history.title') },
@@ -105,7 +119,7 @@ function ask(action: 'history' | 'create' | 'rename' | 'move' | 'copy' | 'delete
 function saved(result: Schemas['Page']) {
   tree.changed()
   if (result.id === page.value?.id) void load()
-  else void router.push(`/pages/${result.id}`)
+  else void router.push({ path: `/pages/${result.id}`, query: asking.value === 'create' ? { edit: '' } : {} })
 }
 function moved() {
   tree.changed()
@@ -126,6 +140,7 @@ function deleted() {
   </nav>
   <PageHeader :title="state === 'done' ? page!.title : t(state === 'missing' ? 'notFound.title' : 'page.page')" :plain="state === 'done'">
     <template v-if="state === 'done'">
+      <AppButton v-if="document_!.canEdit" @click="edit">{{ t('action.edit') }}</AppButton>
       <AppButton v-if="document_!.canEdit" @click="ask('create')">{{ t('page.create') }}</AppButton>
       <ChoiceMenu icon="more" :label="t('page.more')" :options="actions" @choose="ask" />
     </template>
@@ -135,9 +150,11 @@ function deleted() {
   <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   <article v-else>
     <p v-if="page!.status === 'trashed'" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ t('page.trashed') }}</p>
-    <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ changedOn }}</bdi></template></i18n-t></p>
+    <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ date(page!.version.createdAt) }}</bdi></template></i18n-t></p>
+    <p v-if="document_!.draftSavedAt && document_!.canEdit" class="mb-6 rounded bg-tag px-3 py-2">{{ t('page.draft', { date: date(document_!.draftSavedAt) }) }}</p>
     <DocumentView v-if="document_!.document.content.length" :document="document_!.document" />
     <EmptyState v-else :title="t('page.empty')" />
+    <EditDialog v-if="editorNeeded" :id="page!.id" :key="page!.id" v-model:open="editing" @published="moved" @closed="load" />
     <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
     <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />
     <HistoryDialog v-model:open="history" :page="page!" :can-edit="document_!.canEdit" @restored="moved" />

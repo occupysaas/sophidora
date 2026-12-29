@@ -86,6 +86,10 @@ func TestDrafts(t *testing.T) {
 	saved := mei.want(200, "PUT", path, draft(1, "", "Mine"))
 	equal(t, "title can be empty", saved.at("title"), "")
 	mei.want(200, "PUT", path, draft(1, "Pads", "Mine, longer"))
+	if mei.want(200, "GET", ownPages+id+"/document", "").at("draftSavedAt") == nil {
+		t.Error("the page doesn't say that she has a draft")
+	}
+	equal(t, "his page says nothing about it", ada.want(200, "GET", ownPages+id+"/document", "").at("draftSavedAt"), nil)
 
 	// Nobody else sees it, not even an administrator, and it is no version.
 	ada.want(404, "GET", path, "")

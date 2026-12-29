@@ -293,7 +293,10 @@ export const handlers: Handlers = {
   },
   // The nearest ones, so that asking again for the first of them gives the rest.
   getPageAncestors: ({ state, params, query }) => ({ results: above(state, pageIn(state, params.id)).slice(-Number(query.get('limit') ?? 25)).map((p) => ({ id: p.id, type: 'page' })) }),
-  getPageDocument: ({ state, params }) => document(pageIn(state, params.id)),
+  getPageDocument: ({ state, params }) => {
+    const p = pageIn(state, params.id)
+    return { ...document(p), ...(p.draft && { draftSavedAt: p.draft.savedAt }) }
+  },
   savePageDocument: ({ state, params, body }) => {
     const p = pageIn(state, params.id)
     if (body.basedOn !== latest(p.versions).number) throw conflict()

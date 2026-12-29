@@ -5666,6 +5666,11 @@
           },
           "canEdit": {
             "type": "boolean"
+          },
+          "draftSavedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the person who asks last saved a draft of this page. Only in the answer to reading the newest version."
           }
         }
       },

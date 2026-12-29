@@ -1252,6 +1252,9 @@ type PageDocument struct {
 	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
 	Document Document `json:"document"`
 
+	// DraftSavedAt When the person who asks last saved a draft of this page. Only in the answer to reading the newest version.
+	DraftSavedAt *time.Time `json:"draftSavedAt,omitempty"`
+
 	// Id A number, written as text.
 	Id Id `json:"id"`
 
