@@ -896,7 +896,7 @@ export interface components {
         PageCreate: {
             spaceId: components["schemas"]["Id"];
             /**
-             * @description Drafts are refused until P3.
+             * @description Pages that were never published are refused so far.
              * @default current
              * @enum {string}
              */
@@ -910,7 +910,7 @@ export interface components {
         PageUpdate: {
             id: components["schemas"]["Id"];
             /**
-             * @description Drafts are refused until P3.
+             * @description Pages that were never published are refused so far.
              * @enum {string}
              */
             status: "current" | "draft";
@@ -924,7 +924,7 @@ export interface components {
         };
         PageTitle: {
             /**
-             * @description Drafts are refused until P3.
+             * @description Pages that were never published are refused so far.
              * @enum {string}
              */
             status: "current" | "draft";
@@ -1933,7 +1933,7 @@ export interface operations {
             query?: {
                 /** @description Other formats get 400. */
                 "body-format"?: "storage";
-                /** @description Refused if true, until there are drafts (P3). */
+                /** @description Refused if true so far. */
                 "get-draft"?: boolean;
                 /** @description An earlier version. */
                 version?: number;
@@ -2069,7 +2069,7 @@ export interface operations {
             query?: {
                 /** @description Delete a page in the trash for good. */
                 purge?: boolean;
-                /** @description Refused if true, until there are drafts (P3). */
+                /** @description Refused if true so far. */
                 draft?: boolean;
             };
             header?: never;

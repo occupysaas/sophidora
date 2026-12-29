@@ -4,8 +4,9 @@ export type Part<T> = { results: T[]; _links: { next?: string } }
 export type CursorList<T> = ReturnType<typeof useCursorList<T>>
 
 /** A list that the server gives in parts. `load` gets one, and returns nothing
- * if that failed. Going back asks again with a cursor from before. */
-export function useCursorList<T>(load: (cursor: string | undefined) => Promise<Part<T> | undefined>) {
+ * if that failed. Going back asks again with a cursor from before. `heading` is
+ * what has the focus after that. */
+export function useCursorList<T>(load: (cursor: string | undefined) => Promise<Part<T> | undefined>, heading = () => document.querySelector<HTMLElement>('main h1')) {
   const items = shallowRef<T[]>([])
   const state = ref<'loading' | 'failed' | 'done'>('loading')
   // Where each part up to this one starts. The first has no cursor.
@@ -27,7 +28,7 @@ export function useCursorList<T>(load: (cursor: string | undefined) => Promise<P
   async function turn(to: (string | undefined)[]) {
     await show(to)
     await nextTick()
-    document.querySelector<HTMLElement>('main h1')?.focus()
+    heading()?.focus()
   }
   return reactive({
     items,

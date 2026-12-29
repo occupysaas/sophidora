@@ -8,8 +8,10 @@ export const people: Search = async (query, signal) => {
   return { options: data.results.slice(0, 20).map((p) => ({ value: p.id, label: p.name })), more: data.results.length > 20 }
 }
 
-/** Someone's name, also after they left. Nothing if it can't be found. */
-export async function nameOf(id: string) {
-  const { data } = await api.POST('/wiki/api/v2/users-bulk', { body: { accountIds: [id] } }).catch(() => ({ data: undefined }))
-  return data?.results[0]?.displayName
+/** The names of up to 250 people by their ids, also after they left. Those that
+ * can't be found are missing. */
+export async function namesOf(ids: string[]) {
+  const { data } = ids.length ? await api.POST('/wiki/api/v2/users-bulk', { body: { accountIds: [...new Set(ids)] } }).catch(() => ({ data: undefined })) : { data: undefined }
+  return new Map(data?.results.map((a) => [a.accountId, a.displayName]))
 }
+export const nameOf = async (id: string) => (await namesOf([id])).get(id)

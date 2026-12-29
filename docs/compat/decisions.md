@@ -23,3 +23,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 17 | 2026-12-28 | P2 | Children of a deleted page move up. A home page can't be deleted. | The public documentation says the first. Every space needs somewhere for new pages to go. |
 | 18 | 2026-12-28 | P2 | Renaming makes a new version. | The reference doesn't say. The history then shows who renamed it. |
 | 19 | 2026-12-28 | P2 | A list of pages with their text can have fewer pages than `limit`. | Up to 250 long pages wouldn't fit in memory. Programs follow `next` anyway. |
+| 20 | 2026-12-28 | P3 | Drafts don't expire. | They are someone's work, and there is at most one for each person and page. They go when they are published or thrown away, or when the page is deleted for good. |
+| 21 | 2026-12-28 | P3 | The history loads 25 versions at a time without their text. | The text of a version loads when it is chosen, so a large page's history opens as fast as a small one's. |
+| 22 | 2026-12-28 | P3 | Restoring makes a new version. If another page has the old title now, the page keeps its title. | Nothing is lost, and restoring always works. |

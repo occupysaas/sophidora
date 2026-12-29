@@ -12,8 +12,10 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F2 | If a proxy isn't named in `SOPHIDORA_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
 | F2 | Files and S3 storage weren't copied. | P4 copies them from Gidora, when there are pages to put them on. |
 | F2 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
-| F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference isn't a permitted source yet. | They ask for `storage`. Anything else gets 400. |
+| F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference is a permitted source since 2026-12-28, but nobody has built it yet. | They ask for `storage`. Anything else gets 400. |
 | P1 | Everyone who is signed in sees every space. | A1 adds permissions. Don't put anything confidential in a space before that. |
 | P2 | People can't write the text of a page in the app. | E1 brings the editor. Programs can write pages with the API. |
-| P2 | Drafts, private pages and Confluence's other values for `status` get 400. | P3 and A2. |
+| P2 | Pages that were never published, private pages and Confluence's other values for `status` get 400. | A2 for private pages. Drafts of published pages have an operation of their own. |
 | P2 | Nobody can bring a page back from the trash. | P5. It isn't lost: only its owner, the owner of the space and administrators can delete it for good. |
+| P3 | The app doesn't use drafts yet, and nobody can see there that someone else published first. | E1, with the editor. The operations are there and tested. |
+| P3 | Comparing shows words and says when only formatting changed, but not which formatting. | Later, if people miss it. The tab with the page shows how it looked. |
