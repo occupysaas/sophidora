@@ -189,9 +189,9 @@ func TestVersions(t *testing.T) {
 
 func TestTimes(t *testing.T) {
 	t.Parallel()
-	for source, want := range map[string]string{"source=cloud\n": "2025-07-02T03:04:05Z", "": "2025-07-02T01:04:05Z"} {
+	for source, want := range map[string]string{"source=cloud\n": "2026-01-02T03:04:05Z", "": "2026-01-02T02:04:05Z"} {
 		e := open(t, map[string]string{"exportDescriptor.properties": source + "exportType=space\nspaceKey=BIKE\ntimezoneId=Europe/Berlin\n",
-			"entities.xml": entities(space, page("10", "Home", value("lastModificationDate", "2025-07-02 03:04:05.678")))})
+			"entities.xml": entities(space, page("10", "Home"))})
 		equal(t, "time with "+source, e.Spaces[0].Pages[0].Newest().Created.UTC().Format("2006-01-02T15:04:05Z07:00"), want)
 	}
 }
