@@ -75,6 +75,18 @@ func TestNotifications(t *testing.T) {
 	ada.want(200, "PUT", ownSpaces+work+"/watch", `{"watching":false}`)
 	ada.readAll()
 
+	// A minor edit tells only whoever it mentions.
+	kim.readAll()
+	minor := func(number int, text string) {
+		mei.want(200, "PUT", "/wiki/api/v2/pages/"+brakes, fmt.Sprintf(`{"id":%q,"status":"current","title":"Brakes","body":{"representation":"storage","value":%q},"version":{"number":%d,"minorEdit":true,"message":null,"createdAt":null,"authorId":null}}`, brakes, text, number))
+	}
+	minor(6, "<p>six</p>")
+	equal(t, "a minor edit", kim.told(), "")
+	minor(7, `<p><ac:link><ri:user ri:account-id="`+strings.ReplaceAll(kimID, "-", "")+`" /></ac:link></p>`)
+	equal(t, "a mention in one", kim.told(), "Mei Tanaka mentioned Brakes")
+	equal(t, "shown", mei.want(200, "GET", "/wiki/api/v2/pages/"+brakes+"/versions?limit=1", "").at("results", 0, "minorEdit"), any(true))
+	mei.want(400, "PUT", "/wiki/api/v2/pages/"+brakes, `{"id":"`+brakes+`","status":"current","title":"Brakes","body":{"representation":"storage","value":""},"version":{"number":8,"createdAt":"2020-01-01T00:00:00Z"}}`)
+
 	// Mentions.
 	kim.readAll()
 	mei.says(tyres, mentionOf(strings.ReplaceAll(kimID, "-", "")))

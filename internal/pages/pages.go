@@ -99,7 +99,7 @@ type page struct {
 }
 
 const columns = `p.id, p.space_id, p.parent_id, p.status, p.place, p.version, replace(p.author_id::text, '-', ''), replace(p.owner_id::text, '-', ''),
-	p.created_at, p.modified_at, v.title, v.number, replace(v.author_id::text, '-', ''), v.created_at, v.message`
+	p.created_at, p.modified_at, v.title, v.number, replace(v.author_id::text, '-', ''), v.created_at, v.message, v.minor`
 
 // from needs a condition on v.number.
 const from = " FROM pages p JOIN page_versions v ON v.page_id = p.id AND v.number = "
@@ -107,7 +107,7 @@ const from = " FROM pages p JOIN page_versions v ON v.page_id = p.id AND v.numbe
 func scan(row pgx.Row, document bool) (*page, error) {
 	var p page
 	to := []any{&p.id, &p.space, &p.parent, &p.status, &p.place, &p.latest, &p.author, &p.owner, &p.created, &p.modified,
-		&p.title, &p.version.Number, &p.version.AuthorId, &p.version.CreatedAt, &p.version.Message}
+		&p.title, &p.version.Number, &p.version.AuthorId, &p.version.CreatedAt, &p.version.Message, &p.version.MinorEdit}
 	if document {
 		to = append(to, &p.document)
 	}
@@ -213,6 +213,16 @@ func (s *Service) answer(w http.ResponseWriter, r *http.Request, u auth.User, st
 	}
 	httpapi.JSON(w, status, out)
 	return nil
+}
+
+// written answers with a page that was just written, and its text. There is no
+// parameter to ask for that, and programs expect it.
+func (s *Service) written(w http.ResponseWriter, r *http.Request, u auth.User, id int64) error {
+	p, err := find(r.Context(), s.DB, u.ID, id, true, "")
+	if err != nil {
+		return err
+	}
+	return s.answer(w, r, u, http.StatusOK, p)
 }
 
 func (s *Service) get(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -465,7 +475,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return err
 	}
-	return s.answer(w, r, u, http.StatusOK, p)
+	return s.written(w, r, u, p.id)
 }
 
 // createDocument makes a page with a text from the editor, such as a template's.
@@ -559,7 +569,7 @@ func add(ctx context.Context, tx pgx.Tx, space int64, parent *int64, title strin
 	if err := links.Index(ctx, tx, id); err != nil {
 		return 0, err
 	}
-	return id, notifications.Published(ctx, tx, user, id)
+	return id, notifications.Published(ctx, tx, user, id, false)
 }
 
 // AddHome gives a new space its first page.
@@ -574,11 +584,11 @@ func AddHome(ctx context.Context, tx pgx.Tx, space int64, title, user string) er
 
 // publish adds a version to a locked page. Without a document it keeps the one it has.
 func publish(ctx context.Context, tx pgx.Tx, p *page, title string, doc *storageformat.Node, message, user string) error {
-	return publishFrom(ctx, tx, p, p.latest, title, doc, message, user)
+	return publishFrom(ctx, tx, p, p.latest, title, doc, message, false, user)
 }
 
 // publishFrom is publish with the document of version number, if there is no other.
-func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title string, doc *storageformat.Node, message, user string) error {
+func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title string, doc *storageformat.Node, message string, minor bool, user string) error {
 	doc, err := keepComments(ctx, tx, p, number, doc)
 	if err != nil {
 		return err
@@ -592,9 +602,9 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 		text := string(data)
 		document = &text
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id, message)
-		SELECT $1, $2::integer + 1, $3, coalesce($4::text::jsonb, document), $5, $6 FROM page_versions WHERE page_id = $1 AND number = $7`,
-		p.id, p.latest, title, document, user, message, number)
+	_, err = tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id, message, minor)
+		SELECT $1, $2::integer + 1, $3, coalesce($4::text::jsonb, document), $5, $6, $8 FROM page_versions WHERE page_id = $1 AND number = $7`,
+		p.id, p.latest, title, document, user, message, number, minor)
 	if err != nil {
 		return err
 	}
@@ -609,7 +619,7 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 	if err != nil {
 		return err
 	}
-	return notifications.Published(ctx, tx, user, p.id)
+	return notifications.Published(ctx, tx, user, p.id, minor)
 }
 
 // keepComments keeps the comments on their text when a page gets the document of
@@ -714,6 +724,9 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 		problems["status"] = "Only current pages can be changed yet."
 	}
 	title, message := checkTitle(body.Title, problems), checkMessage(body.Version.Message, problems)
+	if body.Version.CreatedAt != nil || body.Version.AuthorId != nil {
+		problems["version"] = "The server sets createdAt and authorId."
+	}
 	parent, err := optionalID("parentId", body.ParentId, problems)
 	if err != nil {
 		return err
@@ -758,12 +771,12 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 				return err
 			}
 		}
-		return publish(r.Context(), tx, p, title, doc, message, u.ID)
+		return publishFrom(r.Context(), tx, p, p.latest, title, doc, message, body.Version.MinorEdit != nil && *body.Version.MinorEdit, u.ID)
 	})
 	if err != nil {
 		return err
 	}
-	return s.answer(w, r, u, http.StatusOK, p)
+	return s.written(w, r, u, p.id)
 }
 
 func (s *Service) rename(w http.ResponseWriter, r *http.Request, u auth.User) error {

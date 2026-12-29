@@ -75,7 +75,7 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 	if body {
 		document = "document::text"
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT number, replace(author_id::text, '-', ''), created_at, message, title, `+document+` FROM page_versions
+	rows, err := s.DB.Query(r.Context(), `SELECT number, replace(author_id::text, '-', ''), created_at, message, minor, title, `+document+` FROM page_versions
 		WHERE page_id = $1 AND (NOT $2 OR number `+compare+` $3) ORDER BY number `+way+` LIMIT $4`, id, after != nil, start, limit+1)
 	if err != nil {
 		return err
@@ -88,7 +88,7 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 	for rows.Next() {
 		var v api.PageVersion
 		var doc []byte
-		if err := rows.Scan(&v.Number, &v.AuthorId, &v.CreatedAt, &v.Message, &v.Page.Title, &doc); err != nil {
+		if err := rows.Scan(&v.Number, &v.AuthorId, &v.CreatedAt, &v.Message, &v.MinorEdit, &v.Page.Title, &doc); err != nil {
 			return err
 		}
 		size += len(doc)
@@ -197,7 +197,7 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, u auth.User) e
 		if err != nil {
 			return err
 		}
-		return publishFrom(r.Context(), tx, p, number, title, nil, fmt.Sprintf("Restored version %d", number), u.ID)
+		return publishFrom(r.Context(), tx, p, number, title, nil, fmt.Sprintf("Restored version %d", number), false, u.ID)
 	})
 	if err != nil {
 		return err

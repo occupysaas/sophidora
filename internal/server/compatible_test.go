@@ -95,6 +95,20 @@ func TestCompatibleFiles(t *testing.T) {
 	mei.want(400, "POST", ownPages+page+"/attachments", minor("c.txt", "x", ""))
 	mei.want(400, "POST", files+"/x/data", minor("c.txt", "x", ""))
 
+	// What is known about a file. Its contents decide whether it is a picture.
+	about := func(status int, more string) reply {
+		return mei.want(status, "PUT", files+"/att"+id, `{"id":"`+id+`","type":"attachment","version":{"number":4}`+more+`}`)
+	}
+	r = about(200, `,"title":"a.txt","status":"current","metadata":{"mediaType":"text/csv","comment":"New"}`)
+	equal(t, "described", fmt.Sprint(r.at("extensions", "mediaType"), r.at("extensions", "comment"), r.at("version", "number")), "text/csvNew3")
+	equal(t, "nothing given", fmt.Sprint(about(200, "").at("extensions", "comment")), "New")
+	for _, more := range []string{`,"title":"b.txt"`, `,"metadata":{"mediaType":"image/png"}`, `,"metadata":{"mediaType":"x"}`, `,"status":"trashed"`, `,"container":{"id":"` + other + `"}`, `,"metadata":{"comment":"` + strings.Repeat("x", 1001) + `"}`} {
+		about(400, more)
+	}
+	mei.want(409, "PUT", files+"/"+id, `{"id":"`+id+`","type":"attachment","version":{"number":2}}`)
+	mei.want(400, "PUT", files+"/"+id, `{"id":"99","type":"attachment","version":{"number":3}}`)
+	mei.want(404, "PUT", restPage+other+"/child/attachment/"+id, `{"id":"`+id+`","type":"attachment","version":{"number":3}}`)
+
 	res, text := mei.fetch(files + "/att" + id + "/download")
 	equal(t, "contents", fmt.Sprint(res.StatusCode, text), "200Three")
 	_, text = mei.fetch(files + "/" + id + "/download?version=1")
@@ -157,6 +171,51 @@ func TestProperties(t *testing.T) {
 	mei.want(404, "GET", path+"/"+id, "")
 	s.exec("INSERT INTO page_properties (page_id, key, value, author_id) SELECT $1, 'n' || n, '1', author_id FROM pages, generate_series(1, 96) n WHERE id = $1", page)
 	mei.want(400, "POST", path, `{"key":"one more","value":1}`)
+}
+
+func TestFileProperties(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.addUser("kim@example.com", "Kim Lind", false)
+	mei, kim := s.signIn("mei@example.com"), s.signIn("kim@example.com")
+	work := mei.addSpace("WORK", "Workshop")
+	page := mei.addPage(work, "", "Brakes")
+	of := func(name string) string {
+		return v2Path + "/attachments/att" + mei.upload(201, page, name, "x", "").at("id").(string) + "/properties"
+	}
+	one, two, whole := of("a.txt"), of("b.txt"), v2Path+"/pages/"+page+"/properties"
+	// The page and each of its files have their own.
+	var ids []string
+	for _, path := range []string{one, two, whole} {
+		ids = append(ids, mei.want(200, "POST", path, `{"key":"sync","value":null}`).at("id").(string))
+		mei.want(400, "POST", path, `{"key":"sync","value":1}`)
+	}
+	for i, path := range []string{one, two, whole} {
+		equal(t, "its own", mei.all(path, "id"), ids[i])
+		mei.want(404, "GET", path+"/"+ids[(i+1)%3], "")
+		mei.want(404, "DELETE", path+"/"+ids[(i+1)%3], "")
+	}
+	r := mei.want(200, "PUT", one+"/"+ids[0], `{"key":"sync","value":2,"version":{"number":2,"minorEdit":false,"createdAt":null}}`)
+	equal(t, "changed", fmt.Sprint(r.at("value")), "2")
+	mei.want(204, "DELETE", one+"/"+ids[0], "")
+	equal(t, "the others stay", mei.all(two, "id")+mei.all(whole, "id"), ids[1]+ids[2])
+
+	mei.restrict(page, "edit")
+	equal(t, "seen", kim.all(two, "id"), ids[1])
+	kim.want(403, "POST", two, `{"key":"x","value":1}`)
+	mei.restrict(page, "view")
+	kim.want(404, "GET", two, "")
+}
+
+// Some programs end addresses with a slash, and a redirect would lose the body.
+func TestFinalSlash(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	mei := s.signIn("mei@example.com")
+	work := mei.addSpace("WORK", "Workshop")
+	r := mei.want(200, "POST", v2Path+"/pages/", `{"spaceId":"`+work+`","title":"Brakes","body":{"representation":"storage","value":"<p>x</p>"}}`)
+	equal(t, "the text comes back", r.at("body", "storage", "value"), any("<p>x</p>"))
+	mei.want(404, "GET", v2Path+"/pages//", "")
 }
 
 func TestDescendants(t *testing.T) {

@@ -113,7 +113,7 @@ function takeAway(state: State, p: MockPage, to: 'trashed' | 'archived', below: 
 }
 
 const space = ({ query }: Any, { about, ...s }: State['spaces'][number]): Schemas['Space'] => ({ ...s, description: query.has('description-format') ? { plain: { representation: 'plain', value: about } } : {} })
-const versionInfo = ({ number, authorId, createdAt, message }: MockPage['versions'][number]): Schemas['Version'] => ({ number, authorId, createdAt, message, minorEdit: false })
+const versionInfo = ({ number, authorId, createdAt, message, minor = false }: MockPage['versions'][number]): Schemas['Version'] => ({ number, authorId, createdAt, message, minorEdit: minor })
 function page({ state, query }: Any, p: MockPage, version = latest(p.versions)): Schemas['Page'] {
   return {
     id: p.id, status: p.status, title: version.title, spaceId: p.spaceId, parentId: p.parentId, parentType: p.parentId ? 'page' : null,
@@ -121,6 +121,8 @@ function page({ state, query }: Any, p: MockPage, version = latest(p.versions)):
     version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
   }
 }
+/** After writing a page, its text comes back without asking. */
+const withText = (p: Schemas['Page'], doc: Doc): Schemas['Page'] => ({ ...p, body: { storage: { representation: 'storage', value: toStorage(doc) } } })
 const document = (state: State, p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: p.status === 'current', canCreate: p.status === 'current', canDelete: p.status === 'current', canBringBack: p.status !== 'current', canComment: p.status === 'current', labels: p.labels ?? [], comments: state.comments.filter((c) => c.pageId === p.id && c.kind === 'inline' && !c.parentId && c.resolution !== 'resolved').map((c) => ({ id: c.id, marker: `mark-${c.id}` })), restriction: p.restriction ?? 'none' })
 function pages(c: Any, path: string, all: MockPage[]) {
   const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
@@ -129,10 +131,10 @@ function pages(c: Any, path: string, all: MockPage[]) {
   const list = sorted(c.query, found, { id: (p) => Number(p.id), 'created-date': (p) => p.versions[0]!.createdAt, 'modified-date': (p) => latest(p.versions).createdAt, title: (p) => latest(p.versions).title })
   return part(c, path, list.map((p) => page(c, p)))
 }
-function publish(state: State, p: MockPage, title: string, doc: Doc, message = '') {
+function publish(state: State, p: MockPage, title: string, doc: Doc, message = '', minor = false) {
   const taken = state.pages.some((o) => o !== p && o.spaceId === p.spaceId && o.status === 'current' && latest(o.versions).title === title)
   if (taken) throw invalid('title', 'Another page in this space has this title.')
-  p.versions.push({ number: latest(p.versions).number + 1, title, doc, authorId: state.user!.id, createdAt: now(), message })
+  p.versions.push({ number: latest(p.versions).number + 1, title, doc, authorId: state.user!.id, createdAt: now(), message, minor })
 }
 function create(state: State, spaceId: string, parentId: string | null, title: string, doc: Doc, status: MockPage['status'] = 'current') {
   const p: MockPage = { id: newId(state), spaceId, parentId, status, ownerId: state.user!.id, versions: [] }
@@ -154,7 +156,7 @@ function place(state: State, p: MockPage, parentId: string | null) {
 function file(f: MockFile, number = f.versions.length): Schemas['Attachment'] {
   const v = f.versions[number - 1] ?? fail()
   return {
-    id: f.id, status: f.status, title: v.name, createdAt: f.versions[0]!.createdAt, pageId: f.pageId, mediaType: v.type, comment: v.comment, fileSize: v.data.length,
+    id: f.id, status: f.status, title: v.name, createdAt: f.versions[0]!.createdAt, pageId: f.pageId, mediaType: v.type, mediaTypeDescription: v.type, fileId: `${f.id}${number}`, comment: v.comment, fileSize: v.data.length,
     webuiLink: `/pages/${f.pageId}`, downloadLink: `/api/sophidora/1/attachments/${f.id}/download?version=${number}`, version: { number, authorId: v.authorId, createdAt: v.createdAt, message: '', minorEdit: false },
   }
 }
@@ -184,7 +186,27 @@ function labelList(c: Any, path: string, names: string[]) {
   const all = !c.query.has('prefix') || values(c.query, 'prefix').includes('global') ? names : []
   return part(c, path, sorted(c.query, all, { name: (l) => l }, 'name').map((name) => ({ id: labelId(name), prefix: 'global' as const, name })))
 }
-const propertyIn = (p: MockPage, id: string | undefined) => p.properties?.find((o) => o.id === id) ?? fail()
+type Remembers = Pick<MockPage, 'properties'>
+const propertyIn = (p: Remembers, id: string | undefined) => p.properties?.find((o) => o.id === id) ?? fail()
+function propertyList(c: Any, path: string, p: Remembers) {
+  const key = c.query.get('key')
+  return part(c, path, sorted(c.query, (p.properties ?? []).filter((o) => key === null || o.key === key), { key: (o) => o.key }, 'key'))
+}
+function addProperty(state: State, p: Remembers, body: Schemas['ContentPropertyCreate']) {
+  if (p.properties?.some((o) => o.key === body.key)) throw invalid('key', 'There is a property with this key.')
+  const made = { ...body, id: newId(state), version: { number: 1, authorId: state.user!.id, createdAt: now(), message: '', minorEdit: false } }
+  ;(p.properties ??= []).push(made)
+  return made
+}
+function changeProperty(state: State, o: Schemas['ContentProperty'], body: Schemas['ContentPropertyUpdate']) {
+  if (o.key !== body.key) throw invalid('key', 'The key of a property can’t change.')
+  if (body.version.number !== o.version.number + 1) throw conflict()
+  return Object.assign(o, { value: body.value, version: { number: body.version.number, authorId: state.user!.id, createdAt: now(), message: body.version.message ?? '', minorEdit: false } })
+}
+function removeProperty(p: Remembers, id: string | undefined) {
+  const gone = propertyIn(p, id)
+  p.properties = p.properties!.filter((o) => o !== gone)
+}
 
 /** Programs can write att before the number of a file. */
 const plain = (id: string | undefined) => id?.replace(/^att/, '')
@@ -208,10 +230,11 @@ function addFile(state: State, page: string | undefined, form: FormData | undefi
   f.versions.push({ name: to ? latest(to.versions).name : sent.name, type: sent.type || 'application/octet-stream', data, comment: typeof comment === 'string' ? comment : '', authorId: state.user!.id, createdAt: now() })
   return f
 }
-function restFile(f: MockFile): Schemas['RestContents'] {
+function restFile(f: MockFile): Schemas['RestContent'] {
   const { id, title, status, comment, mediaType, fileSize, version, webuiLink, downloadLink } = file(f)
-  return { results: [{ id, type: 'attachment', status, title, version: { number: version.number, when: version.createdAt, message: comment, minorEdit: false }, extensions: { mediaType, fileSize, comment }, _links: { webui: webuiLink, download: downloadLink } }], start: 0, limit: 1, size: 1, _links: {} }
+  return { id, type: 'attachment', status, title, version: { number: version.number, when: version.createdAt, message: comment, minorEdit: false }, extensions: { mediaType, fileSize, comment }, _links: { webui: webuiLink, download: downloadLink } }
 }
+const oneFile = (f: MockFile): Schemas['RestContents'] => ({ results: [restFile(f)], start: 0, limit: 1, size: 1, _links: {} })
 
 /** The mock has no smaller copies of pictures. */
 function sent(f: MockFile, query: URLSearchParams) {
@@ -516,7 +539,7 @@ export const handlers: Handlers = {
     if (!body.title && body.status !== 'draft') throw invalid('title', 'Give the page a title.')
     const parentId = top ? null : (body.parentId ?? s.homepageId)
     if (parentId && pageIn(state, parentId).spaceId !== s.id) throw invalid('parentId', 'Choose a page in the same space.')
-    return page(c, create(state, s.id, parentId, body.title ?? '', fromStorage(written(body.body)), body.status))
+    return withText(page(c, create(state, s.id, parentId, body.title ?? '', fromStorage(written(body.body)), body.status)), fromStorage(written(body.body)))
   },
   getPage: (c) => {
     const p = pageIn(c.state, c.params.id)
@@ -533,14 +556,14 @@ export const handlers: Handlers = {
     const before = p.parentId
     if (body.parentId) place(state, p, body.parentId)
     try {
-      publish(state, p, body.title, doc, body.version.message)
+      publish(state, p, body.title, doc, body.version.message ?? '', body.version.minorEdit)
     } catch (error) {
       p.parentId = before
       throw error
     }
     p.status = body.status
     if (body.ownerId) p.ownerId = body.ownerId
-    return page(c, p)
+    return withText(page(c, p), doc)
   },
   updatePageTitle: (c) => {
     const p = pageIn(c.state, c.params.id)
@@ -686,13 +709,21 @@ export const handlers: Handlers = {
     const [f, number] = [fileIn(state, plain(params.id)), Number(params.number)]
     return { ...file(f, number).version, ...(number > 1 && { prevVersion: number - 1 }), ...(number < f.versions.length && { nextVersion: number + 1 }) }
   },
-  putPageFile: ({ state, params, form }) => restFile(addFile(state, params.id, form)),
+  putPageFile: ({ state, params, form }) => oneFile(addFile(state, params.id, form)),
   addPageFile: ({ state, params, form }) => {
     const sent = form?.get('file')
     if (state.files.some((f) => f.pageId === params.id && f.status === 'current' && sent instanceof File && latest(f.versions).name === sent.name)) throw invalid('file', 'The page has a file with this name.')
-    return restFile(addFile(state, params.id, form))
+    return oneFile(addFile(state, params.id, form))
   },
-  updatePageFile: ({ state, params, form }) => restFile(addFile(state, params.id, form, onPage(state, params))),
+  updatePageFile: ({ state, params, form }) => oneFile(addFile(state, params.id, form, onPage(state, params))),
+  describePageFile: ({ state, params, body }) => {
+    const f = onPage(state, params)
+    if (body.title && body.title !== latest(f.versions).name) throw invalid('title', 'A file can’t get another name here. Add it with the new name.')
+    if (![f.versions.length, f.versions.length + 1].includes(body.version.number)) throw conflict()
+    if (body.metadata?.mediaType) latest(f.versions).type = body.metadata.mediaType
+    if (body.metadata?.comment) latest(f.versions).comment = body.metadata.comment
+    return restFile(f)
+  },
   downloadPageFile: ({ state, params, query }) => {
     const f = onPage(state, params)
     return new Response(null, { status: 302, headers: { Location: file(f, query.has('version') ? Number(query.get('version')) : undefined).downloadLink } })
@@ -719,30 +750,16 @@ export const handlers: Handlers = {
   removePageLabel: ({ state, params, query }) => void relabel(changeable(state, params.id), [], [query.get('name')!]) as undefined,
   removePageLabelByPath: ({ state, params }) => void relabel(changeable(state, params.id), [], [params.label!]) as undefined,
 
-  getPageProperties: (c) => {
-    const [p, key] = [pageIn(c.state, c.params.id), c.query.get('key')]
-    return part(c, `${v2}/pages/${p.id}/properties`, sorted(c.query, (p.properties ?? []).filter((o) => key === null || o.key === key), { key: (o) => o.key }, 'key'))
-  },
-  createPageProperty: ({ state, params, body }) => {
-    const p = changeable(state, params.id)
-    if (p.properties?.some((o) => o.key === body.key)) throw invalid('key', 'The page has a property with this key.')
-    const made = { ...body, id: newId(state), version: { number: 1, authorId: state.user!.id, createdAt: now(), message: '', minorEdit: false } }
-    ;(p.properties ??= []).push(made)
-    return made
-  },
+  getPageProperties: (c) => propertyList(c, `${v2}/pages/${c.params.id}/properties`, pageIn(c.state, c.params.id)),
+  createPageProperty: ({ state, params, body }) => addProperty(state, changeable(state, params.id), body),
   getPageProperty: ({ state, params }) => propertyIn(pageIn(state, params.id), params.property),
-  updatePageProperty: ({ state, params, body }) => {
-    const o = propertyIn(changeable(state, params.id), params.property)
-    if (o.key !== body.key) throw invalid('key', 'The key of a property can’t change.')
-    if (body.version.number !== o.version.number + 1) throw conflict()
-    return Object.assign(o, { value: body.value, version: { number: body.version.number, authorId: state.user!.id, createdAt: now(), message: body.version.message ?? '', minorEdit: false } })
-  },
-  deletePageProperty: ({ state, params }) => {
-    const p = changeable(state, params.id)
-    const gone = propertyIn(p, params.property)
-    p.properties = p.properties!.filter((o) => o !== gone)
-    return undefined
-  },
+  updatePageProperty: ({ state, params, body }) => changeProperty(state, propertyIn(changeable(state, params.id), params.property), body),
+  deletePageProperty: ({ state, params }) => void removeProperty(changeable(state, params.id), params.property) as undefined,
+  getAttachmentProperties: (c) => propertyList(c, `${v2}/attachments/${c.params.id}/properties`, fileIn(c.state, plain(c.params.id))),
+  createAttachmentProperty: ({ state, params, body }) => addProperty(state, fileIn(state, plain(params.id)), body),
+  getAttachmentProperty: ({ state, params }) => propertyIn(fileIn(state, plain(params.id)), params.property),
+  updateAttachmentProperty: ({ state, params, body }) => changeProperty(state, propertyIn(fileIn(state, plain(params.id)), params.property), body),
+  deleteAttachmentProperty: ({ state, params }) => void removeProperty(fileIn(state, plain(params.id)), params.property) as undefined,
   getPageDescendants: (c) => {
     const p = pageIn(c.state, c.params.id)
     const found: Schemas['Descendant'][] = []

@@ -32,6 +32,8 @@ export const router = createRouter({
     { path: '/spaces/:key', meta: { title: 'space.title' }, component: () => import('./spaces/SpacePage.vue') },
     { path: '/spaces/:key/removed', meta: { title: 'removed.title' }, component: () => import('./spaces/RemovedPage.vue') },
     { path: '/spaces/:key/templates', meta: { title: 'templates.title' }, component: () => import('./templates/TemplatesPage.vue') },
+    // The addresses of pages in Confluence, which programs write into links.
+    { path: '/:wiki(wiki)?/spaces/:key/pages/:id(\\d+)/:title?', redirect: (to) => ({ path: `/pages/${String(to.params.id)}`, query: to.query, hash: to.hash }) },
     { path: '/pages/:id', meta: { title: 'page.page' }, component: () => import('./pages/PagePage.vue') },
     { path: '/notifications', meta: { title: 'notifications.title' }, component: () => import('./notifications/NotificationsPage.vue') },
     { path: '/email/stop/:token', meta: { title: 'email.stop', public: true }, component: () => import('./notifications/StopEmailsPage.vue') },

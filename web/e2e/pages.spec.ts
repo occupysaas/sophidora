@@ -77,6 +77,15 @@ test('someone creates, renames, moves, copies and deletes pages', async ({ page,
   await expect(after.getByRole('link')).toHaveText(['Home', 'Rims', 'Brakes', 'Suppliers', 'Repairs 2'])
 })
 
+test('the addresses that programs for Confluence write lead to the page', async ({ page }) => {
+  const { key, ids } = await wiki(page, [['Brakes', 'Home']])
+  for (const start of ['/wiki', '']) {
+    await page.goto(`${start}/spaces/${key}/pages/${ids.Brakes}/Brakes#top`)
+    await expect(page.getByRole('heading', { name: 'Brakes', level: 1 })).toBeVisible()
+    await expect(page).toHaveURL(`/pages/${ids.Brakes}#top`)
+  }
+})
+
 const text = `<h1>Opening hours</h1><p>Monday, <strong>9 to 18</strong>. See <a href="https://example.com/">our site</a>.</p><ul><li>Pads</li><li><p>Discs</p></li></ul>
 <table><tbody><tr><th>Part</th><th>Price</th></tr><tr><td>Pad</td><td>${'12 '.repeat(80)}</td></tr></tbody></table>
 <ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[${'x'.repeat(300)}]]></ac:plain-text-body></ac:structured-macro>

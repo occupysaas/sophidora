@@ -30,3 +30,5 @@ internal/s3/ are adapted from Gidora at the same commit.
 
 The parser of the search query language in internal/query/ is adapted from Gidora at
 the same commit.
+
+The scripts in compat/clients/ are adapted from Gidora at the same commit.
