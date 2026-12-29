@@ -30,3 +30,10 @@ it('shows the words inside a macro that it does not know, and what a type it doe
   expect(root.textContent).toContain('at: Lisbon')
   expect(root.textContent).toContain('later')
 })
+
+it('gives lists and tables the direction of their text', () => {
+  const item = (type: string) => ({ type, content: [p({ type: 'text', text: 'שלום' })] })
+  const root = show({ type: 'orderedList', attrs: { storage: { start: '4' } }, content: [item('listItem')] }, { type: 'table', content: [{ type: 'tableRow', content: [item('tableCell')] }] })
+  expect(root.querySelector('ol')?.outerHTML).toContain('<ol dir="rtl" start="4">')
+  expect(root.querySelector('.page-table')?.getAttribute('dir')).toBe('rtl')
+})

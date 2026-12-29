@@ -649,15 +649,17 @@ type document struct {
 	Version  api.Version     `json:"version"`
 	Document json.RawMessage `json:"document"`
 	CanEdit  bool            `json:"canEdit"`
+	// Only the operation that reads a page fills it in.
+	DraftSavedAt *time.Time `json:"draftSavedAt,omitempty"`
 }
 
 // answerDocument sends a page that was read with its document.
-func answerDocument(w http.ResponseWriter, p *page) error {
+func answerDocument(w http.ResponseWriter, p *page, draft *time.Time) error {
 	data, err := withContent(p.document)
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, p.status == "current"})
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, p.status == "current", draft})
 	return nil
 }
 
@@ -666,7 +668,7 @@ func (s *Service) answerNewest(w http.ResponseWriter, r *http.Request, id int64)
 	if err != nil {
 		return err
 	}
-	return answerDocument(w, p)
+	return answerDocument(w, p, nil)
 }
 
 // withContent adds the list of parts to an empty document. It is stored without
@@ -693,12 +695,20 @@ func checkDocument(doc *storageformat.Node, problems map[string]string) {
 	}
 }
 
-func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
 	}
-	return s.answerNewest(w, r, id)
+	p, err := find(r.Context(), s.DB, id, true, "")
+	if err != nil {
+		return err
+	}
+	var draft *time.Time
+	if err := s.DB.QueryRow(r.Context(), "SELECT max(saved_at) FROM page_drafts WHERE page_id = $1 AND user_id = $2", id, u.ID).Scan(&draft); err != nil {
+		return err
+	}
+	return answerDocument(w, p, draft)
 }
 
 func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {

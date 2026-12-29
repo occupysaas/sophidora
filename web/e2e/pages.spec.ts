@@ -39,6 +39,8 @@ test('someone creates, renames, moves, copies and deletes pages', async ({ page,
   await dialog.getByLabel('Title').fill('Wheels')
   await dialog.getByRole('button', { name: 'Create' }).click()
   await heading('Wheels')
+  await expect(dialog.getByRole('textbox', { name: 'Text', exact: true })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Close' }).last().click()
 
   await more('Rename')
   await dialog.getByLabel('Title').fill('Rims')

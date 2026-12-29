@@ -26,3 +26,5 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 20 | 2026-12-28 | P3 | Drafts don't expire. | They are someone's work, and there is at most one for each person and page. They go when they are published or thrown away, or when the page is deleted for good. |
 | 21 | 2026-12-28 | P3 | The history loads 25 versions at a time without their text. | The text of a version loads when it is chosen, so a large page's history opens as fast as a small one's. |
 | 22 | 2026-12-28 | P3 | Restoring makes a new version. If another page has the old title now, the page keeps its title. | Nothing is lost, and restoring always works. |
+| 23 | 2026-12-28 | E1 | The editor is a copy of Gidora's, not a shared package. | They keep different things. [Design](../superpowers/specs/2026-12-28-e1-editor-design.md) |
+| 24 | 2026-12-28 | E1 | Publishing over someone else's version is possible after seeing what they changed. | Their version stays in the history, so nothing is lost, and nobody is stuck. |

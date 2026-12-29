@@ -19,6 +19,15 @@
   "dependencies": {
     "openapi-fetch": "0.17.0",
     "pinia": "4.1.1",
+    "prosemirror-commands": "1.7.3",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-inputrules": "1.7.0",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.26.0",
+    "prosemirror-schema-list": "1.6.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-transform": "1.14.0",
+    "prosemirror-view": "1.45.0",
     "vue": "3.5.48",
     "vue-i18n": "11.6.0",
     "vue-router": "5.7.7"
