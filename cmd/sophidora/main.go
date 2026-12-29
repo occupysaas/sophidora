@@ -22,6 +22,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/sophidora/internal/auth"
+	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/mail"
 	"github.com/occupysaas/sophidora/internal/server"
 	"github.com/occupysaas/sophidora/internal/store"
@@ -39,6 +40,8 @@ const usage = `Usage:
                                                  -no-password is for single sign-on only
   sophidora set-password -email ADDRESS          replace a password, and sign the person out everywhere
   sophidora test-email -to ADDRESS               send a message, to check the settings for email
+  sophidora check-export -file EXPORT.zip        say what is in an XML export of Confluence, and what Sophidora
+                                                 can't take over. Needs no database and changes nothing
   sophidora version                              print the version
   sophidora help                                 print this text
 
@@ -80,6 +83,8 @@ func main() {
 		err = setPassword(ctx, args[1:], os.Stdin, os.Stdout)
 	case args[0] == "test-email":
 		err = testEmail(ctx, args[1:], os.Stdout)
+	case args[0] == "check-export":
+		err = checkExport(args[1:], os.Stdout)
 	case args[0] == "version":
 		fmt.Println(version)
 	case args[0] == "help":
@@ -325,6 +330,23 @@ func testEmail(ctx context.Context, args []string, out io.Writer) error {
 	}
 	_, err = fmt.Fprintln(out, "The mail server took the message.")
 	return err
+}
+
+func checkExport(args []string, out io.Writer) error {
+	flags := flag.NewFlagSet("check-export", flag.ContinueOnError)
+	file := flags.String("file", "", "the zip file that Confluence made")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	if *file == "" {
+		return errors.New("-file must name the zip file that Confluence made")
+	}
+	export, err := confluence.Open(*file)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = export.Close() }()
+	return export.Report(out)
 }
 
 // readPassword asks at a terminal without showing the password. Otherwise it

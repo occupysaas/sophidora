@@ -20,3 +20,5 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E1 | Pictures are shown as a placeholder with their name, and can't be added. | P4. The editor keeps them. |
 | E1 | Rows and columns of a table can't be added or removed. Only the text in the cells can be changed. | E2. Pasted tables arrive whole. |
 | E1 | Nobody can choose the language of a code block, or change the settings of a macro. | E3. Both are kept. |
+| I1 | Reading an export was only tested with made-up files, not with a real one. How comments look in it is a guess. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
+| I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |

@@ -28,3 +28,5 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 22 | 2026-12-28 | P3 | Restoring makes a new version. If another page has the old title now, the page keeps its title. | Nothing is lost, and restoring always works. |
 | 23 | 2026-12-28 | E1 | The editor is a copy of Gidora's, not a shared package. | They keep different things. [Design](../superpowers/specs/2026-12-28-e1-editor-design.md) |
 | 24 | 2026-12-28 | E1 | Publishing over someone else's version is possible after seeing what they changed. | Their version stays in the history, so nothing is lost, and nobody is stuck. |
+| 25 | 2026-12-29 | I1 | Reading an export keeps its structure in memory and its texts in a temporary file. One value may have at most 100 MB. | A large export needs little memory and no database. [Design](../superpowers/specs/2026-12-29-i1-read-export-design.md) |
+| 26 | 2026-12-29 | I1 | Drafts, pages in the trash and other spaces than the exported one are left out. The report counts them. | Nobody expects them after a move, and what is missing can be seen before. |
