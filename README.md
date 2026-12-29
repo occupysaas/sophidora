@@ -4,7 +4,7 @@ An open-source team wiki, made to work with programs written for Confluence. It
 is an independent clean-room project, not affiliated with Atlassian: see
 [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
-**Status:** early. You can write pages in spaces, compare their versions and
+**Status:** early, and not ready to rely on: see the [known gaps](docs/known-gaps.md). You can write pages in spaces, compare their versions and
 restore them, with files and pictures on them, comment on a page or its text, and
 search pages and file names. The [roadmap](docs/paths/README.md) says what comes next.
 You can [vote for what comes after 0.1.0](https://github.com/occupysaas/sophidora/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote).
@@ -26,7 +26,7 @@ You can [vote for what comes after 0.1.0](https://github.com/occupysaas/sophidor
 
 ## Try it
 
-With Docker or Podman and Compose:
+The [quickstart](docs/quickstart.md) goes from here to your first page and API token. With Docker or Podman and Compose:
 
 ```bash
 docker compose up -d --build

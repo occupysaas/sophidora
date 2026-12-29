@@ -13,7 +13,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference is a permitted source since 2026-12-28, but nobody has built it yet. | They ask for `storage`. Anything else gets 400. |
 | P2 | Pages that were never published, private pages and Confluence's other values for `status` get 400. | A2 for private pages. Drafts of published pages have an operation of their own. |
 | P3 | Comparing shows words and says when only formatting changed, but not which formatting. | Later, if people miss it. The tab with the page shows how it looked. |
-| I1 | Reading an export was tested with made-up files and [one small real export](compat/observations/2026-12-29-real-cloud-export.md) of Confluence Cloud, not with one of self-hosted Confluence. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
+| I1 | Reading an export was tested with made-up files and [one small real export](compat/observations/2026-12-29-real-cloud-export.md) of Confluence Cloud, not with one of self-hosted Confluence. | `sophidora check-export` changes nothing. Compare its numbers with your space, and [tell us](https://github.com/occupysaas/sophidora/issues/89) how it went. |
 | I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |
 | A1 | Everyone who is signed in can find the names of all people and groups. | They are needed to choose from. Don't put a secret in the name of a group. |
 | A2 | Whoever gives a page the title of a hidden page learns that the title is taken. | Don't put a secret in a title. |
@@ -63,7 +63,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I6 | "Stop" waits until the export has been read. | It then ends before the next page. |
 | I6 | Uploading needs a folder with hard links, which some network drives and FAT don't have. | Put the file into the folder on the server. |
 | I5 | Macros about labels, recent changes, blog posts, tasks and the page tree aren't shown, nor are files on other pages. Jira macros render live only when Gidora is configured. | The page names them with their settings. They are kept. |
-| I5 | Which macros are common was chosen without a report from a real export. | I7 brings one. |
+| I5 | Which macros are common was chosen without a report from the export of a large site. | The report of a check lists macros that Sophidora doesn't know. |
 | I5 | Lists of files and galleries ignore their filters, order and columns. | The settings are kept. |
 | I5 | Search finds the text of an included page only on that page. | "Pages that link here" lists those that include it. |
 | P5 | Nobody can change an archived page, comment on it or add files. | Bring it back first. |
