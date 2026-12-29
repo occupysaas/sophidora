@@ -4,3 +4,12 @@ Copyright 2026 The Sophidora Authors
 This product is an independent clean-room implementation. It is not affiliated
 with or endorsed by Atlassian. "Atlassian" and "Confluence" are trademarks of
 Atlassian and are used here only nominatively to describe compatibility.
+
+The server, sign-in, email, web shell, build and test foundation is copied from
+Servidora (https://github.com/occupysaas/servidora), commit
+af3b5e9e706ef4a7d9b579605fd4cca0c76185c5, which adapted it from Gidora
+(https://github.com/occupysaas/gidora), commit
+8fbdf5e2f5da44d9308af10e8fd3e19bff8441af. Both are under the Apache License 2.0.
+
+The web app includes the font Glacial Indifference, under the SIL Open Font
+License 1.1: see web/src/assets/fonts/OFL.txt.
