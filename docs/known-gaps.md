@@ -36,6 +36,8 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | S1 | In languages without spaces, a longer text is found wherever all its pairs of characters are, also apart from each other. | The words that match are marked in the result. |
 | S1 | The filters for dates count days in UTC. | Choose a day more. |
 | S1 | Comments can't be searched. | They are on their page. |
+| S2 | The query language has no `mention`, `macro`, `favourite`, `fileExtension`, `pageStatus` and `subtype`, no functions for recent or favourite things, and only `*` at the end of a word. | It says so. The rest is in [the search query language](search-queries.md). |
+| S2 | `text` doesn't look in labels, and `watcher` only knows yourself. | Add `or label = …`. |
 | E2 | Column widths in percent stay as they are, but adding, removing or resizing columns drops them. | Set widths in pixels. |
 | E2 | A table whose heading is in a `thead` element, or with more than 200,000 cells, is shown but can't be edited. | Change it in storage format. |
 | E2 | Only one row or column moves at a time. | Move them one after the other. |

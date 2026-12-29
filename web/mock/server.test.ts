@@ -182,6 +182,7 @@ it('refuses what the contract does not allow', async () => {
     ['GET', `${v2}/nothing`, undefined, 404],
     ['PATCH', `${v2}/pages`, undefined, 405],
     ['GET', `${own}/search`, undefined, 400],
+    ['GET', `${own}/search?cql=nothing`, undefined, 400],
     ['PUT', `${own}/templates/600`, { basedOn: 2, name: 'Report', document: { type: 'doc', content: [] } }, 409],
     ['POST', `${own}/pages/102/labels`, { add: ['a b'] }, 400],
     ['POST', `${v2}/pages`, undefined, 400],

@@ -5383,8 +5383,10 @@ export interface operations {
     search: {
         parameters: {
             query?: {
-                /** @description Can only be left out with a label. */
+                /** @description Can only be left out with a label or `cql`. */
                 query?: string;
+                /** @description A search in the query language, as docs/search-queries.md describes it. Only `archived`, `limit` and `cursor` can be used with it. */
+                cql?: string;
                 spaceId?: components["schemas"]["Id"];
                 /** @description Who changed it last. */
                 authorId?: string;

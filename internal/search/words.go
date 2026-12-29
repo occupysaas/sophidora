@@ -147,16 +147,33 @@ func vector(title string, weight byte, body string) string {
 // terms are the words that someone looks for.
 func terms(query string) []string {
 	var out []string
-	last := -1
+	for _, t := range sequence(query) {
+		if !slices.Contains(out, t.text) {
+			out = append(out, t.text)
+		}
+	}
+	return out[:min(len(out), mostTerms)]
+}
+
+// placed is a word and how far it is from the one before.
+type placed struct {
+	text string
+	gap  int
+}
+
+// sequence has the words of a query in their order, each as often as it is there.
+func sequence(query string) []placed {
+	var out []placed
+	last, gap := -1, 1
 	for w := range words(query) {
 		// The last character of several is in the pair before already.
 		if w.end == last && w.first == w.end && together([]rune(w.text)[0]) {
+			gap++
 			continue
 		}
 		last = w.end
-		if !slices.Contains(out, w.text) && len(out) < mostTerms {
-			out = append(out, w.text)
-		}
+		out = append(out, placed{w.text, gap})
+		gap = 1
 	}
 	return out
 }
