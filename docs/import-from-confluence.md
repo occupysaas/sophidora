@@ -1,7 +1,8 @@
 # Moving from Confluence
 
-How to bring a space from Confluence to Sophidora. Tried with a small space of Confluence Cloud. An export of self-hosted
-Confluence hasn't been tried yet: check the report closely.
+How to bring a space from Confluence to Sophidora. Tried with a small space of Confluence Cloud. **An import from self-hosted
+Confluence has never been tried with a real export,** only with files made after its documentation. Check the report closely,
+and look at some pages. If you have such an export, [you can help](https://github.com/occupysaas/sophidora/issues/89).
 
 ## 1. Export the space
 
