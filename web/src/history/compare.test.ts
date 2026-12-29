@@ -50,3 +50,8 @@ it('leaves out what stayed far from a change', () => {
   expect(shorten([same, same, same, added, same, same])).toEqual([2, same, added, same, 1])
   expect(shorten([])).toEqual([])
 })
+
+it('does not take a comment on a text for a change', () => {
+  const marked = { type: 'paragraph', content: [{ type: 'text', text: 'Check ' }, { type: 'text', text: 'the pads', marks: [{ type: 'comment', attrs: { ref: 'x' } }] }, { type: 'text', text: '.' }] }
+  expect(compare(doc(marked), doc(p('Check the pads.')))).toEqual([{ type: 'same', text: 'Check the pads.' }])
+})

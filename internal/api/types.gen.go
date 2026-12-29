@@ -118,6 +118,42 @@ func (e ChildType) Valid() bool {
 	}
 }
 
+// Defines values for CommentKind.
+const (
+	CommentKindFooter CommentKind = "footer"
+	CommentKindInline CommentKind = "inline"
+)
+
+// Valid indicates whether the value is a known member of the CommentKind enum.
+func (e CommentKind) Valid() bool {
+	switch e {
+	case CommentKindFooter:
+		return true
+	case CommentKindInline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommentCreateKind.
+const (
+	CommentCreateKindFooter CommentCreateKind = "footer"
+	CommentCreateKindInline CommentCreateKind = "inline"
+)
+
+// Valid indicates whether the value is a known member of the CommentCreateKind enum.
+func (e CommentCreateKind) Valid() bool {
+	switch e {
+	case CommentCreateKindFooter:
+		return true
+	case CommentCreateKindInline:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommentStatus.
 const (
 	CommentStatusCurrent CommentStatus = "current"
@@ -526,6 +562,42 @@ func (e DownloadAttachmentParamsSize) Valid() bool {
 	case DownloadAttachmentParamsSizeLarge:
 		return true
 	case DownloadAttachmentParamsSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetCommentThreadsParamsKind.
+const (
+	GetCommentThreadsParamsKindFooter GetCommentThreadsParamsKind = "footer"
+	GetCommentThreadsParamsKindInline GetCommentThreadsParamsKind = "inline"
+)
+
+// Valid indicates whether the value is a known member of the GetCommentThreadsParamsKind enum.
+func (e GetCommentThreadsParamsKind) Valid() bool {
+	switch e {
+	case GetCommentThreadsParamsKindFooter:
+		return true
+	case GetCommentThreadsParamsKindInline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetCommentThreadsParamsState.
+const (
+	GetCommentThreadsParamsStateOpen     GetCommentThreadsParamsState = "open"
+	GetCommentThreadsParamsStateResolved GetCommentThreadsParamsState = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the GetCommentThreadsParamsState enum.
+func (e GetCommentThreadsParamsState) Valid() bool {
+	switch e {
+	case GetCommentThreadsParamsStateOpen:
+		return true
+	case GetCommentThreadsParamsStateResolved:
 		return true
 	default:
 		return false
@@ -1171,8 +1243,105 @@ type Children struct {
 	Results         []Child   `json:"results"`
 }
 
+// Comment defines model for Comment.
+type Comment struct {
+	// Anchored Whether the page still has the text.
+	Anchored   *bool     `json:"anchored,omitempty"`
+	AuthorId   string    `json:"authorId"`
+	AuthorName string    `json:"authorName"`
+	CanDelete  bool      `json:"canDelete"`
+	CanEdit    bool      `json:"canEdit"`
+	CreatedAt  time.Time `json:"createdAt"`
+
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document `json:"document"`
+
+	// Id A number, written as text.
+	Id   Id          `json:"id"`
+	Kind CommentKind `json:"kind"`
+
+	// Marker The `ref` of the mark that its text has in the document of the page.
+	Marker     *string   `json:"marker,omitempty"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+
+	// PageId A number, written as text.
+	PageId Id `json:"pageId"`
+
+	// ParentId A number, written as text.
+	ParentId *Id   `json:"parentId,omitempty"`
+	Resolved *bool `json:"resolved,omitempty"`
+
+	// Selection The text that it was written about. Only the first comment of a thread on a text has this and what follows.
+	Selection *string `json:"selection,omitempty"`
+
+	// ThreadId A number, written as text.
+	ThreadId Id  `json:"threadId"`
+	Version  int `json:"version"`
+}
+
+// CommentKind defines model for Comment.Kind.
+type CommentKind string
+
+// CommentCreate A comment on a text needs `selection`, unless it is a reply.
+type CommentCreate struct {
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document          `json:"document"`
+	Kind     CommentCreateKind `json:"kind"`
+
+	// ParentId A number, written as text.
+	ParentId *Id `json:"parentId,omitempty"`
+
+	// Selection A text within one paragraph or heading of the page. It is there `count` times, and this is number `index`, from 0. A line break is `\n`, and what has no text of its own is U+FFFC.
+	Selection *TextSelection `json:"selection,omitempty"`
+}
+
+// CommentCreateKind defines model for CommentCreate.Kind.
+type CommentCreateKind string
+
+// CommentMarker defines model for CommentMarker.
+type CommentMarker struct {
+	// Id A number, written as text.
+	Id     Id     `json:"id"`
+	Marker string `json:"marker"`
+}
+
+// CommentReplies defines model for CommentReplies.
+type CommentReplies struct {
+	// More Whether there are others after these.
+	More    bool      `json:"more"`
+	Results []Comment `json:"results"`
+}
+
+// CommentResolution defines model for CommentResolution.
+type CommentResolution struct {
+	Resolved bool `json:"resolved"`
+}
+
 // CommentStatus defines model for CommentStatus.
 type CommentStatus string
+
+// CommentThread defines model for CommentThread.
+type CommentThread struct {
+	Comment     Comment `json:"comment"`
+	MoreReplies bool    `json:"moreReplies"`
+
+	// Replies The first 20, oldest first.
+	Replies []Comment `json:"replies"`
+}
+
+// CommentThreads defines model for CommentThreads.
+type CommentThreads struct {
+	UnderscoreLinks ListLinks       `json:"_links"`
+	Results         []CommentThread `json:"results"`
+}
+
+// CommentUpdate defines model for CommentUpdate.
+type CommentUpdate struct {
+	BasedOn int `json:"basedOn"`
+
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document `json:"document"`
+}
 
 // Credentials defines model for Credentials.
 type Credentials struct {
@@ -1475,10 +1644,15 @@ type PageCreateStatus string
 
 // PageDocument defines model for PageDocument.
 type PageDocument struct {
+	CanComment bool `json:"canComment"`
+
 	// CanCreate Whether the person who asks may add pages to the space.
 	CanCreate bool `json:"canCreate"`
 	CanDelete bool `json:"canDelete"`
 	CanEdit   bool `json:"canEdit"`
+
+	// Comments The open comments on its text.
+	Comments []CommentMarker `json:"comments"`
 
 	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
 	Document Document `json:"document"`
@@ -1818,6 +1992,13 @@ type Spaces struct {
 	Results         []Space   `json:"results"`
 }
 
+// TextSelection A text within one paragraph or heading of the page. It is there `count` times, and this is number `index`, from 0. A line break is `\n`, and what has no text of its own is U+FFFC.
+type TextSelection struct {
+	Count int    `json:"count"`
+	Index int    `json:"index"`
+	Text  string `json:"text"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	Created  time.Time  `json:"created"`
@@ -1921,6 +2102,13 @@ type GetAttachmentVersionsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetThreadRepliesParams defines parameters for GetThreadReplies.
+type GetThreadRepliesParams struct {
+	// After Only those after this reply.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetGroupsParams defines parameters for GetGroups.
 type GetGroupsParams struct {
 	Query  *string `form:"query,omitempty" json:"query,omitempty"`
@@ -1968,6 +2156,23 @@ type StartSingleSignOnParams struct {
 	// Return The page to open afterwards, a path on this site.
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
+
+// GetCommentThreadsParams defines parameters for GetCommentThreads.
+type GetCommentThreadsParams struct {
+	Kind  *GetCommentThreadsParamsKind  `form:"kind,omitempty" json:"kind,omitempty"`
+	State *GetCommentThreadsParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Comment Only the thread that this comment is in.
+	Comment *string `form:"comment,omitempty" json:"comment,omitempty"`
+	Limit   *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetCommentThreadsParamsKind defines parameters for GetCommentThreads.
+type GetCommentThreadsParamsKind string
+
+// GetCommentThreadsParamsState defines parameters for GetCommentThreads.
+type GetCommentThreadsParamsState string
 
 // GetPageFileParams defines parameters for GetPageFile.
 type GetPageFileParams struct {
@@ -2279,6 +2484,12 @@ type GetSpacePagesParamsSort string
 // GetSpacePagesParamsBodyFormat defines parameters for GetSpacePages.
 type GetSpacePagesParamsBodyFormat string
 
+// UpdateCommentJSONRequestBody defines body for UpdateComment for application/json ContentType.
+type UpdateCommentJSONRequestBody = CommentUpdate
+
+// SetCommentResolutionJSONRequestBody defines body for SetCommentResolution for application/json ContentType.
+type SetCommentResolutionJSONRequestBody = CommentResolution
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupName
 
@@ -2290,6 +2501,9 @@ type MatchImportedPersonJSONRequestBody = PersonMatch
 
 // UploadAttachmentMultipartRequestBody defines body for UploadAttachment for multipart/form-data ContentType.
 type UploadAttachmentMultipartRequestBody = Upload
+
+// CreateCommentJSONRequestBody defines body for CreateComment for application/json ContentType.
+type CreateCommentJSONRequestBody = CommentCreate
 
 // CopyPageJSONRequestBody defines body for CopyPage for application/json ContentType.
 type CopyPageJSONRequestBody = PageCopy

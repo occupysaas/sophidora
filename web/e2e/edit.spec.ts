@@ -41,7 +41,7 @@ test('someone writes a page', async ({ page }) => {
   await dialog.getByLabel('What changed').fill('First text')
   await publish.click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.locator('main article > .page-text h2')).toHaveText('Opening hours')
+  await expect(page.locator('main article > div > .page-text h2')).toHaveText('Opening hours')
   expect(await storage(page, id)).toBe('<h1>Opening hours</h1><p>Monday, <strong>9 to 18</strong>. <a href="https://example.com">https://example.com</a></p><ul><li><p>Pads</p></li><li><p>Discs</p></li></ul>'
     + '<ac:task-list><ac:task><ac:task-id>1</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body><p>Order pads</p></ac:task-body></ac:task></ac:task-list>')
 })
@@ -76,7 +76,7 @@ test('a draft is kept, and nothing is lost when someone else publishes first', a
   // Closing saves the rest at once.
   await dialog.getByRole('button', { name: 'Close' }).last().click()
   await expect(page.getByText('You have a draft of this page')).toBeVisible()
-  await expect(page.locator('main article > .page-text')).toHaveText('Old text')
+  await expect(page.locator('main article > div > .page-text')).toHaveText('Old text')
 
   const theirs = { id, status: 'current', title: 'Brakes', body: { representation: 'storage', value: '<p>Old text and theirs</p>' }, version: { number: 2 } }
   expect((await page.request.put(`${v2}/pages/${id}`, { data: theirs })).status()).toBe(200)
@@ -90,7 +90,7 @@ test('a draft is kept, and nothing is lost when someone else publishes first', a
   expect(await storage(page, id)).toBe('<p>Old text and theirs</p>')
   await conflict.getByRole('button', { name: 'Publish mine' }).click()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
-  await expect(page.locator('main article > .page-text')).toHaveText('Old text and mine, too')
+  await expect(page.locator('main article > div > .page-text')).toHaveText('Old text and mine, too')
   await expect(page.getByText('You have a draft of this page')).toHaveCount(0)
 
   await edit(page)

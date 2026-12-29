@@ -193,14 +193,15 @@ func canonical(root *element) []piece {
 					around = format
 				}
 				text.WriteString(e.text)
-			case formats[e.name]:
+			case formats[e.name] || e.name == markerElement:
 				more := append(slices.Clone(formatting), tag(e.name, e.attrs, ""))
 				slices.Sort(more)
 				walk(e, slices.Compact(more))
 			default:
 				flush()
-				out = append(out, piece{"open", format, tag(e.name, e.attrs, "")})
-				walk(e, nil)
+				out = append(out, piece{"open", strings.Join(slices.DeleteFunc(slices.Clone(formatting), isMarker), "+"), tag(e.name, e.attrs, "")})
+				// The mark of a comment can be outside a link or inside it.
+				walk(e, slices.DeleteFunc(slices.Clone(formatting), func(f string) bool { return !isMarker(f) || isBlock(e) }))
 				flush()
 				out = append(out, piece{"close", "", e.name})
 			}
@@ -210,6 +211,8 @@ func canonical(root *element) []piece {
 	flush()
 	return out
 }
+
+func isMarker(format string) bool { return strings.HasPrefix(format, "<"+markerElement) }
 
 // piece is a text, or where an element opens or closes.
 type piece struct{ kind, format, text string }
@@ -224,7 +227,7 @@ func tooMuchFormatting(root *element) bool {
 	total := 0
 	var walk func(e *element, around int) bool
 	walk = func(e *element, around int) bool {
-		if formats[e.name] || e.name == "a" || e.name == "ac:link" {
+		if formats[e.name] || e.name == markerElement || e.name == "a" || e.name == "ac:link" {
 			around += len(e.name) + 30
 			for name, value := range e.attrs {
 				around += len(name) + len(value)

@@ -25,7 +25,7 @@ import { useToolbar } from './toolbar'
 // Edits the text of a page, inside a FormField. Adapted from Gidora. It takes the
 // document once, when it appears, and only one that `toEditor` can take. `read`
 // gives what it is now: making that at each key would be slow on a long page.
-const props = defineProps<{ document: Doc; page: string; busy?: boolean }>()
+const props = defineProps<{ document: Doc; page: string; busy?: boolean; noFiles?: boolean }>()
 const emit = defineEmits<{ change: []; uploading: [value: boolean] }>()
 const { t, locale } = useI18n()
 const session = useSessionStore()
@@ -137,7 +137,8 @@ const adding = ref('')
 let uploads = Promise.resolve()
 function addFiles(files: File[], at = state.value.selection.to, pasted = false) {
   problem.value = ''
-  if (!session.fileLimit) problem.value = t('files.off')
+  if (props.noFiles) problem.value = t('files.notAllowed')
+  else if (!session.fileLimit) problem.value = t('files.off')
   else for (const file of files) {
     // Every pasted picture has the same name.
     const name = pasted && file.name === 'image.png' ? `${new Date().toLocaleString('sv').replaceAll(':', '.')}.png` : file.name
@@ -209,7 +210,7 @@ const tools = computed<Tool[]>(() => {
     mark('strike', t('editor.strike'), 'strike'),
     mark('code', t('editor.code'), 'code'),
     { icon: 'link', label: t('editor.link'), pressed: !!currentLink(s), disabled: code },
-    { icon: 'picture', label: t('editor.picture'), disabled: code || !session.fileLimit },
+    { icon: 'picture', label: t('editor.picture'), disabled: code || props.noFiles || !session.fileLimit },
     kind('bullets', t('editor.bullets'), 'bulletList'),
     kind('numbers', t('editor.numbers'), 'orderedList'),
     kind('tasks', t('editor.tasks'), 'taskList'),

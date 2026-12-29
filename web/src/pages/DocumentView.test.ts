@@ -53,3 +53,11 @@ it('shows pictures and links to files of the page, and names the others', () => 
   expect([...root.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/api/sophidora/1/pages/7/file?name=a%20b.png', 'https://example.com/', '/api/sophidora/1/pages/7/file?name=a%20b.png'])
   expect([...root.querySelectorAll('.page-unknown')].map((e) => e.textContent)).toEqual(['Picture: a b.png', 'Picture: https://example.com/x.png'])
 })
+
+it('marks the text of open comments only, and numbers the lines that can have some', () => {
+  const about = (ref: string) => ({ type: 'comment', attrs: { ref } })
+  const document = { type: 'doc', content: [p({ type: 'text', text: 'a' }), { type: 'codeBlock' }, p({ type: 'text', text: 'b', marks: [about('x')] }, { type: 'text', text: 'c', marks: [about('y')] })] }
+  const root = mount(DocumentView, { page: '7', document, comments: [{ id: '4', marker: 'x' }] })
+  expect([...root.querySelectorAll('mark')].map((m) => [m.textContent, m.dataset.comment])).toEqual([['b', '4']])
+  expect([...root.querySelectorAll<HTMLElement>('[data-line]')].map((line) => line.dataset.line)).toEqual(['0', '1'])
+})

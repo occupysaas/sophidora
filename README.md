@@ -5,7 +5,8 @@ is an independent clean-room project, not affiliated with Atlassian: see
 [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
 **Status:** early. You can write pages in spaces, compare their versions and
-restore them, with files and pictures on them. Comments and search are still missing. The [roadmap](docs/paths/README.md) says what comes next.
+restore them, with files and pictures on them, and comment on a page or its text.
+Search is still missing. The [roadmap](docs/paths/README.md) says what comes next.
 
 ## Try it
 

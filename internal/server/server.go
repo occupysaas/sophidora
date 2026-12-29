@@ -13,6 +13,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/attachments"
 	"github.com/occupysaas/sophidora/internal/auth"
+	"github.com/occupysaas/sophidora/internal/comments"
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/httpapi"
 	"github.com/occupysaas/sophidora/internal/pages"
@@ -76,6 +77,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&access.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&spaces.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&pages.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	(&comments.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&confluence.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	files := c.Files
 	if files == nil {

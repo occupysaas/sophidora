@@ -148,6 +148,8 @@ export const schema = new Schema({
     code: mark(['code', 'tt']),
     sub: mark(['sub'], { excludes: 'sub sup' }),
     sup: mark(['sup'], { excludes: 'sub sup' }),
+    // Text that a comment is about. A copy of it isn't, so nothing reads it back.
+    comment: { inclusive: false, excludes: '', attrs: { ref: {} }, toDOM: () => ['mark', { class: 'page-comment' }, 0] },
     // Other formatting. Several can be on one piece of text.
     format: {
       attrs: json,
@@ -179,6 +181,7 @@ function markIn(m: Mark): EditorMark {
     return marks.link!.create({ href: String(known.href ?? ''), extra })
   }
   if (m.type === 'resourceLink') return marks.resourceLink!.create({ json: m })
+  if (m.type === 'comment') return marks.comment!.create({ ref: m.attrs?.ref })
   if (m.type === 'subsup') return marks[m.attrs?.type === 'sub' ? 'sub' : 'sup']!.create()
   const plain = m.type === 'format' && m.attrs?.name === 's' && !Object.keys(m.attrs.storage ?? {}).length
   if (plain) return marks.strike!.create()
@@ -188,6 +191,7 @@ function markOut(m: EditorMark): Mark {
   const name = m.type.name
   if (name === 'link') return { type: 'link', attrs: { ...m.attrs.extra, href: m.attrs.href } }
   if (name === 'resourceLink' || name === 'format') return m.attrs.json as Mark
+  if (name === 'comment') return { type: name, attrs: { ref: m.attrs.ref } }
   if (name === 'sub' || name === 'sup') return { type: 'subsup', attrs: { type: name } }
   return name === 'strike' ? { type: 'format', attrs: { name: 's' } } : { type: name }
 }

@@ -24,10 +24,23 @@ function words(node: Node): string {
   return `[${[alt || name || node.type, ...settings, body ?? source].filter(Boolean).join(' ')}]`
 }
 
+/** A comment on a text is no change of it. Its mark also splits the text in two. */
+function withoutComments(node: Node): Node {
+  const content: Node[] = []
+  for (const child of node.content ?? []) {
+    const marks = child.marks?.filter((m) => m.type !== 'comment')
+    const own = { ...withoutComments(child), marks: marks?.length ? marks : undefined }
+    const last = content.at(-1)
+    if (own.type === 'text' && last?.type === 'text' && JSON.stringify(last.marks) === JSON.stringify(own.marks)) last.text = `${last.text}${own.text}`
+    else content.push(own)
+  }
+  return { ...node, ...(node.content && { content }) }
+}
+
 function lines(nodes: Node[], around = ''): Line[] {
   return nodes.flatMap((node) => {
     const { content, ...own } = node
-    if (single.has(node.type) || !content?.length) return [{ key: around + JSON.stringify(node), kind: node.type, text: words(node) }]
+    if (single.has(node.type) || !content?.length) return [{ key: around + JSON.stringify(withoutComments(node)), kind: node.type, text: words(node) }]
     return lines(content, around + JSON.stringify(own))
   })
 }

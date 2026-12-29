@@ -145,10 +145,12 @@ func MayChange(ctx context.Context, db querier, person string, id int64, right a
 	if err != nil {
 		return false, err
 	}
-	if may, err := mayEdit(ctx, db, person, id); err != nil {
-		return false, err
-	} else if !may {
-		return false, errRestricted
+	if right != access.Comment { // whoever sees a page can talk about it
+		if may, err := mayEdit(ctx, db, person, id); err != nil {
+			return false, err
+		} else if !may {
+			return false, errRestricted
+		}
 	}
 	if p.status == "trashed" {
 		return false, errTrashed
@@ -188,7 +190,7 @@ func (s *Service) show(r *http.Request, p *page) (api.Page, error) {
 	}
 	if p.document != nil {
 		var err error
-		if out.Body.Storage, err = inStorage(p.document); err != nil {
+		if out.Body.Storage, err = InStorage(p.document); err != nil {
 			return out, err
 		}
 	}
@@ -364,8 +366,8 @@ func titleTaken(err error) error {
 	return err
 }
 
-// read turns the body that a program sent into a document.
-func read(body *api.BodyWrite, problems map[string]string) *storageformat.Node {
+// ReadBody turns the body that a program sent into a document.
+func ReadBody(body *api.BodyWrite, problems map[string]string) *storageformat.Node {
 	source := ""
 	switch {
 	case body == nil:
@@ -418,7 +420,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if top && parent != nil {
 		problems["parentId"] = "Leave it out for a page at the top."
 	}
-	doc := read(body.Body, problems)
+	doc := ReadBody(body.Body, problems)
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
@@ -497,6 +499,10 @@ func publish(ctx context.Context, tx pgx.Tx, p *page, title string, doc *storage
 
 // publishFrom is publish with the document of version number, if there is no other.
 func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title string, doc *storageformat.Node, message, user string) error {
+	doc, err := keepComments(ctx, tx, p, number, doc)
+	if err != nil {
+		return err
+	}
 	var document *string
 	if doc != nil {
 		data, err := json.Marshal(doc)
@@ -506,7 +512,7 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 		text := string(data)
 		document = &text
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id, message)
+	_, err = tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id, message)
 		SELECT $1, $2::integer + 1, $3, coalesce($4::text::jsonb, document), $5, $6 FROM page_versions WHERE page_id = $1 AND number = $7`,
 		p.id, p.latest, title, document, user, message, number)
 	if err != nil {
@@ -514,6 +520,47 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 	}
 	_, err = tx.Exec(ctx, "UPDATE pages SET version = version + 1, title = $2, modified_at = now() WHERE id = $1", p.id, title)
 	return err
+}
+
+// keepComments keeps the comments on their text when a page gets the document of
+// version number, or doc if there is one. It returns what to store, or nil for
+// the document of that version as it is.
+func keepComments(ctx context.Context, tx pgx.Tx, p *page, number int, doc *storageformat.Node) (*storageformat.Node, error) {
+	if doc == nil && number == p.latest {
+		return nil, nil
+	}
+	rows, err := tx.Query(ctx, "SELECT marker FROM comments WHERE page_id = $1 AND marker IS NOT NULL", p.id)
+	if err != nil {
+		return nil, err
+	}
+	markers, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(markers) == 0 {
+		return doc, err
+	}
+	read := func(number int) (*storageformat.Node, error) {
+		var data []byte
+		if err := tx.QueryRow(ctx, "SELECT document::text FROM page_versions WHERE page_id = $1 AND number = $2", p.id, number).Scan(&data); err != nil {
+			return nil, err
+		}
+		out := new(storageformat.Node)
+		return out, json.Unmarshal(data, out)
+	}
+	before, err := read(p.latest)
+	if err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		if doc, err = read(number); err != nil {
+			return nil, err
+		}
+	}
+	storageformat.KeepMarks(before, doc, markers)
+	there := []string{}
+	for marker := range storageformat.Marked(doc) {
+		there = append(there, marker)
+	}
+	_, err = tx.Exec(ctx, "UPDATE comments SET anchored = marker = ANY($2) WHERE page_id = $1 AND marker IS NOT NULL AND anchored <> (marker = ANY($2))", p.id, there)
+	return doc, err
 }
 
 // change runs do with the locked page and its locked space, and answers with the
@@ -581,7 +628,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return err
 	}
-	doc := read(&body.Body, problems)
+	doc := ReadBody(&body.Body, problems)
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
@@ -699,6 +746,10 @@ type document struct {
 	CanEdit   bool `json:"canEdit"`
 	CanCreate bool `json:"canCreate"`
 	CanDelete bool `json:"canDelete"`
+	// CanComment doesn't depend on the restriction for editing.
+	CanComment bool `json:"canComment"`
+	// Comments are the open ones on its text.
+	Comments []api.CommentMarker `json:"comments"`
 	// view if only some people can see it, also because of a page above.
 	Restriction string `json:"restriction"`
 	// Only the operation that reads a page fills it in.
@@ -716,7 +767,7 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.
 		return err
 	}
 	can := func(right access.Right) bool {
-		return p.status == "current" && rights.Has(right) && (may || right == access.Create)
+		return p.status == "current" && rights.Has(right) && (may || right == access.Create || right == access.Comment)
 	}
 	var restriction string
 	err = s.DB.QueryRow(r.Context(), `WITH RECURSIVE up AS (
@@ -726,11 +777,22 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.
 	if err != nil {
 		return err
 	}
-	data, err := withContent(p.document)
+	rows, err := s.DB.Query(r.Context(), "SELECT id::text, marker FROM comments WHERE page_id = $1 AND marker IS NOT NULL AND anchored AND resolution <> 'resolved' ORDER BY id", p.id)
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), restriction, draft})
+	comments, err := pgx.CollectRows(rows, pgx.RowToStructByPos[api.CommentMarker])
+	if err != nil {
+		return err
+	}
+	if comments == nil {
+		comments = []api.CommentMarker{}
+	}
+	data, err := WithContent(p.document)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), can(access.Comment), comments, restriction, draft})
 	return nil
 }
 
@@ -742,9 +804,9 @@ func (s *Service) answerNewest(w http.ResponseWriter, r *http.Request, u auth.Us
 	return s.answerDocument(w, r, u, p, nil)
 }
 
-// withContent adds the list of parts to an empty document. It is stored without
+// WithContent adds the list of parts to an empty document. It is stored without
 // one, but editors need it.
-func withContent(document []byte) (json.RawMessage, error) {
+func WithContent(document []byte) (json.RawMessage, error) {
 	var doc struct {
 		Type    string            `json:"type"`
 		Content []json.RawMessage `json:"content"`

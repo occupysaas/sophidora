@@ -37,6 +37,7 @@ type request struct{ operation, right, method, path, body string }
 func requests(space, page, home string) []request {
 	const v2, own = "/wiki/api/v2", "/api/sophidora/1"
 	doc := `{"type":"doc","content":[{"type":"paragraph"}]}`
+	words := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}`
 	p, o := v2+"/pages/"+page, own+"/pages/"+page
 	return []request{
 		{"getSpace", "view", "GET", v2 + "/spaces/" + space, ""},
@@ -64,6 +65,10 @@ func requests(space, page, home string) []request {
 		{"uploadAttachment", "edit", "POST", o + "/attachments", form("a.txt", "Text", "")},
 		{"getPageAttachments", "view", "GET", p + "/attachments", ""},
 		{"getPageFile", "view", "GET", o + "/file?name=a.txt", ""},
+		{"createComment", "comment", "POST", o + "/comments", `{"kind":"footer","document":` + words + `}`},
+		{"getCommentThreads", "view", "GET", o + "/comments", ""},
+		{"getPageFooterComments", "view", "GET", p + "/footer-comments", ""},
+		{"getPageInlineComments", "view", "GET", p + "/inline-comments", ""},
 		{"copyPage", "create", "POST", o + "/copy", `{"parentId":"` + home + `","title":"Copy"}`},
 		{"deletePage", "delete", "DELETE", p, ""},
 		{"getSpacePermissions", "administer", "GET", own + "/spaces/" + space + "/permissions", ""},
@@ -106,7 +111,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 		owner.allow(space, "person", kim, "view", r.right)
 		status := 200
 		switch {
-		case r.operation == "copyPage", r.operation == "uploadAttachment":
+		case r.operation == "copyPage", r.operation == "uploadAttachment", r.operation == "createComment":
 			status = 201
 		case r.method == "DELETE", r.operation == "movePage", r.operation == "setSpacePermission":
 			status = 204
