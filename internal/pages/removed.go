@@ -181,10 +181,11 @@ func putBack(ctx context.Context, tx pgx.Tx, p *page, person string) error {
 	}
 	const back = `UPDATE pages p SET status = CASE p.status WHEN 'trashed' THEN p.removed_from ELSE 'current' END,
 		removed_at = CASE WHEN p.status = 'trashed' AND p.removed_from = 'archived' THEN now() END WHERE id = ANY($1)`
-	// Another page can have the title by now. Those get another one, after all
-	// others are back.
-	rows, err = tx.Query(ctx, `SELECT p.id, p.version, p.title FROM pages p JOIN pages o ON o.space_id = p.space_id AND o.title = p.title AND o.status = 'current'
-		WHERE p.id = ANY($1) AND (p.status = 'archived' OR p.removed_from = 'current') ORDER BY p.id`, ids)
+	// Another page can have the title by now, also one that comes back with it.
+	// Those get another one, after all others are back.
+	rows, err = tx.Query(ctx, `SELECT p.id, p.version, p.title FROM pages p WHERE p.id = ANY($1) AND (p.status = 'archived' OR p.removed_from = 'current')
+		AND EXISTS (SELECT FROM pages o WHERE o.space_id = p.space_id AND o.title = p.title
+			AND (o.status = 'current' OR o.id = ANY($1) AND o.id < p.id AND (o.status = 'archived' OR o.removed_from = 'current'))) ORDER BY p.id`, ids)
 	if err != nil {
 		return err
 	}
