@@ -1831,7 +1831,7 @@ type RestrictionLevel string
 type SearchResult struct {
 	AuthorId string `json:"authorId"`
 
-	// Excerpt Text around what was found.
+	// Excerpt Text of the page around what was found. A file has none.
 	Excerpt []struct {
 		Match bool   `json:"match"`
 		Text  string `json:"text"`
@@ -1843,6 +1843,9 @@ type SearchResult struct {
 
 	// PageId A number, written as text.
 	PageId Id `json:"pageId"`
+
+	// PageTitle The page itself, or the one that has the file.
+	PageTitle string `json:"pageTitle"`
 
 	// SpaceId A number, written as text.
 	SpaceId   Id               `json:"spaceId"`
@@ -1929,6 +1932,16 @@ type SpaceDescription struct {
 
 // SpaceDescriptionPlainRepresentation defines model for SpaceDescription.Plain.Representation.
 type SpaceDescriptionPlainRepresentation string
+
+// SpaceNames defines model for SpaceNames.
+type SpaceNames struct {
+	Results []struct {
+		// Id A number, written as text.
+		Id   Id     `json:"id"`
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	} `json:"results"`
+}
 
 // SpacePermission defines model for SpacePermission.
 type SpacePermission struct {
@@ -2196,8 +2209,10 @@ type FindPeopleParams struct {
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
-	Query          string  `form:"query" json:"query"`
-	SpaceId        *Id     `form:"spaceId,omitempty" json:"spaceId,omitempty"`
+	Query   string `form:"query" json:"query"`
+	SpaceId *Id    `form:"spaceId,omitempty" json:"spaceId,omitempty"`
+
+	// AuthorId Who changed it last.
 	AuthorId       *string `form:"authorId,omitempty" json:"authorId,omitempty"`
 	ModifiedAfter  *string `form:"modifiedAfter,omitempty" json:"modifiedAfter,omitempty"`
 	ModifiedBefore *string `form:"modifiedBefore,omitempty" json:"modifiedBefore,omitempty"`
@@ -2205,6 +2220,12 @@ type SearchParams struct {
 	// Cursor From `next` in the answer before.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// FindSpacesParams defines parameters for FindSpaces.
+type FindSpacesParams struct {
+	Query *string `form:"query,omitempty" json:"query,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetSpacePermissionsParams defines parameters for GetSpacePermissions.

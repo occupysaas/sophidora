@@ -18,6 +18,7 @@ declare module 'vue-router' {
 export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
   { path: '/spaces', meta: { title: 'nav.spaces' }, component: () => import('./spaces/SpacesPage.vue') },
+  { path: '/search', meta: { title: 'search.title' }, component: () => import('./search/SearchPage.vue') },
   { path: '/groups', meta: { title: 'nav.groups', administrators: true }, component: () => import('./groups/GroupsPage.vue') },
   { path: '/imported-people', meta: { title: 'nav.importedPeople', administrators: true }, component: () => import('./import/PeoplePage.vue') },
 ]

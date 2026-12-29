@@ -741,7 +741,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search pages and files */
+        /** Search pages by title and text, and files by name */
         get: operations["search"];
         put?: never;
         post?: never;
@@ -995,6 +995,23 @@ export interface paths {
         };
         /** List the replies in a thread, oldest first */
         get: operations["getThreadReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sophidora/1/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find spaces by name or key, for lists to choose from */
+        get: operations["findSpaces"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1459,7 +1476,7 @@ export interface components {
             spaceId: components["schemas"]["Id"];
             spaceName: string;
             pageId: components["schemas"]["Id"];
-            /** @description Text around what was found. */
+            /** @description Text of the page around what was found. A file has none. */
             excerpt: {
                 text: string;
                 match: boolean;
@@ -1467,6 +1484,8 @@ export interface components {
             /** Format: date-time */
             modifiedAt: string;
             authorId: string;
+            /** @description The page itself, or the one that has the file. */
+            pageTitle: string;
         };
         SearchResults: {
             results: components["schemas"]["SearchResult"][];
@@ -1638,6 +1657,13 @@ export interface components {
         };
         CommentResolution: {
             resolved: boolean;
+        };
+        SpaceNames: {
+            results: {
+                id: components["schemas"]["Id"];
+                key: string;
+                name: string;
+            }[];
         };
     };
     responses: never;
@@ -4819,6 +4845,7 @@ export interface operations {
             query: {
                 query: string;
                 spaceId?: components["schemas"]["Id"];
+                /** @description Who changed it last. */
                 authorId?: string;
                 modifiedAfter?: string;
                 modifiedBefore?: string;
@@ -5932,6 +5959,47 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person can't see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    findSpaces: {
+        parameters: {
+            query?: {
+                query?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceNames"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -38,6 +38,7 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET /wiki/api/v2/spaces", accounts.Require(s.list))
 	mux.HandleFunc("POST /wiki/api/v2/spaces", accounts.Require(s.create))
 	mux.HandleFunc("GET /wiki/api/v2/spaces/{id}", accounts.Require(s.get))
+	mux.HandleFunc("GET "+auth.Path+"/spaces", accounts.Require(s.find))
 	mux.HandleFunc("PUT "+auth.Path+"/spaces/{id}", accounts.Require(s.update))
 }
 
@@ -296,5 +297,32 @@ func checkUpdate(ctx context.Context, tx pgx.Tx, id int64, body *api.SpaceUpdate
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
+	return nil
+}
+
+func (s *Service) find(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	q := httpapi.ReadQuery(r)
+	text, limit := q.Text("query"), q.Int("limit", 25, 1, 100)
+	if utf8.RuneCountInString(text) > 200 {
+		q.Wrong("query", "It can have at most 200 characters.")
+	}
+	if err := q.Err(); err != nil {
+		return err
+	}
+	rows, err := s.DB.Query(r.Context(), `SELECT id::text, key, name FROM spaces WHERE id IN (SELECT spaces_allowing($1, 'view'))
+		AND (strpos(lower(name), lower($2)) > 0 OR strpos(lower(key), lower($2)) = 1) ORDER BY lower(name), id LIMIT $3`, u.ID, text, limit)
+	if err != nil {
+		return err
+	}
+	type name struct {
+		ID   string `json:"id"`
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[name])
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, map[string]any{"results": found})
 	return nil
 }
