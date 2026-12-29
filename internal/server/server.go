@@ -63,7 +63,22 @@ func New(c Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return secureHeaders(inTime(crossOrigin.Handler(mux), grace), strings.HasPrefix(c.URL, "https://")), nil
+	return secureHeaders(inTime(crossOrigin.Handler(withoutSlash(mux)), grace), strings.HasPrefix(c.URL, "https://")), nil
+}
+
+// withoutSlash takes a final slash off the paths of Confluence's API. Some programs
+// send one, and a redirect would lose the body of a request.
+func withoutSlash(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if path, found := strings.CutSuffix(r.URL.Path, "/"); found && strings.HasPrefix(path, "/wiki/") {
+			// The two forms of the address must stay the same.
+			changed := *r.URL
+			changed.Path, changed.RawPath = path, strings.TrimSuffix(r.URL.RawPath, "/")
+			r = r.WithContext(r.Context())
+			r.URL = &changed
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func routes(c Config) (*http.ServeMux, error) {

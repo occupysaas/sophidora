@@ -782,6 +782,24 @@ func (e GetAttachmentsParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for GetAttachmentPropertiesParamsSort.
+const (
+	GetAttachmentPropertiesParamsSortKey      GetAttachmentPropertiesParamsSort = "key"
+	GetAttachmentPropertiesParamsSortMinusKey GetAttachmentPropertiesParamsSort = "-key"
+)
+
+// Valid indicates whether the value is a known member of the GetAttachmentPropertiesParamsSort enum.
+func (e GetAttachmentPropertiesParamsSort) Valid() bool {
+	switch e {
+	case GetAttachmentPropertiesParamsSortKey:
+		return true
+	case GetAttachmentPropertiesParamsSortMinusKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetCompatibleAttachmentVersionsParamsSort.
 const (
 	GetCompatibleAttachmentVersionsParamsSortMinusModifiedDate GetCompatibleAttachmentVersionsParamsSort = "-modified-date"
@@ -1616,11 +1634,17 @@ type Attachment struct {
 	Comment      string    `json:"comment"`
 	CreatedAt    time.Time `json:"createdAt"`
 	DownloadLink string    `json:"downloadLink"`
-	FileSize     int64     `json:"fileSize"`
+
+	// FileId Names the contents. Another version has another one.
+	FileId   string `json:"fileId"`
+	FileSize int64  `json:"fileSize"`
 
 	// Id A number, written as text.
 	Id        Id     `json:"id"`
 	MediaType string `json:"mediaType"`
+
+	// MediaTypeDescription The same as `mediaType`.
+	MediaTypeDescription string `json:"mediaTypeDescription"`
 
 	// PageId A number, written as text.
 	PageId Id               `json:"pageId"`
@@ -1859,8 +1883,8 @@ type ContentPropertyUpdate struct {
 	Key string `json:"key"`
 
 	// Value Any JSON.
-	Value   json.RawMessage `json:"value"`
-	Version VersionWrite    `json:"version"`
+	Value   json.RawMessage  `json:"value"`
+	Version PageVersionWrite `json:"version"`
 }
 
 // Credentials defines model for Credentials.
@@ -2484,7 +2508,7 @@ type PageUpdate struct {
 	// Status Pages that were never published are refused so far.
 	Status  PageUpdateStatus `json:"status"`
 	Title   string           `json:"title"`
-	Version VersionWrite     `json:"version"`
+	Version PageVersionWrite `json:"version"`
 }
 
 // PageUpdateStatus Pages that were never published are refused so far.
@@ -2505,6 +2529,22 @@ type PageVersion struct {
 		Id    Id     `json:"id"`
 		Title string `json:"title"`
 	} `json:"page"`
+}
+
+// PageVersionWrite defines model for PageVersionWrite.
+type PageVersionWrite struct {
+	// AuthorId The server sets it, so it must be null or left out.
+	AuthorId *string `json:"authorId"`
+
+	// CreatedAt The server sets it, so it must be null or left out.
+	CreatedAt *string `json:"createdAt"`
+	Message   *string `json:"message"`
+
+	// MinorEdit On a page: the people who watch it aren't told. Whoever the page newly mentions is. Nobody is told about properties.
+	MinorEdit *bool `json:"minorEdit,omitempty"`
+
+	// Number One more than the version it was made from.
+	Number int `json:"number"`
 }
 
 // PageVersions defines model for PageVersions.
@@ -2614,6 +2654,30 @@ type RestFile struct {
 	Comment   string `json:"comment"`
 	FileSize  int64  `json:"fileSize"`
 	MediaType string `json:"mediaType"`
+}
+
+// RestFileUpdate defines model for RestFileUpdate.
+type RestFileUpdate struct {
+	// Container Can't be used: a file can't move.
+	Container *map[string]any `json:"container"`
+
+	// Id The number of a file. Programs can write `att` before it.
+	Id       AttachmentId `json:"id"`
+	Metadata *struct {
+		Comment   *string `json:"comment"`
+		MediaType *string `json:"mediaType"`
+	} `json:"metadata"`
+	Status *string `json:"status"`
+
+	// Title The name that the file has.
+	Title *string `json:"title"`
+
+	// Type It must be `attachment`.
+	Type    string `json:"type"`
+	Version struct {
+		// Number The newest one, or one more.
+		Number int `json:"number"`
+	} `json:"version"`
 }
 
 // RestLabel defines model for RestLabel.
@@ -3316,6 +3380,19 @@ type GetAttachmentParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 
+// GetAttachmentPropertiesParams defines parameters for GetAttachmentProperties.
+type GetAttachmentPropertiesParams struct {
+	Key  *string                            `form:"key,omitempty" json:"key,omitempty"`
+	Sort *GetAttachmentPropertiesParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetAttachmentPropertiesParamsSort defines parameters for GetAttachmentProperties.
+type GetAttachmentPropertiesParamsSort string
+
 // GetCompatibleAttachmentVersionsParams defines parameters for GetCompatibleAttachmentVersions.
 type GetCompatibleAttachmentVersionsParams struct {
 	Sort *GetCompatibleAttachmentVersionsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
@@ -3798,6 +3875,12 @@ type UpdateTemplateJSONRequestBody = TemplateUpdate
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails
 
+// CreateAttachmentPropertyJSONRequestBody defines body for CreateAttachmentProperty for application/json ContentType.
+type CreateAttachmentPropertyJSONRequestBody = ContentPropertyCreate
+
+// UpdateAttachmentPropertyJSONRequestBody defines body for UpdateAttachmentProperty for application/json ContentType.
+type UpdateAttachmentPropertyJSONRequestBody = ContentPropertyUpdate
+
 // CreateFooterCommentJSONRequestBody defines body for CreateFooterComment for application/json ContentType.
 type CreateFooterCommentJSONRequestBody = FooterCommentCreate
 
@@ -3836,6 +3919,9 @@ type AddPageFileMultipartRequestBody = RestUpload
 
 // PutPageFileMultipartRequestBody defines body for PutPageFile for multipart/form-data ContentType.
 type PutPageFileMultipartRequestBody = RestUpload
+
+// DescribePageFileJSONRequestBody defines body for DescribePageFile for application/json ContentType.
+type DescribePageFileJSONRequestBody = RestFileUpdate
 
 // UpdatePageFileMultipartRequestBody defines body for UpdatePageFile for multipart/form-data ContentType.
 type UpdatePageFileMultipartRequestBody = RestUpload

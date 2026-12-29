@@ -76,6 +76,7 @@ func requests(space, page, home string) []request {
 		{"putPageFile", "edit", "PUT", c + "/child/attachment", form("a.txt", "Text", "")},
 		{"addPageFile", "edit", "POST", c + "/child/attachment", form("b.txt", "Text", "")},
 		{"updatePageFile", "edit", "POST", c + "/child/attachment/1/data", form("c.txt", "Text", "")},
+		{"describePageFile", "edit", "PUT", c + "/child/attachment/1", `{"id":"1","type":"attachment","version":{"number":4}}`},
 		{"addPageLabels", "edit", "POST", c + "/label", `{"prefix":"global","name":"a/b"}`},
 		{"removePageLabel", "edit", "DELETE", c + "/label?name=a/b", ""},
 		{"removePageLabelByPath", "edit", "DELETE", c + "/label/a", ""},

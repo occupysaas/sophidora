@@ -32,6 +32,7 @@ const zipForm = () => {
 }
 type Example = [path: string, body?: unknown, before?: [method: string, path: string, body?: unknown]]
 const property: Example[2] = ['POST', `${v2}/pages/102/properties`, { key: 'sync', value: 1 }]
+const fileProperty: Example[2] = ['POST', `${v2}/attachments/300/properties`, { key: 'sync', value: 1 }]
 /** One working request for each operation. A new operation needs one here. */
 const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleSignOn' | 'signedOut'>, Example> = {
   health: ['/healthz'],
@@ -119,6 +120,7 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   putPageFile: [`${rest}/content/102/child/attachment`, form()],
   addPageFile: [`${rest}/content/102/child/attachment`, form()],
   updatePageFile: [`${rest}/content/102/child/attachment/att300/data`, form()],
+  describePageFile: [`${rest}/content/102/child/attachment/300`, { id: '300', type: 'attachment', version: { number: 2 }, metadata: { mediaType: 'text/plain' } }],
   downloadPageFile: [`${rest}/content/102/child/attachment/300/download`],
   getPageLabels: [`${v2}/pages/102/labels`, undefined, ['POST', `${own}/pages/102/labels`, { add: ['how-to'] }]],
   getContentLabels: [`${v2}/labels?prefix=global`, undefined, ['POST', `${own}/pages/102/labels`, { add: ['how-to'] }]],
@@ -131,6 +133,11 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   getPageProperty: [`${v2}/pages/102/properties/1000`, undefined, property],
   updatePageProperty: [`${v2}/pages/102/properties/1000`, { key: 'sync', value: null, version: { number: 2 } }, property],
   deletePageProperty: [`${v2}/pages/102/properties/1000`, undefined, property],
+  getAttachmentProperties: [`${v2}/attachments/300/properties`, undefined, fileProperty],
+  createAttachmentProperty: [`${v2}/attachments/300/properties`, { key: 'sync', value: [1] }],
+  getAttachmentProperty: [`${v2}/attachments/300/properties/1000`, undefined, fileProperty],
+  updateAttachmentProperty: [`${v2}/attachments/300/properties/1000`, { key: 'sync', value: null, version: { number: 2 } }, fileProperty],
+  deleteAttachmentProperty: [`${v2}/attachments/300/properties/1000`, undefined, fileProperty],
   getPageDescendants: [`${v2}/pages/100/descendants?depth=1`],
   searchContent: [`${rest}/search?cql=type%3Dpage`],
   getCurrentUser: [`${rest}/user/current`],

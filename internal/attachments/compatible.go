@@ -1,12 +1,19 @@
 package attachments
 
 import (
+	"mime"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/pages"
 )
 
 func (s *Service) everywhere(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -82,16 +89,20 @@ func (s *Service) compatibleVersion(w http.ResponseWriter, r *http.Request, u au
 }
 
 // rest is a file as version 1 of Confluence's API has it. Only that one adds files.
-func (s *Service) rest(w http.ResponseWriter, r *http.Request, a attachment) {
-	base, shown := s.Origin(r), a.show()
+func (a attachment) rest() api.RestContent {
+	shown := a.show()
 	message := a.version.Message
-	content := api.RestContent{
+	return api.RestContent{
 		Id: shown.Id, Type: "attachment", Status: a.status, Title: a.title,
 		Version:         &api.RestVersion{Number: a.version.Number, When: a.version.CreatedAt, Message: &message},
 		Extensions:      &api.RestFile{MediaType: a.kind, FileSize: a.size, Comment: message},
 		UnderscoreLinks: api.RestLinks{Webui: &shown.WebuiLink, Download: &shown.DownloadLink},
 	}
-	httpapi.JSON(w, http.StatusOK, api.RestContents{Results: []api.RestContent{content}, Limit: 1, Size: 1, UnderscoreLinks: api.RestLinks{Base: &base}})
+}
+
+func (s *Service) sendOne(w http.ResponseWriter, r *http.Request, a attachment) {
+	base := s.Origin(r)
+	httpapi.JSON(w, http.StatusOK, api.RestContents{Results: []api.RestContent{a.rest()}, Limit: 1, Size: 1, UnderscoreLinks: api.RestLinks{Base: &base}})
 }
 
 func (s *Service) restUpload(fresh bool) func(http.ResponseWriter, *http.Request, auth.User) error {
@@ -105,13 +116,13 @@ func (s *Service) restUpload(fresh bool) func(http.ResponseWriter, *http.Request
 		if err != nil {
 			return err
 		}
-		s.rest(w, r, a)
+		s.sendOne(w, r, a)
 		return nil
 	}
 }
 
 func (s *Service) restUpdate(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	id, err := pathID(r, "attachment")
+	id, err := PathID(r, "attachment")
 	if err != nil {
 		return err
 	}
@@ -122,7 +133,90 @@ func (s *Service) restUpdate(w http.ResponseWriter, r *http.Request, u auth.User
 	if err != nil {
 		return err
 	}
-	s.rest(w, r, a)
+	s.sendOne(w, r, a)
+	return nil
+}
+
+// restDescribe changes what is known about a file. Its name stays, because pages
+// name their files. A picture is what its contents say.
+func (s *Service) restDescribe(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	page, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	id, err := PathID(r, "attachment")
+	if err != nil {
+		return err
+	}
+	if err := httpapi.ReadQuery(r).Err(); err != nil {
+		return err
+	}
+	body, err := httpapi.Read[api.RestFileUpdate](w, r)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	if strings.TrimPrefix(body.Id, "att") != text(id) {
+		problems["id"] = "It must be the file in the address."
+	}
+	if body.Type != "attachment" {
+		problems["type"] = "It must be attachment."
+	}
+	if body.Status != nil && *body.Status != "current" {
+		problems["status"] = "It must be current."
+	}
+	if body.Container != nil {
+		problems["container"] = "A file can't move to another page here."
+	}
+	var kind, comment *string
+	if body.Metadata != nil {
+		kind, comment = body.Metadata.MediaType, body.Metadata.Comment
+	}
+	if comment != nil && (strings.ContainsRune(*comment, 0) || utf8.RuneCountInString(*comment) > maxComment) {
+		problems["metadata"] = "The comment can have at most 1000 characters."
+	}
+	if len(problems) > 0 {
+		return httpapi.Invalid(problems)
+	}
+	var a attachment
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		if _, err := pages.MayChange(r.Context(), tx, u.ID, page, access.Edit); err != nil {
+			return err
+		}
+		read := func() (err error) {
+			a, err = one(tx.QueryRow(r.Context(), columns+from+" AND a.id = $2 AND a.page_id = $3 AND a.status = 'current' AND v.number = a.version", u.ID, id, page))
+			return err
+		}
+		if err := read(); err != nil {
+			return err
+		}
+		if body.Title != nil && *body.Title != a.title {
+			return httpapi.Invalid(map[string]string{"title": "A file can't get another name here. Add it with the new name."})
+		}
+		// This makes no version, so both numbers mean the newest one.
+		if n := body.Version.Number; n != a.version.Number && n != a.version.Number+1 {
+			return httpapi.Fail(http.StatusConflict, "Someone else sent a newer version of this file.")
+		}
+		if kind != nil && !slices.Contains(images, a.kind) {
+			known, _, err := mime.ParseMediaType(*kind)
+			if err != nil || !strings.Contains(known, "/") || len(known) > 100 || !utf8.ValidString(known) || slices.Contains(images, known) {
+				return httpapi.Invalid(map[string]string{"metadata": "The file can't have this type."})
+			}
+			if _, err := tx.Exec(r.Context(), "UPDATE stored_files SET media_type = $2 WHERE id = $1", a.file, known); err != nil {
+				return err
+			}
+		}
+		if comment != nil {
+			if _, err := tx.Exec(r.Context(), "UPDATE attachment_versions SET comment = $3 WHERE attachment_id = $1 AND number = $2", id, a.version.Number, *comment); err != nil {
+				return err
+			}
+		}
+		return read()
+	})
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, a.rest())
 	return nil
 }
 
@@ -131,7 +225,7 @@ func (s *Service) restDownload(w http.ResponseWriter, r *http.Request, u auth.Us
 	if err != nil {
 		return err
 	}
-	id, err := pathID(r, "attachment")
+	id, err := PathID(r, "attachment")
 	if err != nil {
 		return err
 	}

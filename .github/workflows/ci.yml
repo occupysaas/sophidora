@@ -148,8 +148,41 @@ jobs:
       - name: Upgrade, compare the answers, and restore the backup
         run: ./scripts/smoke-upgrade.sh HEAD^1
 
+  # Programs written for Confluence, unmodified: docs/compat/clients.md.
+  clients:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres: *postgres
+    env:
+      SOPHIDORA_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
+      SOPHIDORA_URL: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build -o sophidora ./cmd/sophidora
+      - name: Run the programs against Sophidora
+        run: |
+          COMPAT_PASSWORD="$(openssl rand -hex 16)"
+          export COMPAT_EMAIL=ada@example.com COMPAT_PASSWORD
+          ./sophidora add-user -email "$COMPAT_EMAIL" -name 'Ada Bello' -admin <<<"$COMPAT_PASSWORD"
+          ./sophidora &
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused "$SOPHIDORA_URL/healthz"
+          failed=0
+          for program in md2conf mark; do
+            echo "$program"
+            ./compat/clients/$program.sh || failed=1
+          done
+          exit $failed
+
   gate:
-    needs: [go, web, browser, image, upgrade]
+    needs: [go, web, browser, clients, image, upgrade]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15

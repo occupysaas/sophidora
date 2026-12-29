@@ -58,6 +58,7 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("PUT /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restUpload(false)))
 	mux.HandleFunc("POST /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restUpload(true)))
 	mux.HandleFunc("POST /wiki/rest/api/content/{id}/child/attachment/{attachment}/data", accounts.Require(s.restUpdate))
+	mux.HandleFunc("PUT /wiki/rest/api/content/{id}/child/attachment/{attachment}", accounts.Require(s.restDescribe))
 	mux.HandleFunc("GET /wiki/rest/api/content/{id}/child/attachment/{attachment}/download", accounts.Require(s.restDownload))
 	mux.HandleFunc("GET "+auth.Path+"/attachments/{id}/versions", accounts.Require(s.versions))
 	mux.HandleFunc("GET "+auth.Path+"/attachments/{id}/download", accounts.Require(s.download))
@@ -104,20 +105,29 @@ func one(row pgx.Row) (attachment, error) {
 
 // find reads the file in the path with a version, or its newest one for 0.
 func (s *Service) find(r *http.Request, u auth.User, number int) (attachment, error) {
-	id, err := pathID(r, "id")
+	id, err := PathID(r, "id")
 	if err != nil {
 		return attachment{}, err
 	}
 	return s.byID(r, u, id, number)
 }
 
-// pathID reads the id of a file. Programs for Confluence can write att before it.
-func pathID(r *http.Request, name string) (int64, error) {
+// PathID reads the id of a file. Programs for Confluence can write att before it.
+func PathID(r *http.Request, name string) (int64, error) {
 	id, ok := httpapi.ParseID(strings.TrimPrefix(r.PathValue(name), "att"))
 	if !ok {
 		return 0, httpapi.Invalid(map[string]string{name: "It must be a number."})
 	}
 	return id, nil
+}
+
+// PageOf returns the page of a file that the person can see.
+func PageOf(ctx context.Context, db querier, person string, id int64) (page int64, err error) {
+	err = db.QueryRow(ctx, "SELECT p.id FROM attachments a JOIN pages p ON p.id = a.page_id WHERE a.id = $2 AND"+access.VisiblePage, person, id).Scan(&page)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = errMissing
+	}
+	return page, err
 }
 
 func (s *Service) byID(r *http.Request, u auth.User, id int64, number int) (attachment, error) {
@@ -129,7 +139,7 @@ func text(id int64) string { return strconv.FormatInt(id, 10) }
 func (a attachment) show() api.Attachment {
 	page := "/pages/" + text(a.page)
 	return api.Attachment{
-		Id: text(a.id), Status: api.AttachmentStatus(a.status), Title: a.title, CreatedAt: a.created, PageId: text(a.page), MediaType: a.kind,
+		Id: text(a.id), Status: api.AttachmentStatus(a.status), Title: a.title, CreatedAt: a.created, PageId: text(a.page), MediaType: a.kind, MediaTypeDescription: a.kind, FileId: text(a.file),
 		Comment: a.version.Message, FileSize: a.size, WebuiLink: page, DownloadLink: fmt.Sprintf("%s/attachments/%d/download?version=%d", auth.Path, a.id, a.version.Number), Version: a.version,
 	}
 }

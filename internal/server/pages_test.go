@@ -93,7 +93,8 @@ func TestPages(t *testing.T) {
 	}
 	equal(t, "version", made.at("version", "number"), 1.0)
 	equal(t, "link", made.at("_links", "webui"), "/pages/"+id)
-	equal(t, "body only if asked for", len(made.at("body").(map[string]any)), 0)
+	equal(t, "its text", made.at("body", "storage", "value"), any(source))
+	equal(t, "body only if asked for", len(mei.want(200, "GET", pagesPath+"/"+id, "").at("body").(map[string]any)), 0)
 	equal(t, "body", mei.storage(id), source)
 	top := mei.want(200, "POST", pagesPath+"?root-level=true", fmt.Sprintf(`{"spaceId":%q,"title":"Top"}`, space))
 	equal(t, "parent at the top", top.at("parentId"), nil)

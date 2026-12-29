@@ -12,6 +12,7 @@ export interface MockVersion {
   authorId: string
   createdAt: string
   message: string
+  minor?: boolean
 }
 export interface MockPage {
   id: string
@@ -32,6 +33,7 @@ export interface MockFile {
   id: string
   pageId: string
   status: 'current' | 'trashed'
+  properties?: Schemas['ContentProperty'][]
   versions: { name: string; type: string; data: Uint8Array<ArrayBuffer>; comment: string; authorId: string; createdAt: string }[]
 }
 export interface MockComment {

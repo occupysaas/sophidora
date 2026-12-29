@@ -27,8 +27,9 @@ type event struct {
 }
 
 // Published tells people about the newest version of a page, which must be
-// locked. Whoever writes on a page watches it from then on.
-func Published(ctx context.Context, tx pgx.Tx, actor string, page int64) error {
+// locked. Whoever writes on a page watches it from then on. Of a minor edit, only
+// the people it mentions hear.
+func Published(ctx context.Context, tx pgx.Tx, actor string, page int64, minor bool) error {
 	var version int
 	// Most pages mention nobody. Then there is no need to read them.
 	var now, before []byte
@@ -44,6 +45,9 @@ func Published(ctx context.Context, tx pgx.Tx, actor string, page int64) error {
 	}
 	if e.mentioned, err = links.Mentioned(ctx, tx, now, before); err != nil {
 		return err
+	}
+	if minor {
+		e.kind = ""
 	}
 	return e.send(ctx, tx)
 }

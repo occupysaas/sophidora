@@ -38,9 +38,12 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | S1 | Comments can't be searched. | They are on their page. |
 | S2 | The query language has no `mention`, `macro`, `favourite`, `fileExtension`, `pageStatus` and `subtype`, no functions for recent or favourite things, and only `*` at the end of a word. | It says so. The rest is in [the search query language](search-queries.md). |
 | S2 | `text` doesn't look in labels, and `watcher` only knows yourself. | Add `or label = …`. |
-| C1 | The compatible API has no permitted operations, versions of comments, labels of spaces and files, and no properties of anything but pages. | It answers 404. |
+| C1 | The compatible API has no permitted operations, versions of comments, labels of spaces and files, and no properties of anything but pages and files. | It answers 404. |
 | C1 | The compatible search can't `expand` the text of pages, takes no `cqlcontext`, and doesn't mark what was found in an excerpt. | It says so. Read the text with `/wiki/api/v2/pages?id=…&body-format=storage`. |
 | C1 | A copied page has no properties, and an import doesn't bring any. | The program that wrote them can write them again. |
+| C3 | Programs that only know version 1 of the API can't find or write pages, such as `mark`. | [What works](compat/clients.md) has one that can. |
+| C3 | md2conf stops at once if the server has a single space. | Add another space. |
+| C3 | The compatible API can't give a file another name. | Add it with the new name. |
 | E2 | Column widths in percent stay as they are, but adding, removing or resizing columns drops them. | Set widths in pixels. |
 | E2 | A table whose heading is in a `thead` element, or with more than 200,000 cells, is shown but can't be edited. | Change it in storage format. |
 | E2 | Only one row or column moves at a time. | Move them one after the other. |
