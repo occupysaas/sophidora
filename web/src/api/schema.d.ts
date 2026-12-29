@@ -5982,6 +5982,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The search took too long. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     findPeople: {
@@ -9785,6 +9794,15 @@ export interface operations {
             };
             /** @description Nobody is signed in, or the details are wrong. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description The search took too long. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -129,6 +129,55 @@ func TestAddUser(t *testing.T) {
 	}
 }
 
+func TestLockSomeoneOut(t *testing.T) {
+	t.Setenv("SOPHIDORA_DATABASE_URL", storetest.URL(t))
+	db, err := openStore(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, u := range []auth.User{{Email: "ada@example.com", Name: "Ada", Administrator: true}, {Email: "mei@example.com", Name: "Mei"}} {
+		if _, err := auth.AddUser(t.Context(), db, u, "a long password"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := func() (text string) {
+		t.Helper()
+		err := db.QueryRow(t.Context(), `SELECT concat_ws(' ', active, (SELECT count(*) FROM sessions WHERE user_id = u.id), (SELECT count(*) FROM api_tokens WHERE user_id = u.id))
+			FROM users u WHERE email = 'mei@example.com'`).Scan(&text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	fill := func() {
+		t.Helper()
+		if _, err := db.Exec(t.Context(), `WITH a AS (INSERT INTO sessions (token_hash, user_id, expires_at) SELECT sha256('s'), id, now() + interval '1 day' FROM users WHERE email = 'mei@example.com')
+			INSERT INTO api_tokens (user_id, name, token_hash) SELECT id, 'x', sha256('t') FROM users WHERE email = 'mei@example.com'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fill()
+	if err := setActive(t.Context(), "deactivate-user", []string{"-email", "MEI@example.com"}, io.Discard); err != nil || left() != "f 0 0" {
+		t.Errorf("deactivated = %v, %s", err, left())
+	}
+	if err := setActive(t.Context(), "activate-user", []string{"-email", "mei@example.com"}, io.Discard); err != nil || left() != "t 0 0" {
+		t.Errorf("activated = %v, %s", err, left())
+	}
+	for email, want := range map[string]string{"ada@example.com": "last active administrator", "kim@example.com": "no account"} {
+		if err := setActive(t.Context(), "deactivate-user", []string{"-email", email}, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("deactivate %s = %v, want %q", email, err, want)
+		}
+	}
+	fill()
+	if tokens, err := auth.SetPassword(t.Context(), db, "mei@example.com", "another long one", false); err != nil || tokens != 1 || left() != "t 0 1" {
+		t.Errorf("a new password = %d, %v, %s", tokens, err, left())
+	}
+	if _, err := auth.SetPassword(t.Context(), db, "mei@example.com", "another long one", true); err != nil || left() != "t 0 0" {
+		t.Errorf("with -revoke-tokens = %v, %s", err, left())
+	}
+}
+
 func smallExport(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "export.zip")

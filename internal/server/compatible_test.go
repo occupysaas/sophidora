@@ -216,6 +216,11 @@ func TestFinalSlash(t *testing.T) {
 	r := mei.want(200, "POST", v2Path+"/pages/", `{"spaceId":"`+work+`","title":"Brakes","body":{"representation":"storage","value":"<p>x</p>"}}`)
 	equal(t, "the text comes back", r.at("body", "storage", "value"), any("<p>x</p>"))
 	mei.want(404, "GET", v2Path+"/pages//", "")
+	// An encoded one is part of a name.
+	page := r.at("id").(string)
+	mei.want(200, "POST", restPage+page+"/label", `[{"prefix":"global","name":"a"},{"prefix":"global","name":"a/"}]`)
+	mei.want(204, "DELETE", restPage+page+"/label/a%2F", "")
+	equal(t, "the other label stays", mei.all(v2Path+"/pages/"+page+"/labels", "name"), "a")
 }
 
 func TestDescendants(t *testing.T) {

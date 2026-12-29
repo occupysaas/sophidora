@@ -223,7 +223,7 @@ func TestSessionsEnd(t *testing.T) {
 	}
 	s := newSite(t)
 	c := s.signIn("mei@example.com")
-	if err := auth.SetPassword(t.Context(), s.db, "MEI@example.com", "a new long password"); err != nil {
+	if _, err := auth.SetPassword(t.Context(), s.db, "MEI@example.com", "a new long password", false); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "new password", c.who(), "")

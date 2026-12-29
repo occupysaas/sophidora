@@ -165,12 +165,13 @@ func ActiveAccount(ctx context.Context, db *pgxpool.Pool, email string) (id stri
 	return id, err
 }
 
-// SetPassword replaces an account's password, and ends its sessions.
-func SetPassword(ctx context.Context, db *pgxpool.Pool, email, password string) error {
+// SetPassword replaces an account's password, and ends its sessions. Its API tokens
+// only stop working with revoke. Otherwise it says how many there are.
+func SetPassword(ctx context.Context, db *pgxpool.Pool, email, password string, revoke bool) (tokens int, err error) {
 	if err := checkPassword(password); err != nil {
-		return err
+		return 0, err
 	}
-	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		var id string
 		err := tx.QueryRow(ctx, "UPDATE users SET password_hash = $2 WHERE email = lower($1) RETURNING id::text", email, hashPassword(password)).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -179,7 +180,45 @@ func SetPassword(ctx context.Context, db *pgxpool.Pool, email, password string) 
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", id)
+		if _, err = tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", id); err != nil {
+			return err
+		}
+		if revoke {
+			_, err = tx.Exec(ctx, "DELETE FROM api_tokens WHERE user_id = $1", id)
+			return err
+		}
+		return tx.QueryRow(ctx, "SELECT count(*) FROM api_tokens WHERE user_id = $1", id).Scan(&tokens)
+	})
+	return tokens, err
+}
+
+// SetActive says whether someone can sign in. For someone who can't any more,
+// sessions and API tokens end for good. What they wrote stays.
+func SetActive(ctx context.Context, db *pgxpool.Pool, email string, active bool) error {
+	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		// One change at a time, so that two can't take away the last administrators.
+		if _, err := tx.Exec(ctx, "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return err
+		}
+		var id string
+		err := tx.QueryRow(ctx, "UPDATE users SET active = $2 WHERE email = lower($1) RETURNING id::text", email, active).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errors.New("no account has this email address")
+		}
+		if err != nil || active {
+			return err
+		}
+		var administrated bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM users WHERE administrator AND active)").Scan(&administrated); err != nil {
+			return err
+		}
+		if !administrated {
+			return errors.New("this is the last active administrator. Add another one first")
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", id); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, "DELETE FROM api_tokens WHERE user_id = $1", id)
 		return err
 	})
 }

@@ -93,3 +93,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 87 | 2026-12-29 | C3 | CI runs md2conf and mark. confluence.js is left out, because its checks are derived from Confluence's API description. | Both have open licences and use the API in different ways. [Design](../superpowers/specs/2026-12-29-c3-client-checks-design.md) |
 | 88 | 2026-12-29 | C3 | People who watch a page don't hear of a minor edit. Whoever it newly mentions does. | That is what a program asks for with it, and a mention is meant for someone. |
 | 89 | 2026-12-29 | C3 | The type that a program names for a file can't make it a picture. | Browsers show pictures here, so only the contents decide. |
+| 90 | 2026-12-29 | R2 | Deactivating an account ends its sessions and deletes its API tokens. The last active administrator can't be deactivated. | Letting someone back in must not bring back what may have leaked. [Review](../reviews/2026-12-29-security.md) |
+| 91 | 2026-12-29 | R2 | A new password leaves API tokens alone unless one asks for more, but says how many there are. | Programs would stop without a warning, and most passwords are changed for another reason. |
+| 92 | 2026-12-29 | R2 | A search ends after 20 seconds. | One member must not be able to stop everybody's work. |

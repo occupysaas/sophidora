@@ -4575,6 +4575,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The search took too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -9725,6 +9735,16 @@
           },
           "401": {
             "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The search took too long.",
             "content": {
               "application/json": {
                 "schema": {
