@@ -140,3 +140,23 @@ func TestLinksToWhatNobodySees(t *testing.T) {
 	}
 	equal(t, "mentions", fmt.Sprintf("%v %v", at(1), at(0)), "Kim Lind <nil>")
 }
+
+func TestIncludedPages(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada, mei := s.signIn("ada@example.com"), s.signIn("mei@example.com")
+	space := ada.addSpace("WORK", "Workshop")
+	plan := ada.writes(space, "Plan", "<p>Text</p>")
+	page := ada.writes(space, "Home of it", `<ac:structured-macro ac:name="include"><ac:parameter ac:name="">Plan</ac:parameter></ac:structured-macro>`)
+	shows := func(c *client) string {
+		t.Helper()
+		attrs := c.want(200, "GET", ownPages+page+"/document", "").at("document", "content", 0, "attrs").(map[string]any)
+		return fmt.Sprint(attrs["parameters"].([]any)[0].(map[string]any)["value"], " ", attrs["to"])
+	}
+	equal(t, "leads", shows(mei), "Plan "+plan)
+	equal(t, "counts as a link", ada.linksHere(plan), "Home of it")
+	ada.retitle(plan, "New plan")
+	equal(t, "follows the title", shows(mei), "New plan "+plan)
+	ada.restrict(plan, "view")
+	equal(t, "says nothing about a hidden page", shows(mei), "Plan <nil>")
+}

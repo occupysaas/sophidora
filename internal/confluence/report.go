@@ -90,14 +90,23 @@ func (e *Export) Report(w io.Writer) error {
 			count(counts[name], fmt.Sprintf("%q", name))
 		}
 	}
-	table("Macros on these pages. All are kept, with their settings and text. Only \"code\" has its own look so far.", macros)
+	known, others := map[string]int{}, map[string]int{}
+	for name, n := range macros {
+		if shown[name] {
+			known[name] = n
+		} else {
+			others[name] = n
+		}
+	}
+	table("Macros that Sophidora shows", known)
+	table("Macros that it doesn't show yet. They are kept, and their text and settings are shown under their name.", others)
 	table("Other content that Sophidora doesn't know. It is kept as it was written, and shown as a placeholder.", unknown)
 
-	others := e.Others
+	unread := e.Others
 	if posts > 0 {
-		others["BlogPost"] += posts
+		unread["BlogPost"] += posts
 	}
-	table("Not read, by the name that Confluence uses", others)
+	table("Not read, by the name that Confluence uses", unread)
 
 	if e.Fixed > 0 {
 		e.Notes = append(e.Notes, &Note{Text: "Broken characters, which were removed or replaced.", Count: e.Fixed})
@@ -121,6 +130,13 @@ func (e *Export) writeNotes(b *strings.Builder) {
 		}
 	}
 }
+
+// shown are the macros that a page shows as what they are. What each looks like is
+// in web/src/pages/DocumentView.ts. The names of files that aren't shown are links.
+var shown = map[string]bool{"code": true, "noformat": true, "info": true, "tip": true, "note": true, "warning": true, "panel": true,
+	"expand": true, "status": true, "toc": true, "children": true, "section": true, "column": true, "excerpt": true, "details": true,
+	"include": true, "excerpt-include": true, "attachments": true, "gallery": true, "anchor": true, "widget": true,
+	"viewpdf": true, "viewdoc": true, "viewxls": true, "viewppt": true, "view-file": true, "multimedia": true}
 
 // look reads the text of a page as an import would.
 func (e *Export) look(p *Page, macros, unknown map[string]int) error {

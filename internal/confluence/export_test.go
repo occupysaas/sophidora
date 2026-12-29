@@ -325,7 +325,7 @@ func (forever) Read(p []byte) (int, error) {
 func TestReport(t *testing.T) {
 	t.Parallel()
 	e := read(t, page("10", "Home"), page("11", "Brakes", ref("parent", "10")), page("12", "Old\u009b[2J", ref("parent", "10")), page("13", "Broken", ref("parent", "10")), page("14", "None", ref("parent", "10")),
-		body("50", "10", `<ac:structured-macro ac:name="toc"/><p><ac:structured-macro ac:name="status"/></p><ac:structured-macro ac:name="toc"/>`),
+		body("50", "10", `<ac:structured-macro ac:name="toc"/><p><ac:structured-macro ac:name="status"/></p><ac:structured-macro ac:name="toc"/><ac:structured-macro ac:name="jira"/>`),
 		body("51", "11", `<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[x]] ></ac:plain-text-body></ac:structured-macro><acme:map/>`),
 		entry("BodyContent", "52", value("body", "h1. Old"), ref("content", "12"), plain("bodyType", "0")), body("53", "13", "<p>"), entry("Notification", "95"))
 	var out strings.Builder
@@ -344,10 +344,13 @@ In the export
         0  pages that only some people may see or edit
         0  people who wrote pages, 0 of them without an email address
 
-Macros on these pages. All are kept, with their settings and text. Only "code" has its own look so far.
+Macros that Sophidora shows
         2  "toc"
         1  "code"
         1  "status"
+
+Macros that it doesn't show yet. They are kept, and their text and settings are shown under their name.
+        1  "jira"
 
 Other content that Sophidora doesn't know. It is kept as it was written, and shown as a placeholder.
         1  "acme:map"

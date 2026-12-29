@@ -4,12 +4,15 @@ import { useRouter } from 'vue-router'
 import type { Schemas } from '../api/client'
 import { linesOf } from '../comments/selection'
 import { fileUrl } from '../files/files'
+import PageFiles from '../files/PageFiles.vue'
 import PagePicture from '../files/PagePicture'
 import { ownAddress, resourceOf } from '../links/links'
-import { addressOf, colourNames, colourOf, headingsOf, isPanel, levelsOf, outline, panelNames, setting, type Entry, type Heading } from '../richtext/blocks/blocks'
+import { addressOf, colourNames, colourOf, isPanel, levelsOf, outline, panelNames, setting, type Entry } from '../richtext/blocks/blocks'
+import { has, isHidden, named, placesOf, showsFile } from '../richtext/blocks/macros'
 import { allText, formats, isSafeLink, startOf, textDirection, type Doc, type Mark, type Node } from '../richtext/doc'
 import { readWidths, tableStyle } from '../richtext/tables/widths'
 import ChildPages from './ChildPages.vue'
+import IncludedPage from './IncludedPage.vue'
 
 export { isSafeLink }
 
@@ -20,8 +23,9 @@ const isLink = (mark: Mark) => mark.type === 'link' || mark.type === 'resourceLi
 /** Makes elements from parts of a page. What we can't show is there as text, never as HTML.
  * `page` is the one that its pictures and files are on. With `lines`, someone can
  * select text to comment on, and `comments` has the marks that show one. With
- * `headings`, blocks about the whole page show what they are about. */
-export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { lines, comments, headings }: { lines?: Map<Node, number>; comments?: Map<unknown, string>; headings?: Map<Node, Heading> } = {}) {
+ * `places`, blocks about the whole page show what they are about. `editing` also
+ * names what readers don't see. */
+export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { lines, comments, places, editing }: { lines?: Map<Node, number>; comments?: Map<unknown, string>; places?: ReturnType<typeof placesOf>; editing?: boolean } = {}) {
   // Whatever isn't text counts as one character of its line.
   const whole = { 'data-piece': '' }
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -60,10 +64,13 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
     const href = ownAddress(link)
     if (href) return { href, 'data-inside': '' }
     const place = !link.attrs?.resource && link.type === 'resourceLink' ? addressOf(text(link.attrs?.anchor)) : ''
-    if (place && [...(headings?.values() ?? [])].some((one) => one.id === place)) return { href: `#${place}` }
+    if (place && places?.ids.has(place)) return { href: `#${place}` }
   }
   /** Says why a link can't be used. */
   const nowhere = (link: Node | Mark) => (resourceOf(link).name === 'ri:page' ? t('links.missing') : undefined)
+
+  /** A place that links lead to. There is nothing to see. */
+  const anchor = (node: Node) => (editing ? h('span', { ...whole, class: 'page-unknown' }, t('blocks.place', { name: setting(node.attrs, '') })) : h('span', { ...whole, id: places?.anchors.get(node) }))
 
   function piece(node: Node): VNodeChild {
     switch (node.type) {
@@ -76,6 +83,7 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
         return h('span', { ...whole, class: 'page-link', title: ownAddress(node) ? undefined : nowhere(node) }, target(node) || t('page.link'))
       case 'inlineMacro':
         if (node.attrs?.name === 'status') return h('span', { ...whole, class: ['page-status', `page-status-${colourOf(node.attrs).toLowerCase()}`] }, [h('bdi', setting(node.attrs, 'title') || t(colourNames[colourOf(node.attrs)]))])
+        if (node.attrs?.name === 'anchor') return anchor(node)
         return unknown(text(node.attrs?.name), settings(node), true)
     }
     return unknown(text(node.attrs?.name) || node.type, text(node.attrs?.source), true)
@@ -118,25 +126,53 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
   }
 
   const entries = (all: Entry[]): VNodeChild => h('ul', all.map(({ heading, below }) => h('li', [h('a', { href: `#${heading.id}`, dir: 'auto' }, heading.text), below.length ? entries(below) : undefined])))
+  /** The page that a macro names, if the reader can see it. */
+  const leadsTo = (attrs: Record<string, unknown>) => (/^\d+$/.test(text(attrs.to)) ? text(attrs.to) : '')
+  function included(attrs: Record<string, unknown>, excerpt: boolean, about: string): VNodeChild {
+    const [to, title] = [leadsTo(attrs), text(attrs.toName)]
+    if (!to) return h('p', { class: 'page-unknown', title: about }, t('links.missing'))
+    if (places) return h(IncludedPage, { key: to, page: to, title, excerpt: excerpt ? setting(attrs, 'name') : undefined })
+    const label = t('blocks.include', { page: title })
+    return h('p', { class: 'page-unknown' }, editing ? label : [h('a', { href: `/pages/${to}`, 'data-inside': '' }, label)])
+  }
+  /** Files and addresses that a macro would show. They are links. */
+  function linked(name: string, attrs: Record<string, unknown>): VNodeChild {
+    const file = showsFile(name)
+    if (file && has(attrs, 'page')) return
+    const what = file ? named(attrs, 'name', 'ri:attachment', 'ri:filename') : named(attrs, 'url', 'ri:url', 'ri:value')
+    const href = file ? fileUrl(page, what) : what
+    if (!what || !isSafeLink(href)) return
+    return h('p', editing ? { class: 'page-unknown' } : {}, editing ? what : [h('a', { href, rel: 'noreferrer', dir: 'auto' }, what)])
+  }
   function macro(node: Node, inner: () => VNodeChild[]): VNodeChild {
     const { attrs = {} } = node
     const [name, title] = [text(attrs.name), setting(attrs, 'title')]
     if (!attrs.rich) {
-      // Those about another page aren't built yet.
-      const ours = name === 'toc' || (name === 'children' && !(attrs.parameters as { name?: string }[] | undefined)?.some((p) => p.name === 'page'))
-      if (!ours) return unknown(name, settings(node), false)
+      if (name === 'anchor') return anchor(node)
+      if (name === 'noformat') return h('pre', { dir: 'ltr', tabindex: 0 }, text(attrs.body))
+      if (name === 'include' || name === 'excerpt-include') return included(attrs, name !== 'include', settings(node))
+      if (showsFile(name) || name === 'widget') return linked(name, attrs) ?? unknown(name, settings(node), false)
+      const elsewhere = has(attrs, 'page')
+      if ((name === 'attachments' || name === 'gallery') && !elsewhere) {
+        return places ? h(PageFiles, { page, gallery: name === 'gallery' }) : h('p', { class: 'page-unknown' }, t(name === 'gallery' ? 'blocks.gallery' : 'files.title'))
+      }
+      // Child pages can be those of another page.
+      const parent = elsewhere ? leadsTo(attrs) : page
+      if (name !== 'toc' && (name !== 'children' || !parent)) return unknown(name, settings(node), false)
       const label = t(name === 'toc' ? 'blocks.toc' : 'blocks.children')
-      if (!headings) return h('p', { class: 'page-unknown' }, label)
-      if (name === 'children') return h(ChildPages, { page })
-      const all = outline(headings.values(), ...levelsOf(attrs))
+      if (!places) return h('p', { class: 'page-unknown' }, label)
+      if (name === 'children') return h(ChildPages, { key: parent, page: parent })
+      const all = outline(places.headings.values(), ...levelsOf(attrs))
       return all.length ? h('nav', { class: 'page-contents', 'aria-label': label }, [entries(all)]) : undefined
     }
+    if (isHidden(node)) return
+    if (name === 'excerpt' || name === 'details') return h('div', inner())
     if (isPanel(name)) {
       const kind = t(panelNames[name])
       const heading = title || (name === 'panel' ? '' : kind)
       return h('div', { class: `page-panel page-panel-${name}`, role: 'note', 'aria-label': kind }, [heading ? h('p', { class: 'page-panel-title', dir: 'auto' }, heading) : undefined, ...inner()])
     }
-    if (name === 'expand') return h('details', { class: 'page-expand' }, [h('summary', { dir: 'auto' }, title || t('blocks.more')), h('div', inner())])
+    if (name === 'expand') return h('details', { class: 'page-expand' }, [h('summary', { dir: 'auto' }, title || setting(attrs, '') || t('blocks.more')), h('div', inner())])
     if (name === 'section') return h('div', { class: 'page-columns' }, inner())
     if (name === 'column') return h('div', inner())
     return h('div', { class: 'page-macro' }, [h('p', { class: 'page-macro-name', dir: 'ltr' }, name), ...inner()])
@@ -150,7 +186,7 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
     switch (type) {
       case 'paragraph': return h(attrs.bare ? 'div' : 'p', { dir: 'auto', 'data-line': lines?.get(node) }, inline(content))
       // The title of the page is level 1.
-      case 'heading': return h(`h${Math.min(6, Math.max(1, Number(attrs.level) || 1) + 1)}`, { dir: 'auto', id: headings?.get(node)?.id, 'data-level': attrs.level, 'data-line': lines?.get(node) }, inline(content))
+      case 'heading': return h(`h${Math.min(6, Math.max(1, Number(attrs.level) || 1) + 1)}`, { dir: 'auto', id: places?.headings.get(node)?.id, 'data-level': attrs.level, 'data-line': lines?.get(node) }, inline(content))
       case 'rule': return h('hr')
       case 'codeBlock': return h('pre', { dir: 'ltr', tabindex: 0 }, [h('code', content.map((n) => n.text))])
       case 'table': return h('div', { class: 'page-table', dir: direction(node), tabindex: 0, role: 'group', 'aria-label': t('page.table') }, [tableOf(attrs.columns, inner())])
@@ -199,7 +235,7 @@ export default defineComponent({
     })
     return () => {
       const lines = props.comments && new Map(linesOf(props.document).map((line, i) => [line, i]))
-      const { block } = drawing(t, props.page, { lines, comments: new Map(props.comments?.map((c) => [c.marker, c.id])), headings: props.whole ? headingsOf(props.document) : undefined })
+      const { block } = drawing(t, props.page, { lines, comments: new Map(props.comments?.map((c) => [c.marker, c.id])), places: props.whole ? placesOf(props.document) : undefined })
       return h('div', { class: 'page-text', onClick: follow }, props.document.content.map(block))
     }
   },
