@@ -1,6 +1,6 @@
 # R1: Releases, upgrade and backup
 
-Issue: {{issue:R1}}
+Issue: [#34](https://github.com/occupysaas/sophidora/issues/34)
 
 - **Area:** Release
 - **Size:** Medium
@@ -34,4 +34,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-r1-release-pipeline-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-r1-release-pipeline.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `r1-release-pipeline`. The pull request says `Closes {{ref:R1}}`.
+5. Branch: `r1-release-pipeline`. The pull request says `Closes #34`.

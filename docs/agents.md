@@ -65,3 +65,16 @@ If running all the test, they should be ran in github actions.  It is ok to run 
 ## At the end of an item
 
 Update the known gaps and decisions, tick off the plan, open the pull request with `Closes #<issue>`, and show the person which items just became free.
+
+## UI/UX Guidelines
+
+Look at zeroauth for UI/UX guidelines.  Colors, Button placements and styles.  Avoid similar mistakes with UI/UX.  
+
+1) Create/Edit actions need a small modal.
+2) Modals should not be able to be clicked out, only X in the top right or action can close a modal
+3) Tabs need to use Tailwind tab style not buttons.  Any item clicked on with lots of info should not open a new page but open the larger almost full screen modal.  No action bar is needed if using the larger modal, but there needs to be an X in the top right to back out.  Smaller modals can open within larger modals if create/edit actions are needed
+4) Use loaders while data is loading and after create/edit/delete.
+5) Limit max number of results on pagable items to 100.  Use pagers for large list
+6) Single select should not ask for ID's.  If trying to ask for one of many things an autocomplete makes the most sense and is most user friendly.  Loaders should be used if there are generally more than 100 items in an autocomplete, otherwise preloading is fine.
+7) Make sure input boxes, select, and drop downs that are aligned with buttons stay aligned even if there is a label above one.  Buttons should be aligned with the inputs or selects and not the labels.
+8) Use the same colors as our other repos like zeroauthy and salescompel and make sure it works on dark and light backgrounds, black, white, red, and green are the primary colors with gray labels.  Use light gray on dark backgrounds and dark gray on light backgrounds.  DO the same if you use green like in salescompel.

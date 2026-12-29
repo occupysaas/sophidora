@@ -1,6 +1,6 @@
 # E4: Comments on pages and on text
 
-Issue: {{issue:E4}}
+Issue: [#15](https://github.com/occupysaas/sophidora/issues/15)
 
 - **Area:** Editor
 - **Size:** Large
@@ -34,4 +34,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-e4-comments-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-e4-comments.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `e4-comments`. The pull request says `Closes {{ref:E4}}`.
+5. Branch: `e4-comments`. The pull request says `Closes #15`.

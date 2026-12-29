@@ -1,6 +1,6 @@
 # I6: Page to run an import
 
-Issue: {{issue:I6}}
+Issue: [#29](https://github.com/occupysaas/sophidora/issues/29)
 
 - **Area:** Confluence import
 - **Size:** Medium
@@ -33,4 +33,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-i6-import-page-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-i6-import-page.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `i6-import-page`. The pull request says `Closes {{ref:I6}}`.
+5. Branch: `i6-import-page`. The pull request says `Closes #29`.
