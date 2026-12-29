@@ -741,7 +741,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search pages by title and text, and files by name */
+        /** Search pages by title, text and label, and files by name */
         get: operations["search"];
         put?: never;
         post?: never;
@@ -1313,6 +1313,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sophidora/1/pages/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add labels to a page and take them away */
+        post: operations["changeLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sophidora/1/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the labels in use, by name */
+        get: operations["getLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1718,6 +1752,8 @@ export interface components {
             comments: components["schemas"]["CommentMarker"][];
             /** @description Whether it is in the trash or the archive, and the person who asks may bring it back. */
             canBringBack: boolean;
+            /** @description The labels that the page has now. */
+            labels: string[];
         };
         PageDocumentUpdate: {
             /** @description The version that was edited. If a newer one exists the answer is 409. */
@@ -2077,6 +2113,24 @@ export interface components {
             to: "trashed" | "archived";
             /** @description Whether the pages below it go with it. Else they move up to where it was. */
             below?: boolean;
+        };
+        Label: {
+            name: string;
+            /** @description How many pages have it that the person who asks can see. */
+            pages: number;
+        };
+        LabelList: {
+            results: components["schemas"]["Label"][];
+            _links: components["schemas"]["ListLinks"];
+        };
+        /** @description A label has no spaces, commas and colons. Capital letters become small ones. */
+        LabelChange: {
+            add?: string[];
+            remove?: string[];
+        };
+        PageLabels: {
+            /** @description All labels that the page has now. */
+            labels: string[];
         };
     };
     responses: never;
@@ -5255,8 +5309,9 @@ export interface operations {
     };
     search: {
         parameters: {
-            query: {
-                query: string;
+            query?: {
+                /** @description Can only be left out with a label. */
+                query?: string;
                 spaceId?: components["schemas"]["Id"];
                 /** @description Who changed it last. */
                 authorId?: string;
@@ -5267,6 +5322,8 @@ export interface operations {
                 limit?: number;
                 /** @description Whether to search archived pages too. */
                 archived?: boolean;
+                /** @description Only pages with this label. */
+                label?: string;
             };
             header?: never;
             path?: never;
@@ -7451,6 +7508,115 @@ export interface operations {
             };
             /** @description It doesn't exist, or the person can't see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelChange"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageLabels"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person can see it but not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLabels: {
+        parameters: {
+            query?: {
+                /** @description Only labels with this in their name. */
+                query?: string;
+                spaceId?: components["schemas"]["Id"];
+                /** @description From `next` in the answer before. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    /** @description The address of the next part, with rel="next". */
+                    Link?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelList"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

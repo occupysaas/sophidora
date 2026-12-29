@@ -32,7 +32,7 @@ func (e *Export) Report(w io.Writer) error {
 		line("Made: %q", e.Made)
 	}
 
-	var pages, old, files, fileVersions, comments, restricted, permissions, posts int
+	var pages, old, files, fileVersions, comments, labelled, restricted, permissions, posts int
 	macros, unknown := map[string]int{}, map[string]int{}
 	people := map[string]bool{}
 	for _, s := range e.Spaces {
@@ -43,6 +43,9 @@ func (e *Export) Report(w io.Writer) error {
 			old += len(p.Versions) - 1
 			files += len(p.Files)
 			comments += len(p.Comments)
+			if len(p.Labels) > 0 {
+				labelled++
+			}
 			if len(p.Restrictions) > 0 {
 				restricted++
 			}
@@ -69,6 +72,7 @@ func (e *Export) Report(w io.Writer) error {
 	count(old, "old versions of these pages")
 	count(files, fmt.Sprintf("files, and %d old versions of them", fileVersions))
 	count(comments, "comments")
+	count(labelled, "pages with labels")
 	count(permissions, "permissions of spaces")
 	count(restricted, "pages that only some people may see or edit")
 	delete(people, "")

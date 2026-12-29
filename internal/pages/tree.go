@@ -370,6 +370,9 @@ func duplicate(ctx context.Context, tx pgx.Tx, from int64, parent *int64, title,
 	if err != nil {
 		return 0, err
 	}
+	if _, err := tx.Exec(ctx, "INSERT INTO page_labels (page_id, name) SELECT $1, name FROM page_labels WHERE page_id = $2", id, from); err != nil {
+		return 0, err
+	}
 	return id, links.Copy(ctx, tx, from, id)
 }
 

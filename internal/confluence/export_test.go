@@ -340,6 +340,7 @@ In the export
         0  old versions of these pages
         0  files, and 0 old versions of them
         0  comments
+        0  pages with labels
         0  permissions of spaces
         0  pages that only some people may see or edit
         0  people who wrote pages, 0 of them without an email address

@@ -32,7 +32,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E4 | Selecting text to comment on needs a mouse, a touch screen or the browser's caret browsing. | Comment on the page. All comments on the text are also in the list under it. |
 | E4 | A copied page keeps the marks of the comments in its text, but not the comments. | Nobody sees them. They only show in storage format. |
 | I3 | Comments on a text are found by properties whose place in an export is a guess. If it is wrong, they arrive as comments on the page. | Compare a page with such comments after the import. I7 tries a real export. |
-| S1 | Labels can't be searched, because pages don't have any yet. | E7 adds labels. |
 | S1 | Only the beginning of a word is found, not its middle, and not its other forms: "brake" finds "brakes", but "brakes" doesn't find "brake". | Search for the shorter word. |
 | S1 | In languages without spaces, a longer text is found wherever all its pairs of characters are, also apart from each other. | The words that match are marked in the result. |
 | S1 | The filters for dates count days in UTC. | Choose a day more. |
@@ -63,3 +62,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | P5 | Nobody can change an archived page, comment on it or add files. | Bring it back first. |
 | P5 | Nothing leaves the trash by itself. | Delete it for good on the page "Trash and archive" of the space. |
 | P5 | A page that comes back goes to where it was, or to the end if that place is gone. The pages that moved up when it went stay where they are. | Move them. |
+| E7 | How an export has labels is partly a guess. If it is wrong, they are missing. | The report counts pages with labels. I7 tries a real export. |
+| E7 | Spaces and files have no labels, and nobody can rename a label everywhere at once. | Change it on each page. The search finds them. |
+| E7 | The history doesn't say who changed labels. | It shows changes of the title and the text. |

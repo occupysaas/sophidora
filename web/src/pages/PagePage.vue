@@ -9,6 +9,7 @@ import CommentsSection from '../comments/CommentsSection.vue'
 import { fresh } from '../files/files'
 import FilesDialog from '../files/FilesDialog.vue'
 import HistoryDialog from '../history/HistoryDialog.vue'
+import LabelsDialog from '../labels/LabelsDialog.vue'
 import LinksHereDialog from '../links/LinksHereDialog.vue'
 import RestrictionsDialog from '../permissions/RestrictionsDialog.vue'
 import { useNewsStore } from '../stores/news'
@@ -43,6 +44,7 @@ const restricting = ref(false)
 const history = ref(false)
 const files = ref(false)
 const linksHere = ref(false)
+const labelling = ref(false)
 const editing = ref(false)
 const comments = useTemplateRef('comments')
 /** Stays when the dialog closes, which still has to save the draft. */
@@ -210,6 +212,12 @@ function deleted() {
     <p v-if="page!.status !== 'current'" class="mb-4 w-fit rounded bg-tag px-3 py-1 font-bold">{{ t(page!.status === 'trashed' ? 'page.trashed' : 'removed.isArchived') }}</p>
     <p v-if="document_!.restriction !== 'none'" class="mb-4 w-fit rounded bg-tag px-3 py-1 text-sm font-bold">{{ t(document_!.restriction === 'view' ? 'restrict.pageView' : 'restrict.pageEdit') }}</p>
     <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ date(page!.version.createdAt) }}</bdi></template></i18n-t></p>
+    <div v-if="document_!.labels.length || document_!.canEdit" class="mb-6 flex flex-wrap items-center gap-2">
+      <ul v-if="document_!.labels.length" role="list" :aria-label="t('labels.title')" class="flex min-w-0 flex-wrap gap-2">
+        <li v-for="l in document_!.labels" :key="l" class="min-w-0"><RouterLink :to="{ path: '/search', query: { label: l } }" class="inline-block max-w-full rounded bg-tag px-3 py-1 text-sm font-bold wrap-anywhere hover:underline"><bdi>{{ l }}</bdi></RouterLink></li>
+      </ul>
+      <AppButton v-if="document_!.canEdit" @click="labelling = true">{{ t(document_!.labels.length ? 'labels.change' : 'labels.addSome') }}</AppButton>
+    </div>
     <p v-if="document_!.draftSavedAt && document_!.canEdit" class="mb-6 rounded bg-tag px-3 py-2">{{ t('page.draft', { date: date(document_!.draftSavedAt) }) }}</p>
     <CommentedText v-if="document_!.document.content.length" :key="fresh" :document="document_!" @open="router.replace({ query: { comment: $event } })" @write="comments?.write($event)" />
     <EmptyState v-else :title="t('page.empty')" />
@@ -218,6 +226,7 @@ function deleted() {
     <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
     <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />
     <RestrictionsDialog v-model:open="restricting" :page="page!" @saved="moved" />
+    <LabelsDialog v-model:open="labelling" :page="page!" :labels="document_!.labels" @saved="document_!.labels = $event" />
     <LinksHereDialog v-model:open="linksHere" :page="page!" />
     <FilesDialog v-model:open="files" :page="page!" :can-edit="document_!.canEdit" />
     <HistoryDialog v-model:open="history" :page="page!" :can-edit="document_!.canEdit" @restored="moved" />

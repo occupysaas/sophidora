@@ -20,6 +20,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/labels"
 	"github.com/occupysaas/sophidora/internal/links"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
@@ -188,8 +189,8 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	q := httpapi.ReadQuery(r)
 	query := q.Text("query")
 	switch {
-	case strings.TrimSpace(query) == "":
-		q.Wrong("query", "Say what to look for.")
+	case strings.TrimSpace(query) == "" && !q.Has("label"):
+		q.Wrong("query", "Say what to look for, or a label.")
 	case utf8.RuneCountInString(query) > maxQuery:
 		q.Wrong("query", "It can have at most 500 characters.")
 	}
@@ -201,6 +202,13 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if id := q.Text("authorId"); id != "" {
 		if author = &id; !accountID.MatchString(id) {
 			q.Wrong("authorId", "It must be the id of an account.")
+		}
+	}
+	var label *string
+	if q.Has("label") {
+		name, ok := labels.Clean(q.Text("label"))
+		if label = &name; !ok {
+			q.Wrong("label", "This can't be a label.")
 		}
 	}
 	archived := q.Bool("archived")
@@ -224,18 +232,26 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	links := api.ListLinks{Base: &base}
 	results := []result{}
 	wanted := terms(query)
+	matching, exact, only := " AND e.words @@ $2::text::tsquery", "", ""
 	if len(wanted) > 0 {
+		only, exact = condition(wanted), whole(wanted)
+	} else {
+		matching = ""
+	}
+	// Without words, the label is all that counts.
+	if len(wanted) > 0 || label != nil && strings.TrimSpace(query) == "" {
 		rows, err := s.DB.Query(r.Context(), `SELECT * FROM (
 				SELECT e.id, ts_rank(e.words, $2::text::tsquery, 1) + ts_rank(e.words, $11::text::tsquery, 1) AS rank, a.id AS file, coalesce(a.title, p.title), p.id AS page, p.title AS page_title, e.body, s.id AS space, s.name,
 					coalesce(a.modified_at, p.modified_at) AS modified, replace(coalesce(f.author_id, v.author_id)::text, '-', ''), p.status = 'archived'
 				FROM search_entries e JOIN pages p ON p.id = e.page_id JOIN spaces s ON s.id = p.space_id
 				JOIN page_versions v ON v.page_id = p.id AND v.number = p.version
 				LEFT JOIN attachments a ON a.id = e.attachment_id LEFT JOIN attachment_versions f ON f.attachment_id = a.id AND f.number = a.version
-				WHERE`+access.VisiblePage+` AND e.words @@ $2::text::tsquery AND (p.status = 'current' OR p.status = 'archived' AND $12) AND (a.id IS NULL OR a.status = 'current')
+				WHERE`+access.VisiblePage+matching+` AND (p.status = 'current' OR p.status = 'archived' AND $12) AND (a.id IS NULL OR a.status = 'current')
 					AND ($3::bigint IS NULL OR p.space_id = $3) AND ($4::uuid IS NULL OR coalesce(f.author_id, v.author_id) = $4)
 					AND ($5::timestamptz IS NULL OR coalesce(a.modified_at, p.modified_at) >= $5) AND ($6::timestamptz IS NULL OR coalesce(a.modified_at, p.modified_at) < $6)
+					AND ($13::text IS NULL OR a.id IS NULL AND EXISTS (SELECT FROM page_labels l WHERE l.page_id = p.id AND l.name = $13))
 			) found WHERE NOT $7 OR (rank, id) < ($8::text::real, $9::bigint) ORDER BY rank DESC, id DESC LIMIT $10`,
-			u.ID, condition(wanted), space, author, from, to, after != nil, start.Value, start.ID, limit+1, whole(wanted), archived)
+			u.ID, only, space, author, from, to, after != nil, start.Value, start.ID, limit+1, exact, archived, label)
 		if err != nil {
 			return err
 		}

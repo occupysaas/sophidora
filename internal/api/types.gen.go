@@ -1716,6 +1716,26 @@ type InlineComments struct {
 	Results         []InlineComment `json:"results"`
 }
 
+// Label defines model for Label.
+type Label struct {
+	Name string `json:"name"`
+
+	// Pages How many pages have it that the person who asks can see.
+	Pages int `json:"pages"`
+}
+
+// LabelChange A label has no spaces, commas and colons. Capital letters become small ones.
+type LabelChange struct {
+	Add    *[]string `json:"add,omitempty"`
+	Remove *[]string `json:"remove,omitempty"`
+}
+
+// LabelList defines model for LabelList.
+type LabelList struct {
+	UnderscoreLinks ListLinks `json:"_links"`
+	Results         []Label   `json:"results"`
+}
+
 // LinksHere defines model for LinksHere.
 type LinksHere struct {
 	UnderscoreLinks ListLinks     `json:"_links"`
@@ -1861,6 +1881,9 @@ type PageDocument struct {
 	// Id A number, written as text.
 	Id Id `json:"id"`
 
+	// Labels The labels that the page has now.
+	Labels []string `json:"labels"`
+
 	// Restriction view if only some people may see it, also because of a page above it.
 	Restriction PageDocumentRestriction `json:"restriction"`
 
@@ -1891,6 +1914,12 @@ type PageInSpace struct {
 	SpaceKey  string `json:"spaceKey"`
 	SpaceName string `json:"spaceName"`
 	Title     string `json:"title"`
+}
+
+// PageLabels defines model for PageLabels.
+type PageLabels struct {
+	// Labels All labels that the page has now.
+	Labels []string `json:"labels"`
 }
 
 // PageMove `parentId` is null for the top of the space. `after` is the page that it comes after, or null to come first.
@@ -2406,6 +2435,17 @@ type UploadExportMultipartBody struct {
 	File []byte `json:"file"`
 }
 
+// GetLabelsParams defines parameters for GetLabels.
+type GetLabelsParams struct {
+	// Query Only labels with this in their name.
+	Query   *string `form:"query,omitempty" json:"query,omitempty"`
+	SpaceId *Id     `form:"spaceId,omitempty" json:"spaceId,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SetNotificationSettingsJSONBody defines body for SetNotificationSettings for application/json ContentType.
 type SetNotificationSettingsJSONBody struct {
 	Email    *bool   `json:"email,omitempty"`
@@ -2509,8 +2549,9 @@ type FindPeopleParams struct {
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
-	Query   string `form:"query" json:"query"`
-	SpaceId *Id    `form:"spaceId,omitempty" json:"spaceId,omitempty"`
+	// Query Can only be left out with a label.
+	Query   *string `form:"query,omitempty" json:"query,omitempty"`
+	SpaceId *Id     `form:"spaceId,omitempty" json:"spaceId,omitempty"`
 
 	// AuthorId Who changed it last.
 	AuthorId       *string `form:"authorId,omitempty" json:"authorId,omitempty"`
@@ -2523,6 +2564,9 @@ type SearchParams struct {
 
 	// Archived Whether to search archived pages too.
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// Label Only pages with this label.
+	Label *string `form:"label,omitempty" json:"label,omitempty"`
 }
 
 // FindSpacesParams defines parameters for FindSpaces.
@@ -2860,6 +2904,9 @@ type SavePageDocumentJSONRequestBody = PageDocumentUpdate
 
 // SaveDraftJSONRequestBody defines body for SaveDraft for application/json ContentType.
 type SaveDraftJSONRequestBody = DraftSave
+
+// ChangeLabelsJSONRequestBody defines body for ChangeLabels for application/json ContentType.
+type ChangeLabelsJSONRequestBody = LabelChange
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove

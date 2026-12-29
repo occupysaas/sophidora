@@ -160,3 +160,29 @@ func TestImportStrangePages(t *testing.T) {
 	// Not even open to who wrote it.
 	equal(t, "restricted", rows(t, db, "SELECT concat_ws(' ', title, restriction, u.name) FROM pages p JOIN users u ON u.id = p.owner_id WHERE restriction <> 'none' ORDER BY title"), "Edited edit Ada\nSeen view Ada")
 }
+
+func TestImportLabels(t *testing.T) {
+	t.Parallel()
+	db, owner := owned(t)
+	label := func(id, space, name string) string {
+		return entry("Label", id, value("name", name), value("namespace", space))
+	}
+	on := func(id, label, content string) string {
+		return entry("Labelling", id, ref("label", label), ref("content", content))
+	}
+	e := read(t, page("10", "Home", list("labellings", "95")), page("11", "Brakes"), old("21", "11", "1", "Brakes"),
+		label("90", "global", "safety"), label("91", "global", "How to"), label("92", "my", "favourite"), label("93", "", " "),
+		on("94", "90", "11"), entry("Labelling", "95", ref("label", "90")), on("96", "91", "11"), on("97", "92", "11"), on("98", "93", "11"),
+		on("99", "90", "11"), on("100", "91", "21"), on("101", "90", "77"), on("102", "89", "11"))
+	var report strings.Builder
+	if err := e.Report(&report); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"2  pages with labels", "1  Labels of something other than a page.", "1  Labels that only one person", "1  Labels that are empty", "1  Labels that are named"} {
+		if !strings.Contains(report.String(), want) {
+			t.Errorf("%q is missing in\n%s", want, report.String())
+		}
+	}
+	importAll(t, e, db, ImportOptions{Owner: owner})
+	equal(t, "labels", rows(t, db, "SELECT p.title || ' ' || l.name FROM page_labels l JOIN pages p ON p.id = l.page_id ORDER BY 1"), "Brakes how-to\nBrakes safety\nHome safety")
+}

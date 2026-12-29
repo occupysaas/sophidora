@@ -16,6 +16,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/comments"
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/labels"
 	"github.com/occupysaas/sophidora/internal/links"
 	"github.com/occupysaas/sophidora/internal/notifications"
 	"github.com/occupysaas/sophidora/internal/pages"
@@ -86,6 +87,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&pages.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&comments.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&notifications.Service{DB: c.DB, Origin: accounts.Origin, Email: c.Email}).Routes(mux, accounts)
+	(&labels.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&links.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&search.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	c.Imports.DB, c.Imports.Origin = c.DB, accounts.Origin

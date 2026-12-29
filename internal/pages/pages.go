@@ -779,6 +779,7 @@ type document struct {
 	CanComment bool `json:"canComment"`
 	// Comments are the open ones on its text.
 	Comments []api.CommentMarker `json:"comments"`
+	Labels   []string            `json:"labels"`
 	// view if only some people can see it, also because of a page above.
 	Restriction string `json:"restriction"`
 	// Only the operation that reads a page fills it in.
@@ -817,11 +818,19 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.
 	if comments == nil {
 		comments = []api.CommentMarker{}
 	}
+	rows, err = s.DB.Query(r.Context(), "SELECT name FROM page_labels WHERE page_id = $1 ORDER BY name", p.id)
+	if err != nil {
+		return err
+	}
+	labels, err := pgx.AppendRows([]string{}, rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
 	data, err := WithContent(r.Context(), s.DB, u.ID, p.id, p.document)
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), p.status != "current" && may && rights.Has(access.Delete), can(access.Comment), comments, restriction, draft})
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), p.status != "current" && may && rights.Has(access.Delete), can(access.Comment), comments, labels, restriction, draft})
 	return nil
 }
 

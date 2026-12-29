@@ -116,7 +116,7 @@ function page({ state, query }: Any, p: MockPage, version = latest(p.versions)):
     version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
   }
 }
-const document = (state: State, p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: p.status === 'current', canCreate: p.status === 'current', canDelete: p.status === 'current', canBringBack: p.status !== 'current', canComment: p.status === 'current', comments: state.comments.filter((c) => c.pageId === p.id && c.kind === 'inline' && !c.parentId && c.resolution !== 'resolved').map((c) => ({ id: c.id, marker: `mark-${c.id}` })), restriction: p.restriction ?? 'none' })
+const document = (state: State, p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: p.status === 'current', canCreate: p.status === 'current', canDelete: p.status === 'current', canBringBack: p.status !== 'current', canComment: p.status === 'current', labels: p.labels ?? [], comments: state.comments.filter((c) => c.pageId === p.id && c.kind === 'inline' && !c.parentId && c.resolution !== 'resolved').map((c) => ({ id: c.id, marker: `mark-${c.id}` })), restriction: p.restriction ?? 'none' })
 function pages(c: Any, path: string, all: MockPage[]) {
   const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
   const title = c.query.get('title')
@@ -516,6 +516,25 @@ export const handlers: Handlers = {
     delete p.draft
     return document(state, p)
   },
+  changeLabels: ({ state, params, body }) => {
+    const p = pageIn(state, params.id)
+    if (p.status !== 'current') throw new ApiError(400, 'The page is in the trash or the archive.')
+    const clean = (field: string, names: string[] = []) => names.map((name) => {
+      const label = name.trim().toLowerCase()
+      if (!label || /[\s\p{Cc},:]/u.test(label)) throw invalid(field, 'A label has up to 255 characters, without spaces, commas and colons.')
+      return label
+    })
+    const [add, remove] = [clean('add', body.add), clean('remove', body.remove)]
+    const labels = [...new Set([...(p.labels ?? []).filter((l) => !remove.includes(l)), ...add])].sort()
+    if (labels.length > 100 && add.length) throw invalid('add', 'A page can have at most 100 labels.')
+    p.labels = labels
+    return { labels }
+  },
+  getLabels: (c) => {
+    const [text, spaceId] = [c.query.get('query')?.trim().toLowerCase() ?? '', c.query.get('spaceId')]
+    const all = c.state.pages.filter((p) => p.status === 'current' && (!spaceId || p.spaceId === spaceId)).flatMap((p) => p.labels ?? [])
+    return part(c, '/api/sophidora/1/labels', [...new Set(all)].sort().filter((name) => name.includes(text)).map((name) => ({ name, pages: all.filter((l) => l === name).length })))
+  },
   movePage: ({ state, params, body }) => {
     const p = pageIn(state, params.id)
     const after = body.after === null ? undefined : pageIn(state, body.after)
@@ -532,10 +551,13 @@ export const handlers: Handlers = {
     const below = (from: MockPage, to: string) => {
       for (const child of childrenOf(state, from.spaceId, from.id)) {
         if (child.id === to) continue
-        below(child, create(state, p.spaceId, to, `${body.title}: ${latest(child.versions).title}`, latest(child.versions).doc).id)
+        const copy = create(state, p.spaceId, to, `${body.title}: ${latest(child.versions).title}`, latest(child.versions).doc)
+        copy.labels = child.labels
+        below(child, copy.id)
       }
     }
     const made = create(state, p.spaceId, body.parentId, body.title, latest(p.versions).doc)
+    made.labels = p.labels
     if (body.withChildren) below(p, made.id)
     return page(c, made)
   },
@@ -661,7 +683,9 @@ export const handlers: Handlers = {
 
   search: (c) => {
     const { state, query } = c
-    const words = query.get('query')!
+    const words = query.get('query') ?? ''
+    const label = query.get('label')?.trim().toLowerCase()
+    if (!words.trim() && !label) throw invalid('query', 'Say what to look for, or a label.')
     const excerpt = (text: string) => {
       const at = text.toLowerCase().indexOf(words.toLowerCase())
       if (at < 0) return undefined
@@ -671,7 +695,8 @@ export const handlers: Handlers = {
       const v = latest(p.versions)
       const where = { archived: p.status === 'archived', spaceId: p.spaceId, spaceName: spaceIn(state, p.spaceId).name, pageId: p.id, pageTitle: v.title }
       const text = excerpt(plainText(v.doc.content).trim()) ?? excerpt(v.title)
-      const files = state.files.filter((f) => f.pageId === p.id && f.status === 'current').map((f) => file(f))
+      if (label && !p.labels?.includes(label)) return []
+      const files = state.files.filter((f) => !label && f.pageId === p.id && f.status === 'current').map((f) => file(f))
       return [
         ...(text ? [{ ...where, type: 'page' as const, id: p.id, title: v.title, excerpt: text, modifiedAt: v.createdAt, authorId: v.authorId }] : []),
         ...files.flatMap((f) => (excerpt(f.title) ? [{ ...where, type: 'attachment' as const, id: f.id, title: f.title, excerpt: [], modifiedAt: f.version.createdAt, authorId: f.version.authorId }] : [])),
