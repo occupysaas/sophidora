@@ -177,6 +177,8 @@ a .page-link { text-decoration: none; }
 .page-status-green { background: var(--selected); color: var(--selected-ink); }
 .page-status-blue { background: light-dark(#e6efff, #14233f); color: light-dark(#1d4ed8, #a9c5ff); }
 .page-status-purple { background: light-dark(#f1e8ff, #2a1b42); color: light-dark(#6b21a8, #d2b3ff); }
+.page-gallery { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.page-gallery img { width: 10rem; height: 7.5rem; border: 1px solid var(--hair); border-radius: 0.25rem; object-fit: contain; }
 .page-macro { border: 1px solid var(--hair); border-radius: 0.25rem; padding: 0.75rem; }
 .page-macro-name { font-size: 0.875rem; color: var(--muted); }
 .page-unknown { border-radius: 0.25rem; background: var(--tag); padding: 0.125rem 0.5rem; }

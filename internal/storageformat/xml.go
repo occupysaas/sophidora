@@ -150,8 +150,11 @@ var blocks = map[string]bool{"p": true, "h1": true, "h2": true, "h3": true, "h4"
 
 func isMacro(e *element) bool { return e.name == "ac:structured-macro" || e.name == "ac:macro" }
 
+// partOfLine are the macros that are always part of a line.
+var partOfLine = map[string]bool{"status": true, "anchor": true}
+
 func isBlock(e *element) bool {
-	return blocks[e.name] || isMacro(e) && e.attrs["ac:name"] != "status"
+	return blocks[e.name] || isMacro(e) && !partOfLine[e.attrs["ac:name"]]
 }
 
 // between says whether a text is only space between elements.

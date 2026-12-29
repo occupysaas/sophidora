@@ -50,7 +50,7 @@ const state = shallowRef(EditorState.create({ doc: start.doc, plugins }))
 let view: EditorView | undefined
 defineExpose({ read: () => fromEditor(state.value.doc, start.added), focus: () => view?.focus(), uploaded: () => uploads })
 
-const { block, piece } = drawing(t, props.page)
+const { block, piece } = drawing(t, props.page, { editing: true })
 /** What the editor can't change looks as it does on the page. */
 const placeholder = (tag: string, draw: (node: Node) => VNodeChild) => (node: EditorNode): NodeView => {
   const dom = document.createElement(tag)
@@ -73,7 +73,7 @@ function macro(node: EditorNode): NodeView {
     className: panel ? 'page-panel-title' : expand ? 'page-expand-title' : 'page-macro-name',
     contentEditable: 'false',
     dir: panel || expand ? 'auto' : 'ltr',
-    textContent: panel ? title || t(panelNames[panel]) : expand ? title || t('blocks.more') : name,
+    textContent: panel ? title || t(panelNames[panel]) : expand ? title || setting(extra, '') || t('blocks.more') : name,
   })
   dom.append(heading, contentDOM)
   return { dom, contentDOM }

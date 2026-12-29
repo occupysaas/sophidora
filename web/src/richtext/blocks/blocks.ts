@@ -1,6 +1,7 @@
 // The macros that we show as blocks of our own. In a page they stay macros, with
 // all of their settings.
 import { allText, type Doc, type Node } from '../doc'
+import { isHidden } from './macros'
 
 type Attrs = Record<string, unknown>
 interface Setting { name?: string; value?: string; source?: string }
@@ -45,6 +46,7 @@ export function headingsOf(doc: Doc): Map<Node, Heading> {
   const found = new Map<Node, Heading>()
   const used = new Set<string>()
   const look = (node: Node) => {
+    if (isHidden(node)) return
     if (node.type !== 'heading') return void node.content?.forEach(look)
     const text = allText(node).trim()
     if (!text) return

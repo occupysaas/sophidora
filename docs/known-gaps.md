@@ -43,7 +43,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E2 | Only one row or column moves at a time. | Move them one after the other. |
 | E2 | Dragging the edge of a column needs a mouse. | "Set column width" in the menu for columns. |
 | E3 | Panels don't show colours and icons that a page sets for them, and a table of contents ignores all settings but its levels. | The settings are kept. |
-| E3 | A list of child pages has one level, and only those of its own page. Others show their settings as text. | The settings are kept. |
+| E3 | A list of child pages has one level. | The settings are kept. |
 | E3 | The settings of other macros can't be changed in the editor. | Change them in storage format. |
 | E3 | In the editor, the table of contents and the list of child pages only show their name. | Publish to see them. |
 | E5 | How an export names people in mentions is a guess. If it is wrong, they show "Unknown person". | The text keeps what it had. I7 tries a real export. |
@@ -57,3 +57,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I6 | An upload that breaks off starts again from the beginning. | Put large exports into the folder on the server. |
 | I6 | "Stop" waits until the export has been read. | It then ends before the next page. |
 | I6 | Uploading needs a folder with hard links, which some network drives and FAT don't have. | Put the file into the folder on the server. |
+| I5 | Macros about Jira, labels, recent changes, blog posts, tasks and the page tree aren't shown, nor are files on other pages. | The page names them with their settings. They are kept. |
+| I5 | Which macros are common was chosen without a report from a real export. | I7 brings one. |
+| I5 | Lists of files and galleries ignore their filters, order and columns. | The settings are kept. |
+| I5 | Search finds the text of an included page only on that page. | "Pages that link here" lists those that include it. |

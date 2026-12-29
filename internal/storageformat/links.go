@@ -4,12 +4,14 @@ import (
 	"iter"
 	"maps"
 	"regexp"
-	"strings"
 )
 
-// Link is a link in a document to a page of the wiki, or a mention of a person.
+// Link is a link in a document to a page of the wiki, a macro that shows another
+// page, or a mention of a person.
 type Link struct {
 	attrs map[string]any
+	// parameter is the one of a macro that has the title, counted from 1. 0 is a link.
+	parameter int
 	// A page has a Title, and a Space if it isn't in the same one. PageID is there
 	// instead if the link is an address of this site.
 	Space, Title, PageID string
@@ -29,6 +31,10 @@ func Links(doc *Node) iter.Seq[Link] {
 			case "link":
 				if found := ownAddress.FindStringSubmatch(get[string](attrs, "href")); found != nil {
 					return yield(Link{attrs: attrs, PageID: found[1]})
+				}
+			case "macro", "inlineMacro":
+				if l, ok := pageOf(attrs); ok {
+					return yield(l)
 				}
 			case "resourceLink":
 				r := get[*resource](attrs, "resource")
@@ -80,6 +86,10 @@ func (l Link) Forget() {
 // Rename gives a link to a page the title that the page has now, and its space
 // if the link names one.
 func (l Link) Rename(space, title string) {
+	if l.parameter > 0 {
+		l.renamePage(space, title)
+		return
+	}
 	r := *get[*resource](l.attrs, "resource")
 	r.Attrs = maps.Clone(r.Attrs)
 	r.Attrs["ri:content-title"] = title
@@ -90,4 +100,6 @@ func (l Link) Rename(space, title string) {
 }
 
 // MayHaveLinks says whether a stored document can have any, without reading it.
-func MayHaveLinks(document []byte) bool { return strings.Contains(string(document), `"resourceLink"`) }
+func MayHaveLinks(document []byte) bool { return mayLink.Match(document) }
+
+var mayLink = regexp.MustCompile(`"(resourceLink|include|excerpt-include|children)"`)
