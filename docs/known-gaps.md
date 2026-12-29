@@ -41,7 +41,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | C1 | The compatible API has no permitted operations, versions of comments, labels of spaces and files, and no properties of anything but pages and files. | It answers 404. |
 | C1 | The compatible search can't `expand` the text of pages, takes no `cqlcontext`, and doesn't mark what was found in an excerpt. | It says so. Read the text with `/wiki/api/v2/pages?id=…&body-format=storage`. |
 | C1 | A copied page has no properties, and an import doesn't bring any. | The program that wrote them can write them again. |
-| C3 | Programs that only know version 1 of the API can't find or write pages, such as `mark`. | [What works](compat/clients.md) has one that can. |
 | C3 | md2conf stops at once if the server has a single space. | Add another space. |
 | C3 | The compatible API can't give a file another name. | Add it with the new name. |
 | E2 | Column widths in percent stay as they are, but adding, removing or resizing columns drops them. | Set widths in pixels. |
@@ -81,3 +80,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | R2 | Whoever adds a space learns whether a hidden one has its key. | Don't put a secret in a key. |
 | R2 | Nobody but the author of most of the code has reviewed its security. | [The review](reviews/2026-12-29-security.md) says where to look first. |
 | I7 | Times in an export of self-hosted Confluence are read in the time zone that it names. Confluence Cloud names one, too, but writes UTC. | Compare the time of a page after the import. |
+| C2 | Version 1 of the API (`/wiki/rest/api`) handles pages, spaces, child pages, attachments, labels, history, versions, and reading restrictions, not blog posts, writing restrictions, or non-`storage` body formats. | Ask for `page` and `storage`, and change restrictions through Sophidora's own API. |

@@ -59,6 +59,17 @@ func requests(space, page, home string) []request {
 		{"restoreVersion", "edit", "POST", o + "/versions/1/restore", ""},
 		{"updatePage", "edit", "PUT", p, `{"id":"` + page + `","status":"current","title":"Three","body":{"representation":"storage","value":""},"version":{"number":4}}`},
 		{"updatePageTitle", "edit", "PUT", p + "/title", `{"status":"current","title":"Four"}`},
+		{"updateRestContent", "edit", "PUT", c, `{"id":"` + page + `","type":"page","title":"Five","body":{"storage":{"representation":"storage","value":"<p>Five</p>"}},"version":{"number":6}}`},
+		{"getRestSpace", "view", "GET", "/wiki/rest/api/space/SECRET", ""},
+		{"getRestSpaceContent", "view", "GET", "/wiki/rest/api/space/SECRET/content", ""},
+		{"getRestContent", "view", "GET", c + "?expand=body.storage,version,space,ancestors,history", ""},
+		{"getRestContentChildren", "view", "GET", c + "/child/page", ""},
+		{"getRestContentAttachments", "view", "GET", c + "/child/attachment", ""},
+		{"getRestContentLabels", "view", "GET", c + "/label", ""},
+		{"getRestContentHistory", "view", "GET", c + "/history", ""},
+		{"getRestContentVersions", "view", "GET", c + "/version", ""},
+		{"getRestContentRestrictions", "view", "GET", c + "/restriction", ""},
+		{"getRestContentRestrictionsByOperation", "view", "GET", c + "/restriction/byOperation", ""},
 		{"movePage", "edit", "POST", o + "/move", `{"parentId":null,"after":null}`},
 		{"changeLabels", "edit", "POST", o + "/labels", `{"add":["new"]}`},
 		{"getPageRestrictions", "view", "GET", o + "/restrictions", ""},
@@ -86,6 +97,8 @@ func requests(space, page, home string) []request {
 		{"getPageInlineComments", "view", "GET", p + "/inline-comments", ""},
 		{"copyPage", "create", "POST", o + "/copy", `{"parentId":"` + home + `","title":"Copy"}`},
 		{"removePage", "delete", "POST", o + "/remove", `{"to":"archived","below":false}`},
+		{"bringBackPage", "delete", "POST", o + "/bring-back", ""},
+		{"deleteRestContent", "delete", "DELETE", c, ""},
 		{"bringBackPage", "delete", "POST", o + "/bring-back", ""},
 		{"deletePage", "delete", "DELETE", p, ""},
 		{"getRemovedPages", "view", "GET", own + "/spaces/" + space + "/removed", ""},
@@ -118,7 +131,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 		covered[r.operation] = true
 		nobody.want(401, r.method, r.path, r.body)
 		refused := other.want(404, r.method, r.path, r.body)
-		missing := strings.NewReplacer("/spaces/"+space, "/spaces/999", "/pages/"+page, "/pages/999", "/content/"+page, "/content/999", `"id":"`+page, `"id":"999`)
+		missing := strings.NewReplacer("/spaces/"+space, "/spaces/999", "/space/SECRET", "/space/MISSING", "/pages/"+page, "/pages/999", "/content/"+page, "/content/999", `"id":"`+page, `"id":"999`)
 		equal(t, r.operation+" says no more than for a missing one", fmt.Sprint(refused.body), fmt.Sprint(other.want(404, r.method, missing.Replace(r.path), missing.Replace(r.body)).body))
 
 		if r.right != "view" {
@@ -160,7 +173,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 	}
 	for path, methods := range contract.Paths {
 		for _, o := range methods {
-			if o.Planned == nil && (strings.Contains(path, "/spaces/{id}") || strings.Contains(path, "/pages/{id}") || strings.Contains(path, "/content/{id}")) && o.OperationID != "downloadPageFile" && !covered[o.OperationID] {
+			if o.Planned == nil && (strings.Contains(path, "/spaces/{id}") || strings.Contains(path, "/space/{spaceKey}") || strings.Contains(path, "/pages/{id}") || strings.Contains(path, "/content/{id}")) && o.OperationID != "downloadPageFile" && !covered[o.OperationID] {
 				t.Errorf("%s isn't tested here", o.OperationID)
 			}
 		}

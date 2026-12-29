@@ -40,12 +40,13 @@ It publishes minor edits, so the people who watch a page don't hear of them.
 ## mark 17.5.0
 
 [mark](https://github.com/kovetskiy/mark) (Apache-2.0) publishes Markdown files, too. It finds and writes
-pages only with version 1 of the API, which Confluence has replaced and we don't offer.
+spaces and pages through version 1 of the API (`/wiki/rest/api`).
 
 | | |
 |---|---|
-| Logging in, `mark doctor` without a space, `--compile-only` | Works |
-| `mark doctor` with a space, `mark publish` | Missing: `/wiki/rest/api/content` and `/wiki/rest/api/space` |
+| Logging in, `mark doctor` with or without a space, `--compile-only` | Works |
+| `mark publish`: creating and updating pages, labels | Works |
+| Blog posts (`Type: blogpost`), archiving or restricting pages from headers | Not supported: version 1 only handles pages and reads restrictions |
 
 ## Trying it yourself
 

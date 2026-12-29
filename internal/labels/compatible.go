@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/occupysaas/sophidora/internal/access"
@@ -80,6 +82,53 @@ func (s *Service) compatible(w http.ResponseWriter, r *http.Request, u auth.User
 		links.Next = &next
 	}
 	httpapi.JSON(w, http.StatusOK, api.ContentLabels{Results: results, UnderscoreLinks: links})
+	return nil
+}
+
+func (s *Service) restList(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	q := httpapi.ReadQuery(r)
+	prefix := q.OneOf("prefix", "my", "team", global, "system")
+	start, limit := q.Int("start", 0, 0, 1<<31-1), q.Int("limit", 25, 1, 250)
+	if err := q.Err(); err != nil {
+		return err
+	}
+	if err := pages.CanSee(r.Context(), s.DB, u.ID, id); err != nil {
+		return err
+	}
+	results := []api.RestLabel{}
+	if prefix == "" || prefix == global {
+		rows, err := s.DB.Query(r.Context(), "SELECT id::text, name FROM page_labels WHERE page_id = $1 ORDER BY name LIMIT $2 OFFSET $3", id, limit+1, start)
+		if err != nil {
+			return err
+		}
+		results, err = pgx.AppendRows(results, rows, func(row pgx.CollectableRow) (api.RestLabel, error) {
+			l := api.RestLabel{Prefix: global}
+			err := row.Scan(&l.Id, &l.Name)
+			l.Label = l.Name
+			return l, err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	base, none := s.Origin(r), ""
+	links := api.RestLinks{Base: &base, Context: &none}
+	if len(results) > limit {
+		results = results[:limit]
+		values := url.Values{}
+		if prefix != "" {
+			values.Set("prefix", prefix)
+		}
+		values.Set("start", strconv.Itoa(start+limit))
+		values.Set("limit", strconv.Itoa(limit))
+		next := fmt.Sprintf("/wiki/rest/api/content/%d/label?%s", id, values.Encode())
+		links.Next = &next
+	}
+	httpapi.JSON(w, http.StatusOK, api.RestLabels{Results: results, Start: start, Limit: limit, Size: len(results), UnderscoreLinks: links})
 	return nil
 }
 

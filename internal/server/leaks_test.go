@@ -27,6 +27,7 @@ var quiet = []string{
 	"/api/sophidora/1/groups", "/api/sophidora/1/groups/{id}/members", "/api/sophidora/1/imported-people", "/api/sophidora/1/imports", "/api/sophidora/1/people",
 	"/api/sophidora/1/notifications/count", "/api/sophidora/1/notification-settings", "/api/sophidora/1/pages/{id}/watch", "/api/sophidora/1/spaces/{id}/watch",
 	"/wiki/rest/api/user/current", "/wiki/api/v2/pages/{id}/ancestors", "/api/sophidora/1/pages/{id}/restrictions",
+	"/wiki/rest/api/content/{id}/restriction", "/wiki/rest/api/content/{id}/restriction/byOperation",
 }
 
 // TestNothingHiddenLeaks asks every operation that reads for everything there is.
@@ -103,7 +104,7 @@ func TestNothingHiddenLeaks(t *testing.T) {
 		for n := 1; n <= 26; n++ {
 			ids = append(ids, strconv.Itoa(n))
 		}
-		ids = append(ids, label)
+		ids = append(ids, label, "OTHER")
 		for path, operations := range contract.Paths {
 			if operations["get"] == nil {
 				continue

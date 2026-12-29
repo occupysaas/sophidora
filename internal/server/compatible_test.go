@@ -68,7 +68,7 @@ func TestCompatibleLabels(t *testing.T) {
 
 	r = mei.want(400, "POST", restPage+brakes+"/label", `{"prefix":"global","name":""}`)
 	equal(t, "an error of version 1", fmt.Sprint(r.at("statusCode"), " ", r.at("message")), "400 Some fields need another value. 0.name: A label has up to 255 characters, without spaces, commas and colons.")
-	equal(t, "nothing there", fmt.Sprint(mei.want(404, "GET", restPath+"/space", "").at("statusCode")), "404")
+	equal(t, "nothing there", fmt.Sprint(mei.want(404, "GET", restPath+"/nothing", "").at("statusCode")), "404")
 }
 
 func TestCompatibleFiles(t *testing.T) {
