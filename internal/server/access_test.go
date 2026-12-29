@@ -70,7 +70,10 @@ func requests(space, page, home string) []request {
 		{"getPageFooterComments", "view", "GET", p + "/footer-comments", ""},
 		{"getPageInlineComments", "view", "GET", p + "/inline-comments", ""},
 		{"copyPage", "create", "POST", o + "/copy", `{"parentId":"` + home + `","title":"Copy"}`},
+		{"removePage", "delete", "POST", o + "/remove", `{"to":"archived","below":false}`},
+		{"bringBackPage", "delete", "POST", o + "/bring-back", ""},
 		{"deletePage", "delete", "DELETE", p, ""},
+		{"getRemovedPages", "view", "GET", own + "/spaces/" + space + "/removed", ""},
 		{"getPageWatch", "view", "GET", o + "/watch", ""},
 		{"setPageWatch", "view", "PUT", o + "/watch", `{"watching":false}`},
 		{"getSpaceWatch", "view", "GET", own + "/spaces/" + space + "/watch", ""},
@@ -79,6 +82,7 @@ func requests(space, page, home string) []request {
 		{"getSpacePermissions", "administer", "GET", own + "/spaces/" + space + "/permissions", ""},
 		{"setSpacePermission", "administer", "PUT", own + "/spaces/" + space + "/permissions", `{"kind":"everyone","allows":[]}`},
 		{"updateSpace", "administer", "PUT", own + "/spaces/" + space, `{"name":"New"}`},
+		{"purgeRemovedPages", "administer", "DELETE", o + "/removed", ""},
 	}
 }
 
@@ -118,7 +122,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 		switch {
 		case r.operation == "copyPage", r.operation == "uploadAttachment", r.operation == "createComment":
 			status = 201
-		case r.method == "DELETE", r.operation == "movePage", r.operation == "setSpacePermission":
+		case r.method == "DELETE", r.operation == "movePage", r.operation == "removePage", r.operation == "setSpacePermission":
 			status = 204
 		}
 		other.want(status, r.method, r.path, r.body)

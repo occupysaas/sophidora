@@ -6,6 +6,7 @@ import { api, type Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import { namesOf, people } from '../app/people'
 import AppButton from '../ui/AppButton.vue'
+import CheckBox from '../ui/CheckBox.vue'
 import { useCursorList } from '../ui/cursorList'
 import EmptyState from '../ui/EmptyState.vue'
 import FormActions from '../ui/FormActions.vue'
@@ -23,10 +24,11 @@ import TextInput from '../ui/TextInput.vue'
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const names = ['query', 'space', 'author', 'from', 'to'] as const
+const names = ['query', 'space', 'author', 'from', 'to', 'archived'] as const
 type Asked = Record<(typeof names)[number], string>
 const asked = computed(() => Object.fromEntries(names.map((name) => [name, String(route.query[name] ?? '')])) as Asked)
-const form = reactive<Asked>({ query: '', space: '', author: '', from: '', to: '' })
+const form = reactive<Asked>({ query: '', space: '', author: '', from: '', to: '', archived: '' })
+const withArchived = computed({ get: () => form.archived === 'true', set: (on) => (form.archived = on ? 'true' : '') })
 const tried = ref(false)
 
 const spaces: Search = async (query, signal) => {
@@ -46,8 +48,8 @@ async function nameChosen({ space, author }: Asked) {
 
 const authors = ref(new Map<string, string>())
 const list = useCursorList<Schemas['SearchResult']>(async (cursor) => {
-  const { query, space, author, from, to } = asked.value
-  const { data } = await api.GET('/api/sophidora/1/search', { params: { query: { query, spaceId: space || undefined, authorId: author || undefined, modifiedAfter: from || undefined, modifiedBefore: to || undefined, cursor } } })
+  const { query, space, author, from, to, archived } = asked.value
+  const { data } = await api.GET('/api/sophidora/1/search', { params: { query: { query, spaceId: space || undefined, authorId: author || undefined, modifiedAfter: from || undefined, modifiedBefore: to || undefined, archived: archived === 'true' || undefined, cursor } } })
   if (data) authors.value = new Map([...authors.value, ...await namesOf(data.results.map((r) => r.authorId))])
   return data
 })
@@ -78,6 +80,7 @@ const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyl
       <FormField :label="t('search.author')"><SearchInput v-model="form.author" :options="chosen.author" :search="people" people clearable /></FormField>
       <FormField :label="t('search.from')"><TextInput v-model="form.from" type="date" /></FormField>
       <FormField :label="t('search.to')"><TextInput v-model="form.to" type="date" /></FormField>
+      <CheckBox v-model="withArchived" class="sm:col-span-2" :label="t('removed.searchToo')" />
       <FormActions><AppButton type="submit" variant="primary">{{ t('search.search') }}</AppButton></FormActions>
     </FormRow>
   </form>
@@ -91,7 +94,7 @@ const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyl
         <a v-else :href="`/api/sophidora/1/attachments/${r.id}/download`" class="inline-block max-w-full py-1 text-lg font-bold wrap-anywhere hover:underline"><bdi>{{ r.title }}</bdi></a>
         <p v-if="r.type === 'attachment'" class="wrap-anywhere"><i18n-t keypath="search.fileOn" scope="global"><template #page><RouterLink :to="`/pages/${r.pageId}`" class="inline-block py-1 text-accent underline"><bdi>{{ r.pageTitle }}</bdi></RouterLink></template></i18n-t></p>
         <p v-if="r.excerpt.length" dir="auto" class="max-w-prose wrap-anywhere"><template v-for="(part, i) in r.excerpt" :key="i"><mark v-if="part.match" class="bg-selected font-bold text-selected-ink">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></p>
-        <p class="text-sm wrap-anywhere text-muted"><bdi>{{ r.spaceName }}</bdi> · <i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ authors.get(r.authorId) ?? '?' }}</bdi></template><template #date><bdi>{{ date(r.modifiedAt) }}</bdi></template></i18n-t></p>
+        <p class="text-sm wrap-anywhere text-muted"><bdi>{{ r.spaceName }}</bdi> · <template v-if="r.archived">{{ t('removed.archived') }} · </template> <i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ authors.get(r.authorId) ?? '?' }}</bdi></template><template #date><bdi>{{ date(r.modifiedAt) }}</bdi></template></i18n-t></p>
       </li>
     </ul>
     <ListPager :list="list" />

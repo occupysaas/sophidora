@@ -328,6 +328,24 @@ func (e PageDocumentRestriction) Valid() bool {
 	}
 }
 
+// Defines values for PageRemovalTo.
+const (
+	PageRemovalToArchived PageRemovalTo = "archived"
+	PageRemovalToTrashed  PageRemovalTo = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the PageRemovalTo enum.
+func (e PageRemovalTo) Valid() bool {
+	switch e {
+	case PageRemovalToArchived:
+		return true
+	case PageRemovalToTrashed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageRestrictionKind.
 const (
 	PageRestrictionKindGroup  PageRestrictionKind = "group"
@@ -667,6 +685,24 @@ func (e GetPageFileParamsSize) Valid() bool {
 	case GetPageFileParamsSizeLarge:
 		return true
 	case GetPageFileParamsSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRemovedPagesParamsStatus.
+const (
+	GetRemovedPagesParamsStatusArchived GetRemovedPagesParamsStatus = "archived"
+	GetRemovedPagesParamsStatusTrashed  GetRemovedPagesParamsStatus = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the GetRemovedPagesParamsStatus enum.
+func (e GetRemovedPagesParamsStatus) Valid() bool {
+	switch e {
+	case GetRemovedPagesParamsStatusArchived:
+		return true
+	case GetRemovedPagesParamsStatusTrashed:
 		return true
 	default:
 		return false
@@ -1804,7 +1840,9 @@ type PageCreateStatus string
 
 // PageDocument defines model for PageDocument.
 type PageDocument struct {
-	CanComment bool `json:"canComment"`
+	// CanBringBack Whether it is in the trash or the archive, and the person who asks may bring it back.
+	CanBringBack bool `json:"canBringBack"`
+	CanComment   bool `json:"canComment"`
 
 	// CanCreate Whether the person who asks may add pages to the space.
 	CanCreate bool `json:"canCreate"`
@@ -1867,6 +1905,16 @@ type PageName struct {
 	Id    Id     `json:"id"`
 	Title string `json:"title"`
 }
+
+// PageRemoval defines model for PageRemoval.
+type PageRemoval struct {
+	// Below Whether the pages below it go with it. Else they move up to where it was.
+	Below *bool         `json:"below,omitempty"`
+	To    PageRemovalTo `json:"to"`
+}
+
+// PageRemovalTo defines model for PageRemoval.To.
+type PageRemovalTo string
 
 // PageRestriction defines model for PageRestriction.
 type PageRestriction struct {
@@ -1998,11 +2046,36 @@ type PersonMatch struct {
 	AccountId string `json:"accountId"`
 }
 
+// RemovedPage defines model for RemovedPage.
+type RemovedPage struct {
+	// Below How many pages below it went with it.
+	Below int `json:"below"`
+
+	// Id A number, written as text.
+	Id        Id        `json:"id"`
+	RemovedAt time.Time `json:"removedAt"`
+
+	// RemovedBy Who did it, if that is known.
+	RemovedBy *string `json:"removedBy"`
+	Title     string  `json:"title"`
+}
+
+// RemovedPages defines model for RemovedPages.
+type RemovedPages struct {
+	UnderscoreLinks ListLinks `json:"_links"`
+
+	// CanChange Whether the person who asks may bring pages back.
+	CanChange bool          `json:"canChange"`
+	Results   []RemovedPage `json:"results"`
+}
+
 // RestrictionLevel none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
 type RestrictionLevel string
 
 // SearchResult defines model for SearchResult.
 type SearchResult struct {
+	// Archived Whether its page is archived.
+	Archived bool   `json:"archived"`
 	AuthorId string `json:"authorId"`
 
 	// Excerpt Text of the page around what was found. A file has none.
@@ -2447,6 +2520,9 @@ type SearchParams struct {
 	// Cursor From `next` in the answer before.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Archived Whether to search archived pages too.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 }
 
 // FindSpacesParams defines parameters for FindSpaces.
@@ -2460,6 +2536,17 @@ type GetSpacePermissionsParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// GetRemovedPagesParams defines parameters for GetRemovedPages.
+type GetRemovedPagesParams struct {
+	// Cursor From `next` in the answer before.
+	Cursor *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Status *GetRemovedPagesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRemovedPagesParamsStatus defines parameters for GetRemovedPages.
+type GetRemovedPagesParamsStatus string
 
 // GetTreeParams defines parameters for GetTree.
 type GetTreeParams struct {
@@ -2776,6 +2863,9 @@ type SaveDraftJSONRequestBody = DraftSave
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
+
+// RemovePageJSONRequestBody defines body for RemovePage for application/json ContentType.
+type RemovePageJSONRequestBody = PageRemoval
 
 // SetPageRestrictionsJSONRequestBody defines body for SetPageRestrictions for application/json ContentType.
 type SetPageRestrictionsJSONRequestBody = PageRestrictionsUpdate

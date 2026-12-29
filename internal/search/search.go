@@ -203,6 +203,7 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 			q.Wrong("authorId", "It must be the id of an account.")
 		}
 	}
+	archived := q.Bool("archived")
 	from, to := day(q, "modifiedAfter"), day(q, "modifiedBefore")
 	if to != nil {
 		end := to.AddDate(0, 0, 1)
@@ -226,15 +227,15 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if len(wanted) > 0 {
 		rows, err := s.DB.Query(r.Context(), `SELECT * FROM (
 				SELECT e.id, ts_rank(e.words, $2::text::tsquery, 1) + ts_rank(e.words, $11::text::tsquery, 1) AS rank, a.id AS file, coalesce(a.title, p.title), p.id AS page, p.title AS page_title, e.body, s.id AS space, s.name,
-					coalesce(a.modified_at, p.modified_at) AS modified, replace(coalesce(f.author_id, v.author_id)::text, '-', '')
+					coalesce(a.modified_at, p.modified_at) AS modified, replace(coalesce(f.author_id, v.author_id)::text, '-', ''), p.status = 'archived'
 				FROM search_entries e JOIN pages p ON p.id = e.page_id JOIN spaces s ON s.id = p.space_id
 				JOIN page_versions v ON v.page_id = p.id AND v.number = p.version
 				LEFT JOIN attachments a ON a.id = e.attachment_id LEFT JOIN attachment_versions f ON f.attachment_id = a.id AND f.number = a.version
-				WHERE`+access.VisiblePage+` AND e.words @@ $2::text::tsquery AND p.status <> 'trashed' AND (a.id IS NULL OR a.status = 'current')
+				WHERE`+access.VisiblePage+` AND e.words @@ $2::text::tsquery AND (p.status = 'current' OR p.status = 'archived' AND $12) AND (a.id IS NULL OR a.status = 'current')
 					AND ($3::bigint IS NULL OR p.space_id = $3) AND ($4::uuid IS NULL OR coalesce(f.author_id, v.author_id) = $4)
 					AND ($5::timestamptz IS NULL OR coalesce(a.modified_at, p.modified_at) >= $5) AND ($6::timestamptz IS NULL OR coalesce(a.modified_at, p.modified_at) < $6)
 			) found WHERE NOT $7 OR (rank, id) < ($8::text::real, $9::bigint) ORDER BY rank DESC, id DESC LIMIT $10`,
-			u.ID, condition(wanted), space, author, from, to, after != nil, start.Value, start.ID, limit+1, whole(wanted))
+			u.ID, condition(wanted), space, author, from, to, after != nil, start.Value, start.ID, limit+1, whole(wanted), archived)
 		if err != nil {
 			return err
 		}
@@ -252,7 +253,7 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 			var file *int64
 			var body string
 			var out result
-			if err := row.Scan(&id, &rank, &file, &out.Title, &page, &out.PageTitle, &body, &space, &out.SpaceName, &out.ModifiedAt, &out.AuthorId); err != nil {
+			if err := row.Scan(&id, &rank, &file, &out.Title, &page, &out.PageTitle, &body, &space, &out.SpaceName, &out.ModifiedAt, &out.AuthorId, &out.Archived); err != nil {
 				return none, err
 			}
 			lastRank, lastID = rank, id

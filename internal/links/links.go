@@ -166,9 +166,9 @@ func Fill(ctx context.Context, db querier, person string, page int64, document [
 		rows, err := db.Query(ctx, `SELECT k.space, k.title, p.id, p.title, s.key FROM unnest($3::text[], $4::text[]) k(space, title)
 			CROSS JOIN LATERAL (
 				SELECT id FROM (
-					SELECT t.id, 1 AS after FROM page_links l JOIN pages t ON t.id = l.target_id AND t.status = 'current' WHERE l.page_id = $2 AND l.space_key = k.space AND l.title = k.title
+					SELECT t.id, 1 AS after FROM page_links l JOIN pages t ON t.id = l.target_id AND t.status IN ('current', 'archived') WHERE l.page_id = $2 AND l.space_key = k.space AND l.title = k.title
 					UNION ALL SELECT t.id, 2 FROM spaces o JOIN pages t ON t.space_id = o.id AND t.title = k.title AND t.status = 'current' WHERE o.key = k.space
-					UNION ALL (SELECT t.id, 3 FROM page_versions v JOIN pages t ON t.id = v.page_id AND t.status = 'current' JOIN spaces o ON o.id = t.space_id
+					UNION ALL (SELECT t.id, 3 FROM page_versions v JOIN pages t ON t.id = v.page_id AND t.status IN ('current', 'archived') JOIN spaces o ON o.id = t.space_id
 						WHERE v.title = k.title AND o.key = k.space ORDER BY v.created_at DESC, t.id DESC LIMIT 1)) f
 				ORDER BY after LIMIT 1) found
 			JOIN pages p ON p.id = found.id JOIN spaces s ON s.id = p.space_id WHERE`+access.VisiblePage, person, page, spaces, titles)

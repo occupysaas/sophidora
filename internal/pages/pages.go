@@ -44,6 +44,7 @@ type Service struct {
 // and its restrictions.
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	s.historyRoutes(mux, accounts)
+	s.removedRoutes(mux, accounts)
 	mux.HandleFunc("GET "+auth.Path+"/pages/{id}/restrictions", accounts.Require(s.getRestrictions))
 	mux.HandleFunc("PUT "+auth.Path+"/pages/{id}/restrictions", accounts.Require(s.setRestrictions))
 	mux.HandleFunc("GET /wiki/api/v2/pages", accounts.Require(s.list))
@@ -67,6 +68,9 @@ var (
 	errSpace   = httpapi.Fail(http.StatusNotFound, "The space was not found.")
 	errOld     = httpapi.Fail(http.StatusConflict, "Someone else published a newer version of this page.")
 	errTrashed = httpapi.Fail(http.StatusBadRequest, "The page is in the trash.")
+
+	errNotTrashed = httpapi.Fail(http.StatusBadRequest, "Only a page in the trash can be deleted for good.")
+	errNotOwner   = httpapi.Fail(http.StatusForbidden, "Only the owner of the page, or someone who administers the space, can delete it for good.")
 )
 
 // querier is the pool or a transaction.
@@ -154,8 +158,8 @@ func MayChange(ctx context.Context, db querier, person string, id int64, right a
 			return false, errRestricted
 		}
 	}
-	if p.status == "trashed" {
-		return false, errTrashed
+	if err := inUse(p); err != nil {
+		return false, err
 	}
 	return p.owner == person || rights.Has(access.Administer), nil
 }
@@ -657,8 +661,8 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 		return httpapi.Invalid(problems)
 	}
 	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, rights access.Rights) error {
-		if p.status == "trashed" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		if body.Version.Number != p.latest+1 {
 			return errOld
@@ -714,8 +718,8 @@ func (s *Service) rename(w http.ResponseWriter, r *http.Request, u auth.User) er
 		return httpapi.Invalid(problems)
 	}
 	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
-		if p.status == "trashed" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		if title == p.title {
 			return nil
@@ -740,17 +744,16 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) er
 			if p.status == "trashed" {
 				return errTrashed
 			}
-			return trash(r.Context(), tx, p)
+			return takeAway(r.Context(), tx, p, "trashed", false, u.ID)
 		}
 		if p.status != "trashed" {
-			return httpapi.Fail(http.StatusBadRequest, "Only a page in the trash can be deleted for good.")
+			return errNotTrashed
 		}
 		// This can't be undone, so not everyone may.
 		if p.owner != u.ID && !rights.Has(access.Administer) {
-			return httpapi.Fail(http.StatusForbidden, "Only the owner of the page, or someone who administers the space, can delete it for good.")
+			return errNotOwner
 		}
-		_, err := tx.Exec(r.Context(), "DELETE FROM pages WHERE id = $1", p.id)
-		return err
+		return forGood(r.Context(), tx, p, []int64{p.id})
 	})
 	if err != nil {
 		return err
@@ -770,6 +773,8 @@ type document struct {
 	CanEdit   bool `json:"canEdit"`
 	CanCreate bool `json:"canCreate"`
 	CanDelete bool `json:"canDelete"`
+	// CanBringBack is only for a page in the trash or the archive.
+	CanBringBack bool `json:"canBringBack"`
 	// CanComment doesn't depend on the restriction for editing.
 	CanComment bool `json:"canComment"`
 	// Comments are the open ones on its text.
@@ -816,7 +821,7 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), can(access.Comment), comments, restriction, draft})
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), p.status != "current" && may && rights.Has(access.Delete), can(access.Comment), comments, restriction, draft})
 	return nil
 }
 
@@ -891,8 +896,8 @@ func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.Us
 		return httpapi.Invalid(problems)
 	}
 	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
-		if p.status == "trashed" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		if body.BasedOn != p.latest {
 			return errOld

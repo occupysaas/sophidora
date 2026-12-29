@@ -12,7 +12,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F2 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
 | F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference is a permitted source since 2026-12-28, but nobody has built it yet. | They ask for `storage`. Anything else gets 400. |
 | P2 | Pages that were never published, private pages and Confluence's other values for `status` get 400. | A2 for private pages. Drafts of published pages have an operation of their own. |
-| P2 | Nobody can bring a page back from the trash. | P5. It isn't lost: only its owner, the owner of the space and administrators can delete it for good. |
 | P3 | Comparing shows words and says when only formatting changed, but not which formatting. | Later, if people miss it. The tab with the page shows how it looked. |
 | I1 | Reading an export was only tested with made-up files, not with a real one. How comments look in it is a guess. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
 | I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |
@@ -24,7 +23,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I4 | Matching someone with the wrong account can't be undone. | The dialog says so. Restore a backup. |
 | I4 | The export doesn't say who is in a group. | Add people on the page "Groups". |
 | P4 | Pictures from other sites, and files on other pages, are shown as their name. | Add the picture to the page. The text keeps what it had. |
-| P4 | Nobody can bring a file back from the trash. | P5. It isn't lost: only the owner of the page, the owner of the space and administrators can delete it for good, through the API. |
+| P4 | Nobody can bring a file back from the trash. | It isn't lost: only the owner of the page, the owner of the space and administrators can delete it for good, through the API. |
 | P4 | The editor can't choose a file that is on the page already, or change the size of a picture. | Add it again. A width from Confluence is kept. |
 | P4 | Nothing limits what all files of a space use together, and files can't move from a bucket back to the database. | Watch the size of the database or the bucket. |
 | P4 | WebP pictures have no smaller copies. | They are sent whole. |
@@ -61,3 +60,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I5 | Which macros are common was chosen without a report from a real export. | I7 brings one. |
 | I5 | Lists of files and galleries ignore their filters, order and columns. | The settings are kept. |
 | I5 | Search finds the text of an included page only on that page. | "Pages that link here" lists those that include it. |
+| P5 | Nobody can change an archived page, comment on it or add files. | Bring it back first. |
+| P5 | Nothing leaves the trash by itself. | Delete it for good on the page "Trash and archive" of the space. |
+| P5 | A page that comes back goes to where it was, or to the end if that place is gone. The pages that moved up when it went stay where they are. | Move them. |

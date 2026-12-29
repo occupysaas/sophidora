@@ -80,6 +80,8 @@ func TestSearch(t *testing.T) {
 	s.index()
 	equal(t, "after a change", mei.finds("discs")+"; "+mei.finds("brakes"), "Discs; ")
 	equal(t, "file", mei.finds("brake"), "brake plan.pdf")
+	mei.remove(brakes, "archived", false)
+	equal(t, "archived", mei.finds("discs")+"; "+mei.finds("discs", "&archived=true"), "; Discs")
 	mei.want(204, "DELETE", pagesPath+"/"+brakes, "")
 	equal(t, "in the trash", mei.finds("discs")+mei.finds("brake"), "")
 	ada.want(204, "DELETE", pagesPath+"/"+prices, "")
