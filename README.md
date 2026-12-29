@@ -9,6 +9,21 @@ restore them, with files and pictures on them, comment on a page or its text, an
 search pages and file names. The [roadmap](docs/paths/README.md) says what comes next.
 You can [vote for what comes after 0.1.0](https://github.com/occupysaas/sophidora/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
+  <img src="docs/images/page-light.png" alt="A page of a bike workshop's wiki about bleeding brakes, with labels, a panel, a table, a text that someone commented on, and the tree of pages at the side">
+</picture>
+
+<details>
+<summary>More screenshots</summary>
+
+![The editor, with a toolbar for text, lists, links, pictures and tables](docs/images/editor.png)
+![The history of a page, with the words marked that changed between two versions](docs/images/history.png)
+![A comment on some words of a page, with buttons to reply and to resolve it](docs/images/comment.png)
+![Search results for "brake", with fields for label, space, person and dates](docs/images/search.png)
+
+</details>
+
 ## Try it
 
 With Docker or Podman and Compose:

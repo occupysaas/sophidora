@@ -55,3 +55,12 @@ it('does not take a comment on a text for a change', () => {
   const marked = { type: 'paragraph', content: [{ type: 'text', text: 'Check ' }, { type: 'text', text: 'the pads', marks: [{ type: 'comment', attrs: { ref: 'x' } }] }, { type: 'text', text: '.' }] }
   expect(compare(doc(marked), doc(p('Check the pads.')))).toEqual([{ type: 'same', text: 'Check the pads.' }])
 })
+
+it('names what links and pictures lead to', () => {
+  const to = (type: string, name: string, attrs: object, more = {}) => ({ type: 'paragraph', content: [{ type, attrs: { resource: { name, attrs }, ...more } }] })
+  const shown = (node: object) => compare(doc(), doc(node)).map((c) => 'text' in c && c.text)
+  expect(shown(to('resourceLink', 'ri:page', { 'ri:content-title': 'Brake pads' }))).toEqual(['Brake pads'])
+  expect(shown(to('resourceLink', 'ri:user', { 'ri:account-id': 'x' }, { toName: 'Mei' }))).toEqual(['@Mei'])
+  expect(shown(to('resourceLink', 'ri:user', { 'ri:account-id': 'x' }))).toEqual(['@?'])
+  expect(shown(to('image', 'ri:attachment', { 'ri:filename': 'pads.png' }))).toEqual(['[pads.png]'])
+})
