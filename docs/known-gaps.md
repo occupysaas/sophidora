@@ -22,3 +22,5 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I1 | Reading an export was only tested with made-up files, not with a real one. How comments look in it is a guess. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
 | I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |
 | A1 | Everyone who is signed in can find the names of all people and groups. | They are needed to choose from. Don't put a secret in the name of a group. |
+| A2 | Whoever gives a page the title of a hidden page learns that the title is taken. | Don't put a secret in a title. |
+| A2 | With thousands of separately restricted pages, every read gets slower: 0.3 s with 10,000. | One restriction on a page above them costs far less. |

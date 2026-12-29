@@ -3488,6 +3488,140 @@
         }
       }
     },
+    "/api/sophidora/1/pages/{id}/restrictions": {
+      "get": {
+        "operationId": "getPageRestrictions",
+        "summary": "Read who may see or change a page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRestrictions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setPageRestrictions",
+        "summary": "Limit who may see or change a page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRestrictionsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRestrictions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sophidora/1/pages/{id}/move": {
       "post": {
         "operationId": "movePage",
@@ -6341,7 +6475,8 @@
           "document",
           "canEdit",
           "canCreate",
-          "canDelete"
+          "canDelete",
+          "restriction"
         ],
         "properties": {
           "id": {
@@ -6368,6 +6503,15 @@
           },
           "canDelete": {
             "type": "boolean"
+          },
+          "restriction": {
+            "type": "string",
+            "description": "view if only some people may see it, also because of a page above it.",
+            "enum": [
+              "none",
+              "edit",
+              "view"
+            ]
           },
           "draftSavedAt": {
             "type": "string",
@@ -6838,6 +6982,123 @@
           },
           "_links": {
             "$ref": "#/components/schemas/ListLinks"
+          }
+        }
+      },
+      "RestrictionLevel": {
+        "type": "string",
+        "description": "none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.",
+        "enum": [
+          "none",
+          "edit",
+          "view"
+        ]
+      },
+      "PageName": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PageRestriction": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "canEdit"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "group"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageRestrictions": {
+        "type": "object",
+        "required": [
+          "restriction",
+          "entries",
+          "hiddenBy"
+        ],
+        "properties": {
+          "restriction": {
+            "$ref": "#/components/schemas/RestrictionLevel"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageRestriction"
+            }
+          },
+          "hiddenBy": {
+            "type": "array",
+            "description": "The pages above that only some people may see, which limits this one too. The highest comes first.",
+            "items": {
+              "$ref": "#/components/schemas/PageName"
+            }
+          }
+        }
+      },
+      "PageRestrictionsUpdate": {
+        "type": "object",
+        "required": [
+          "restriction",
+          "entries"
+        ],
+        "properties": {
+          "restriction": {
+            "$ref": "#/components/schemas/RestrictionLevel"
+          },
+          "entries": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "id",
+                "canEdit"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "group"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "canEdit": {
+                  "type": "boolean",
+                  "description": "Always true if the restriction is edit."
+                }
+              }
+            }
           }
         }
       }

@@ -31,16 +31,17 @@ func lockSpace(ctx context.Context, tx pgx.Tx, space int64) (home *int64, err er
 	return home, err
 }
 
-// checkParent makes sure that page can be below parent. page is 0 for a new one.
-func checkParent(ctx context.Context, tx pgx.Tx, space, page int64, parent *int64) error {
+// checkParent makes sure that page can be below parent, which the person must
+// be able to see. page is 0 for a new one.
+func checkParent(ctx context.Context, tx pgx.Tx, person string, space, page int64, parent *int64) error {
 	if parent == nil {
 		return nil
 	}
 	var found, below bool
 	err := tx.QueryRow(ctx, `WITH RECURSIVE up AS (
-			SELECT id, parent_id FROM pages WHERE id = $1 AND space_id = $2 AND status = 'current'
+			SELECT p.id, p.parent_id FROM pages p WHERE p.id = $2 AND p.space_id = $3 AND p.status = 'current' AND`+visible+`
 			UNION SELECT p.id, p.parent_id FROM pages p JOIN up ON p.id = up.parent_id)
-		SELECT count(*) > 0, coalesce(bool_or(id = $3), false) FROM up`, *parent, space, page).Scan(&found, &below)
+		SELECT count(*) > 0, coalesce(bool_or(id = $4), false) FROM up`, person, *parent, space, page).Scan(&found, &below)
 	if err != nil {
 		return err
 	}
@@ -66,11 +67,11 @@ func put(ctx context.Context, tx pgx.Tx, id int64, parent *int64, place int64) e
 }
 
 // placeAfter finds a place for page behind after, or before all others if that is nil.
-func placeAfter(ctx context.Context, tx pgx.Tx, space, page int64, parent, after *int64) (int64, error) {
+func placeAfter(ctx context.Context, tx pgx.Tx, person string, space, page int64, parent, after *int64) (int64, error) {
 	for {
 		var before *int64
 		if after != nil {
-			err := tx.QueryRow(ctx, "SELECT place"+siblings+" AND id = $3 AND id <> $4", space, parent, *after, page).Scan(&before)
+			err := tx.QueryRow(ctx, "SELECT place"+siblings+" AND id = $3 AND id <> $4 AND id NOT IN (SELECT hidden_pages($5))", space, parent, *after, page, person).Scan(&before)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return 0, httpapi.Invalid(map[string]string{"after": "Choose a page with the same parent."})
 			}
@@ -119,6 +120,9 @@ func trash(ctx context.Context, tx pgx.Tx, p *page) error {
 	if home {
 		return httpapi.Fail(http.StatusBadRequest, "This is the space's home page. Choose another one first.")
 	}
+	if err := keepHidden(ctx, tx, p); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, "UPDATE pages SET status = 'trashed' WHERE id = $1", p.id); err != nil {
 		return err
 	}
@@ -144,10 +148,10 @@ func (s *Service) move(w http.ResponseWriter, r *http.Request, u auth.User) erro
 		if p.status != "current" {
 			return errTrashed
 		}
-		if err := checkParent(r.Context(), tx, p.space, p.id, parent); err != nil {
+		if err := checkParent(r.Context(), tx, u.ID, p.space, p.id, parent); err != nil {
 			return err
 		}
-		place, err := placeAfter(r.Context(), tx, p.space, p.id, parent, after)
+		place, err := placeAfter(r.Context(), tx, u.ID, p.space, p.id, parent, after)
 		if err != nil {
 			return err
 		}
@@ -161,7 +165,7 @@ func (s *Service) move(w http.ResponseWriter, r *http.Request, u auth.User) erro
 }
 
 // below reads one part of the pages below parent, in order.
-func (s *Service) below(r *http.Request, q *httpapi.Query, w http.ResponseWriter, space int64, parent *int64, limit int, after *httpapi.Cursor, each func(id, place int64, title string, more bool)) (*string, error) {
+func (s *Service) below(r *http.Request, q *httpapi.Query, w http.ResponseWriter, u auth.User, space int64, parent *int64, limit int, after *httpapi.Cursor, each func(id, place int64, title string, more bool)) (*string, error) {
 	start := after
 	if start == nil {
 		start = &httpapi.Cursor{Value: "0"}
@@ -170,9 +174,10 @@ func (s *Service) below(r *http.Request, q *httpapi.Query, w http.ResponseWriter
 	if !ok {
 		return nil, httpapi.Invalid(map[string]string{"cursor": "Use the one from the answer before."})
 	}
-	rows, err := s.DB.Query(r.Context(), `SELECT p.id, p.place, p.title, EXISTS (SELECT FROM pages c WHERE c.space_id = p.space_id AND c.parent_id = p.id AND c.status = 'current')
-		FROM pages p WHERE p.space_id = $1 AND p.parent_id IS NOT DISTINCT FROM $2::bigint AND p.status = 'current' AND (NOT $3 OR (p.place, p.id) > ($4, $5))
-		ORDER BY p.place, p.id LIMIT $6`, space, parent, after != nil, place, start.ID, limit+1)
+	rows, err := s.DB.Query(r.Context(), `SELECT p.id, p.place, p.title, EXISTS (SELECT FROM pages c WHERE c.space_id = p.space_id AND c.parent_id = p.id AND c.status = 'current'
+			AND c.id NOT IN (SELECT hidden_pages($1)))
+		FROM pages p WHERE`+visible+` AND p.space_id = $2 AND p.parent_id IS NOT DISTINCT FROM $3::bigint AND p.status = 'current' AND (NOT $4 OR (p.place, p.id) > ($5, $6))
+		ORDER BY p.place, p.id LIMIT $7`, u.ID, space, parent, after != nil, place, start.ID, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +221,7 @@ func (s *Service) tree(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	}
 	base := s.Origin(r)
 	answer := api.Tree{Results: []api.TreeItem{}, UnderscoreLinks: api.ListLinks{Base: &base}}
-	answer.UnderscoreLinks.Next, err = s.below(r, q, w, space, parent, limit, after, func(id, _ int64, title string, more bool) {
+	answer.UnderscoreLinks.Next, err = s.below(r, q, w, u, space, parent, limit, after, func(id, _ int64, title string, more bool) {
 		answer.Results = append(answer.Results, api.TreeItem{Id: text(id), Title: title, HasChildren: more})
 	})
 	if err != nil {
@@ -242,7 +247,7 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request, u auth.User) 
 	}
 	base := s.Origin(r)
 	answer := api.Children{Results: []api.Child{}, UnderscoreLinks: api.ListLinks{Base: &base}}
-	answer.UnderscoreLinks.Next, err = s.below(r, q, w, p.space, &p.id, limit, after, func(id, place int64, title string, _ bool) {
+	answer.UnderscoreLinks.Next, err = s.below(r, q, w, u, p.space, &p.id, limit, after, func(id, place int64, title string, _ bool) {
 		answer.Results = append(answer.Results, api.Child{Id: text(id), Title: title, Status: "current", Type: "page", SpaceId: text(p.space), ChildPosition: int(place)})
 	})
 	if err != nil {
@@ -302,7 +307,7 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 		if p.status != "current" {
 			return errTrashed
 		}
-		if err := checkParent(r.Context(), tx, p.space, 0, parent); err != nil {
+		if err := checkParent(r.Context(), tx, u.ID, p.space, 0, parent); err != nil {
 			return err
 		}
 		// Read all of it first: the copy can end up inside what is copied.
@@ -313,9 +318,9 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 		var all []original
 		if body.WithChildren != nil && *body.WithChildren {
 			rows, err := tx.Query(r.Context(), `WITH RECURSIVE down AS (
-					SELECT id, parent_id, title, place, 1 AS depth FROM pages WHERE space_id = $1 AND parent_id = $2 AND status = 'current'
-					UNION ALL SELECT p.id, p.parent_id, p.title, p.place, depth + 1 FROM pages p JOIN down ON p.space_id = $1 AND p.parent_id = down.id WHERE p.status = 'current')
-				SELECT id, parent_id, title FROM down ORDER BY depth, place, id LIMIT $3`, p.space, p.id, maxCopied)
+					SELECT id, parent_id, title, place, 1 AS depth FROM pages WHERE space_id = $1 AND parent_id = $2 AND status = 'current' AND id NOT IN (SELECT hidden_pages($4))
+					UNION ALL SELECT p.id, p.parent_id, p.title, p.place, depth + 1 FROM pages p JOIN down ON p.space_id = $1 AND p.parent_id = down.id WHERE p.status = 'current' AND p.id NOT IN (SELECT hidden_pages($4)))
+				SELECT id, parent_id, title FROM down ORDER BY depth, place, id LIMIT $3`, p.space, p.id, maxCopied, u.ID)
 			if err != nil {
 				return err
 			}
@@ -350,7 +355,8 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	return s.answer(w, r, http.StatusCreated, made)
 }
 
-// duplicate copies the newest version of a page to a new one, without reading it.
+// duplicate copies the newest version of a page and its restriction to a new one,
+// without reading them. Whoever copies it is the owner of the copy.
 func duplicate(ctx context.Context, tx pgx.Tx, from int64, parent *int64, title, user string) (id int64, err error) {
 	var space int64
 	if err := tx.QueryRow(ctx, "SELECT space_id FROM pages WHERE id = $1", from).Scan(&space); err != nil {
@@ -360,9 +366,12 @@ func duplicate(ctx context.Context, tx pgx.Tx, from int64, parent *int64, title,
 	if err != nil {
 		return 0, err
 	}
-	err = tx.QueryRow(ctx, "INSERT INTO pages (space_id, parent_id, title, place, author_id, owner_id) VALUES ($1, $2, $3, $4, $5, $5) RETURNING id",
-		space, parent, title, place, user).Scan(&id)
+	err = tx.QueryRow(ctx, "INSERT INTO pages (space_id, parent_id, title, place, author_id, owner_id, restriction) SELECT $1, $2, $3, $4, $5, $5, restriction FROM pages WHERE id = $6 RETURNING id",
+		space, parent, title, place, user, from).Scan(&id)
 	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO page_restrictions (page_id, user_id, group_id, can_edit) SELECT $1, user_id, group_id, can_edit FROM page_restrictions WHERE page_id = $2 ORDER BY id", id, from); err != nil {
 		return 0, err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id)

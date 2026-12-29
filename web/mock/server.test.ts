@@ -41,6 +41,8 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   updateSpace: [`${own}/spaces/1`, { name: 'Bench', status: 'archived' }],
   getAccounts: [`${v2}/users-bulk`, { accountIds: [ada.id] }],
   findPeople: [`${own}/people?query=ad`],
+  getPageRestrictions: [`${own}/pages/102/restrictions`],
+  setPageRestrictions: [`${own}/pages/102/restrictions`, { restriction: 'view', entries: [{ kind: 'group', id: '500', canEdit: true }] }],
   getSpaceRights: [`${own}/spaces/1/rights`],
   getSpacePermissions: [`${own}/spaces/1/permissions`],
   setSpacePermission: [`${own}/spaces/1/permissions`, { kind: 'group', id: '501', allows: ['view'] }],

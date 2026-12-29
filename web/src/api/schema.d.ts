@@ -561,6 +561,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sophidora/1/pages/{id}/restrictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read who may see or change a page */
+        get: operations["getPageRestrictions"];
+        /** Limit who may see or change a page */
+        put: operations["setPageRestrictions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sophidora/1/pages/{id}/move": {
         parameters: {
             query?: never;
@@ -1208,6 +1226,11 @@ export interface components {
             canCreate: boolean;
             canDelete: boolean;
             /**
+             * @description view if only some people may see it, also because of a page above it.
+             * @enum {string}
+             */
+            restriction: "none" | "edit" | "view";
+            /**
              * Format: date-time
              * @description When the person who asks last saved a draft of this page. Only in the answer to reading the newest version.
              */
@@ -1328,6 +1351,38 @@ export interface components {
         GroupMembers: {
             results: components["schemas"]["Person"][];
             _links: components["schemas"]["ListLinks"];
+        };
+        /**
+         * @description none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
+         * @enum {string}
+         */
+        RestrictionLevel: "none" | "edit" | "view";
+        PageName: {
+            id: components["schemas"]["Id"];
+            title: string;
+        };
+        PageRestriction: {
+            /** @enum {string} */
+            kind: "person" | "group";
+            id: string;
+            name: string;
+            canEdit: boolean;
+        };
+        PageRestrictions: {
+            restriction: components["schemas"]["RestrictionLevel"];
+            entries: components["schemas"]["PageRestriction"][];
+            /** @description The pages above that only some people may see, which limits this one too. The highest comes first. */
+            hiddenBy: components["schemas"]["PageName"][];
+        };
+        PageRestrictionsUpdate: {
+            restriction: components["schemas"]["RestrictionLevel"];
+            entries: {
+                /** @enum {string} */
+                kind: "person" | "group";
+                id: string;
+                /** @description Always true if the restriction is edit. */
+                canEdit: boolean;
+            }[];
         };
     };
     responses: never;
@@ -3737,6 +3792,117 @@ export interface operations {
             };
             /** @description It is too large. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPageRestrictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRestrictions"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setPageRestrictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageRestrictionsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRestrictions"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person can see it but not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

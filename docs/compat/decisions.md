@@ -33,3 +33,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 27 | 2026-12-29 | A1 | Everyone needs an account to read. Reading without one isn't in 0.1.0. | It would touch every operation, and showing too much is the worse mistake. |
 | 28 | 2026-12-29 | A1 | Rights only add up, and owners and administrators always have all of them. | One can see why someone has a right, and nobody can lock a space for good. [Design](../superpowers/specs/2026-12-29-a1-space-permissions-design.md) |
 | 29 | 2026-12-29 | A1 | A new space is open to everyone who is signed in. A box makes it private. | A wiki is for sharing, and it was so before. |
+| 30 | 2026-12-29 | A2 | Hiding a page hides everything below it, whatever is set there. | Nobody has to wonder about a visible page below a hidden one. [Design](../superpowers/specs/2026-12-29-a2-page-restrictions-design.md) |
+| 31 | 2026-12-29 | A2 | A hidden page with pages below it can't be deleted. | They would move up and open. |
+| 32 | 2026-12-29 | A2 | The owner of a page and whoever administers the space see it despite a restriction. | Otherwise a page could be lost for everyone when people leave. |
