@@ -1,5 +1,7 @@
 import { mount } from './mountForTest'
 import { expect, it } from 'vitest'
+import { selectionIn } from '../comments/selection'
+import { resetGidora, useGidoraStatus } from '../gidora/gidora'
 import DocumentView, { isSafeLink } from './DocumentView'
 
 const show = (...content: object[]) => mount(DocumentView, { page: '7', document: { type: 'doc', content } })
@@ -75,4 +77,26 @@ it('shows the blocks that it knows', () => {
   // Only the page itself has addresses, or a comment or old version could have the same.
   const other = show(...document.content)
   expect(other.querySelector('[id], nav')).toBeNull()
+})
+
+it('counts an issue link as long as its text, so that comments behind it are on the right words', async () => {
+  const href = 'https://gidora.example.com/browse/DEMO-1'
+  const line = p({ type: 'text', text: 'See ' }, { type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }, { type: 'text', text: ' before lunch' })
+  useGidoraStatus(false).value = { enabled: true, url: 'https://gidora.example.com', connected: false }
+  const document_ = { type: 'doc' as const, content: [line] }
+  const root = mount(DocumentView, { page: '7', document: document_, comments: [] })
+  document.body.append(root)
+  try {
+    expect(root.querySelector('.page-gidora-pill')).not.toBeNull()
+    const last = root.querySelector('[data-line]')!.lastChild!
+    const range = document.createRange()
+    range.setStart(last, ' before '.length)
+    range.setEnd(last, ' before lunch'.length)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+    expect(selectionIn(root, document_ as never)?.text).toBe('lunch')
+  } finally {
+    root.remove()
+    resetGidora()
+  }
 })

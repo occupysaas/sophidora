@@ -16,7 +16,10 @@ export function linesOf(doc: Doc): Node[] {
   doc.content.forEach(look)
   return lines
 }
-const textOf = (line: Node) => (line.content ?? []).map((n) => (n.type === 'text' ? n.text : n.type === 'hardBreak' ? '\n' : other)).join('')
+const textIn = (nodes: Node[]) => nodes.map((n) => (n.type === 'text' ? n.text : n.type === 'hardBreak' ? '\n' : other)).join('')
+const textOf = (line: Node) => textIn(line.content ?? [])
+/** For `data-piece`, on what the page shows instead of these nodes. */
+export const lengthOf = (nodes: Node[]) => String(textIn(nodes).length)
 
 /** Where `text` is in `line`, also where it overlaps itself. */
 function find(line: string, text: string) {
@@ -43,7 +46,7 @@ function length(nodes: Iterable<globalThis.Node>): number {
   let sum = 0
   for (const node of nodes) {
     if (node instanceof Text) sum += node.length
-    else if (node instanceof Element) sum += node.matches('br, [data-piece]') ? 1 : length(node.childNodes)
+    else if (node instanceof Element) sum += node.matches('br, [data-piece]') ? Number(node.getAttribute('data-piece')) || 1 : length(node.childNodes)
   }
   return sum
 }

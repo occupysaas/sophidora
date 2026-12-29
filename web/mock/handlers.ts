@@ -323,6 +323,29 @@ export const handlers: Handlers = {
   finishSingleSignOn: () => fail(),
   signedOut: () => fail(),
 
+  getGidoraStatus: ({ state }) => ({ enabled: state.gidora.enabled, url: state.gidora.url, connected: state.gidora.connected }),
+  connectGidora: ({ state, query }) => {
+    state.gidora.connected = true
+    return Response.redirect(query.get('returnTo') || '/', 302)
+  },
+  finishGidora: () => fail(),
+  disconnectGidora: ({ state }) => void (state.gidora.connected = false) as undefined,
+  getGidoraIssues: ({ state, body }) => {
+    if (!state.gidora.connected) return { connected: false, issues: {} }
+    const issues: Record<string, Schemas['GidoraIssue']> = {}
+    for (const key of body.keys) {
+      const found = state.gidora.issues.find((i) => i.key === key)
+      if (found) issues[key] = found
+    }
+    return { connected: true, issues }
+  },
+  searchGidoraIssues: ({ state, body }) => {
+    if (!state.gidora.connected) return { connected: false, issues: [], hasMore: false }
+    if (body.jql.includes('nothing')) throw invalid('jql', 'Field "nothing" does not exist.')
+    const limit = body.limit ?? 20
+    return { connected: true, issues: state.gidora.issues.slice(0, limit), hasMore: state.gidora.issues.length > limit }
+  },
+
   getSpaces: (c) => {
     const [ids, keys, type, status] = [values(c.query, 'ids'), values(c.query, 'keys'), c.query.get('type'), c.query.get('status')]
     const found = c.state.spaces.filter((s) => (!ids.length || ids.includes(s.id)) && (!keys.length || keys.some((k) => k.toLowerCase() === s.key.toLowerCase())) && (!type || s.type === type) && (!status || s.status === status))

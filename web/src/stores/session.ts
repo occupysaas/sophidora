@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, onRefused, type Schemas, type User } from '../api/client'
+import { resetGidora } from '../gidora/gidora'
 
 /** Who is signed in. The router loads it before the first page. It only decides
  * what to show: the server checks every request itself. */
@@ -11,6 +12,7 @@ export const useSessionStore = defineStore('session', () => {
   const fileLimit = ref(0)
 
   function set(who: User | null) {
+    if (user.value?.id !== who?.id) resetGidora()
     status.value = who ? 'signedIn' : 'signedOut'
     user.value = who ?? undefined
   }

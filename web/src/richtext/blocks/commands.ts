@@ -13,6 +13,19 @@ const line = () => n.paragraph!.create()
 export const addFrame = (name: string) => place(n.macro!.create({ extra: { name, rich: true } }, line()))
 /** A macro without. */
 export const addMacro = (name: string) => place(n.unknownBlock!.create({ json: { type: 'macro', attrs: { name } } }))
+/** A Gidora issues JQL search block, stored as a standard Jira macro so Confluence exports work too. */
+export const addGidoraIssues = (jql: string, maxIssues: number) => place(n.unknownBlock!.create({
+  json: {
+    type: 'macro',
+    attrs: {
+      name: 'jira',
+      parameters: [
+        { name: 'jqlQuery', value: jql },
+        { name: 'maximumIssues', value: String(maxIssues) },
+      ],
+    },
+  },
+}))
 const column = (content?: Fragment) => n.layoutColumn!.create(null, content?.size ? content : line())
 /** Columns can't be inside of anything else. */
 export const addColumns: Command = (state, dispatch) =>
@@ -26,7 +39,7 @@ export const addStatus = (title: string): Command => (state, dispatch) => {
   return true
 }
 
-export interface Current { kind: 'panel' | 'expand' | 'status' | 'toc' | 'children' | 'columns' | 'code'; at: number; node: EditorNode; attrs: Attrs }
+export interface Current { kind: 'panel' | 'expand' | 'status' | 'toc' | 'children' | 'gidora' | 'columns' | 'code'; at: number; node: EditorNode; attrs: Attrs }
 /** The block that is selected, or the closest one around the cursor. */
 export function currentBlock(state: EditorState): Current | undefined {
   const { selection } = state
@@ -35,6 +48,7 @@ export function currentBlock(state: EditorState): Current | undefined {
     const name = json?.attrs?.name
     if (json?.type === 'inlineMacro' && name === 'status') return { kind: name, at: selection.from, node: selection.node, attrs: json.attrs! }
     if (json?.type === 'macro' && (name === 'toc' || name === 'children')) return { kind: name, at: selection.from, node: selection.node, attrs: json.attrs! }
+    if (json?.type === 'macro' && name === 'jira') return { kind: 'gidora', at: selection.from, node: selection.node, attrs: json.attrs! }
   }
   const { $from } = selection
   for (let depth = $from.depth; depth > 0; depth--) {

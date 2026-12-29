@@ -2,12 +2,15 @@ import { defineComponent, h, nextTick, onMounted, type PropType, type VNodeChild
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { Schemas } from '../api/client'
-import { linesOf } from '../comments/selection'
+import { lengthOf, linesOf } from '../comments/selection'
 import { fileUrl } from '../files/files'
 import PageFiles from '../files/PageFiles.vue'
 import PagePicture from '../files/PagePicture'
+import { isIssueKey, issueKeyFromUrl, loadGidoraStatus, useGidoraStatus } from '../gidora/gidora'
 import { ownAddress, resourceOf } from '../links/links'
 import { addressOf, colourNames, colourOf, isPanel, levelsOf, outline, panelNames, setting, type Entry } from '../richtext/blocks/blocks'
+import GidoraIssuePill from '../richtext/blocks/GidoraIssuePill.vue'
+import GidoraIssuesBlock from '../richtext/blocks/GidoraIssuesBlock.vue'
 import { has, isHidden, named, placesOf, showsFile } from '../richtext/blocks/macros'
 import { allText, formats, isSafeLink, startOf, textDirection, type Doc, type Mark, type Node } from '../richtext/doc'
 import { readWidths, tableStyle } from '../richtext/tables/widths'
@@ -25,8 +28,9 @@ const isLink = (mark: Mark) => mark.type === 'link' || mark.type === 'resourceLi
  * select text to comment on, and `comments` has the marks that show one. With
  * `places`, blocks about the whole page show what they are about. `editing` also
  * names what readers don't see. */
-export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { lines, comments, places, editing }: { lines?: Map<Node, number>; comments?: Map<unknown, string>; places?: ReturnType<typeof placesOf>; editing?: boolean } = {}) {
-  // Whatever isn't text counts as one character of its line.
+export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { lines, comments, places, editing, gidoraUrl }: { lines?: Map<Node, number>; comments?: Map<unknown, string>; places?: ReturnType<typeof placesOf>; editing?: boolean; gidoraUrl?: string } = {}) {
+  // Whatever isn't text counts as one character of its line. What stands for some
+  // text says how long that is.
   const whole = { 'data-piece': '' }
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -84,6 +88,13 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
       case 'inlineMacro':
         if (node.attrs?.name === 'status') return h('span', { ...whole, class: ['page-status', `page-status-${colourOf(node.attrs).toLowerCase()}`] }, [h('bdi', setting(node.attrs, 'title') || t(colourNames[colourOf(node.attrs)]))])
         if (node.attrs?.name === 'anchor') return anchor(node)
+        if (node.attrs?.name === 'jira') {
+          const key = setting(node.attrs, 'key').trim()
+          if (isIssueKey(key)) {
+            if (editing) return h('span', { ...whole, class: 'page-unknown', dir: 'ltr' }, key)
+            return h('span', whole, [h(GidoraIssuePill, { issueKey: key, macroFallback: { name: 'jira', details: settings(node) } })])
+          }
+        }
         return unknown(text(node.attrs?.name), settings(node), true)
     }
     return unknown(text(node.attrs?.name) || node.type, text(node.attrs?.source), true)
@@ -109,12 +120,24 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
       }
       // One link around all of its text, however that is formatted.
       const same = JSON.stringify(link)
+      const grouped: Node[] = []
       const inside: VNodeChild[] = []
-      while (i < nodes.length && JSON.stringify(nodes[i]!.marks?.find(isLink)) === same) inside.push(formatted(nodes[i++]!))
+      while (i < nodes.length && JSON.stringify(nodes[i]!.marks?.find(isLink)) === same) {
+        const part = nodes[i++]!
+        grouped.push(part)
+        inside.push(formatted(part))
+      }
       const file = fileName(link)
       const href = link.type === 'link' ? link.attrs?.href : file && fileUrl(page, file)
       const own = leads(link)
-      out.push(own ? h('a', own, inside) : isSafeLink(href) ? h('a', { href, rel: 'noreferrer' }, inside) : h('span', { class: 'page-link', title: nowhere(link) }, inside))
+      const gidoraKey = !own && !editing && link.type === 'link' && typeof href === 'string' && isSafeLink(href) && gidoraUrl ? issueKeyFromUrl(href, gidoraUrl) : ''
+      if (gidoraKey) {
+        const pill = h(GidoraIssuePill, { issueKey: gidoraKey, href: href as string, fallbackLabel: grouped.map(allText).join('') })
+        const comment = grouped.flatMap((n) => n.marks ?? []).map((m) => m.type === 'comment' && comments?.get(m.attrs?.ref)).find(Boolean)
+        out.push(h('span', { 'data-piece': lengthOf(grouped) }, [comment ? h('mark', { class: 'page-comment', 'data-comment': comment }, [pill]) : pill]))
+      } else {
+        out.push(own ? h('a', own, inside) : isSafeLink(href) ? h('a', { href, rel: 'noreferrer' }, inside) : h('span', { class: 'page-link', title: nowhere(link) }, inside))
+      }
     }
     return out
   }
@@ -150,6 +173,21 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
     if (!attrs.rich) {
       if (name === 'anchor') return anchor(node)
       if (name === 'noformat') return h('pre', { dir: 'ltr', tabindex: 0 }, text(attrs.body))
+      if (name === 'jira') {
+        const jql = (setting(attrs, 'jqlQuery') || setting(attrs, 'jql')).trim()
+        const key = setting(attrs, 'key').trim()
+        if (editing) {
+          return h('p', { class: 'page-unknown' }, jql ? `${t('gidora.issuesBlock')}: ${jql}` : key ? `${t('gidora.title')}: ${key}` : t('gidora.issuesBlock'))
+        }
+        if (jql) {
+          const limit = Number(setting(attrs, 'maximumIssues')) || 20
+          return h(GidoraIssuesBlock, { jql, limit, columns: setting(attrs, 'columns'), macroDetails: settings(node) })
+        }
+        if (isIssueKey(key)) {
+          return h(GidoraIssuePill, { issueKey: key, macroFallback: { name: 'jira', details: settings(node) } })
+        }
+        return unknown(name, settings(node), false)
+      }
       if (name === 'include' || name === 'excerpt-include') return included(attrs, name !== 'include', settings(node))
       if (showsFile(name) || name === 'widget') return linked(name, attrs) ?? unknown(name, settings(node), false)
       const elsewhere = has(attrs, 'page')
@@ -209,6 +247,15 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
   return { block, piece }
 }
 
+function hasGidoraCandidate(nodes: Node[] | undefined): boolean {
+  for (const node of nodes ?? []) {
+    if ((node.type === 'macro' || node.type === 'inlineMacro') && node.attrs?.name === 'jira') return true
+    if (node.marks?.some((m) => m.type === 'link' && typeof m.attrs?.href === 'string' && /^https?:\/\/[^/]+\/(?:.*\/)?(?:browse|issues)\/[A-Z][A-Z0-9_]*-[1-9][0-9]*(?:[/?#]|$)/.test(m.attrs.href))) return true
+    if (hasGidoraCandidate(node.content)) return true
+  }
+  return false
+}
+
 /** Shows the text of a page. `comments` are those to show on it. With `whole` it is
  * the page itself, so there is only one, and its headings have addresses. */
 export default defineComponent({
@@ -216,6 +263,8 @@ export default defineComponent({
   setup(props) {
     const { t } = useI18n()
     const router = useRouter()
+    const gidora = useGidoraStatus(false)
+    if (hasGidoraCandidate(props.document.content)) void loadGidoraStatus()
     /** Opens our own pages without loading everything again. */
     function follow(event: MouseEvent) {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-inside]')
@@ -235,7 +284,12 @@ export default defineComponent({
     })
     return () => {
       const lines = props.comments && new Map(linesOf(props.document).map((line, i) => [line, i]))
-      const { block } = drawing(t, props.page, { lines, comments: new Map(props.comments?.map((c) => [c.marker, c.id])), places: props.whole ? placesOf(props.document) : undefined })
+      const { block } = drawing(t, props.page, {
+        lines,
+        comments: new Map(props.comments?.map((c) => [c.marker, c.id])),
+        places: props.whole ? placesOf(props.document) : undefined,
+        gidoraUrl: gidora.value?.enabled ? gidora.value.url : undefined,
+      })
       return h('div', { class: 'page-text', onClick: follow }, props.document.content.map(block))
     }
   },

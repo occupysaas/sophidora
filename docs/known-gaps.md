@@ -62,7 +62,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | I6 | An upload that breaks off starts again from the beginning. | Put large exports into the folder on the server. |
 | I6 | "Stop" waits until the export has been read. | It then ends before the next page. |
 | I6 | Uploading needs a folder with hard links, which some network drives and FAT don't have. | Put the file into the folder on the server. |
-| I5 | Macros about Jira, labels, recent changes, blog posts, tasks and the page tree aren't shown, nor are files on other pages. | The page names them with their settings. They are kept. |
+| I5 | Macros about labels, recent changes, blog posts, tasks and the page tree aren't shown, nor are files on other pages. Jira macros render live only when Gidora is configured. | The page names them with their settings. They are kept. |
 | I5 | Which macros are common was chosen without a report from a real export. | I7 brings one. |
 | I5 | Lists of files and galleries ignore their filters, order and columns. | The settings are kept. |
 | I5 | Search finds the text of an included page only on that page. | "Pages that link here" lists those that include it. |
@@ -81,3 +81,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | R2 | Nobody but the author of most of the code has reviewed its security. | [The review](reviews/2026-12-29-security.md) says where to look first. |
 | I7 | Times in an export of self-hosted Confluence are read in the time zone that it names. Confluence Cloud names one, too, but writes UTC. | Compare the time of a page after the import. |
 | C2 | Version 1 of the API (`/wiki/rest/api`) handles pages, spaces, child pages, attachments, labels, history, versions, and reading restrictions, not blog posts, writing restrictions, or non-`storage` body formats. | Ask for `page` and `storage`, and change restrictions through Sophidora's own API. |
+| G1 | Issues can't be created or edited from a Sophidora page, and showing Sophidora pages inside Gidora is a separate item (G2). | Open the issue link in Gidora to create or edit issues. |

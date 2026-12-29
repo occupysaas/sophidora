@@ -34,7 +34,7 @@ type Example = [path: string, body?: unknown, before?: [method: string, path: st
 const property: Example[2] = ['POST', `${v2}/pages/102/properties`, { key: 'sync', value: 1 }]
 const fileProperty: Example[2] = ['POST', `${v2}/attachments/300/properties`, { key: 'sync', value: 1 }]
 /** One working request for each operation. A new operation needs one here. */
-const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleSignOn' | 'signedOut'>, Example> = {
+const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleSignOn' | 'signedOut' | 'connectGidora' | 'finishGidora'>, Example> = {
   health: ['/healthz'],
   getSession: [`${own}/session`],
   signIn: [`${own}/session`, { email: ada.email, password: 'correct horse' }],
@@ -43,6 +43,10 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   createToken: [`${own}/tokens`, { name: 'Script' }],
   deleteToken: [`${own}/tokens/1000`, undefined, ['POST', `${own}/tokens`, { name: 'Script' }]],
   getSignIn: [`${own}/sign-in`],
+  getGidoraStatus: [`${own}/gidora/status`],
+  disconnectGidora: [`${own}/gidora/connection`],
+  getGidoraIssues: [`${own}/gidora/issues`, { keys: ['BIKE-1'] }],
+  searchGidoraIssues: [`${own}/gidora/search`, { jql: 'project = BIKE', limit: 20 }],
   getSpaces: [`${v2}/spaces?description-format=plain`],
   createSpace: [`${v2}/spaces`, { key: 'NEW', name: 'New' }],
   getSpace: [`${v2}/spaces/1`],

@@ -4,7 +4,7 @@ import { plugins } from '../commands'
 import type { Node } from '../doc'
 import { fromEditor, toEditor } from '../schema'
 import { colourOf, headingsOf, outline, setting, withSetting } from './blocks'
-import { addColumns, addFrame, addMacro, addStatus, change, currentBlock, remove, setColumns } from './commands'
+import { addColumns, addFrame, addGidoraIssues, addMacro, addStatus, change, currentBlock, remove, setColumns } from './commands'
 
 const p = (text?: string): Node => ({ type: 'paragraph', ...(text && { content: [{ type: 'text', text }] }) })
 const frame = (name: string, ...content: Node[]): Node => ({ type: 'macro', attrs: { name, rich: true }, content })
@@ -37,6 +37,11 @@ describe('blocks in the editor', () => {
     expect(blank.save()).toEqual([{ type: 'macro', attrs: { name: 'toc' } }])
     expect(blank.state.selection).toBeInstanceOf(NodeSelection)
     expect(blank.block.kind).toBe('toc')
+    const issues = open([])
+    issues.do(addGidoraIssues('project = DEMO', 15))
+    expect(issues.block.kind).toBe('gidora')
+    expect(setting(issues.block.attrs, 'jqlQuery')).toBe('project = DEMO')
+    expect(setting(issues.block.attrs, 'maximumIssues')).toBe('15')
   })
 
   it('take settings and keep the others', () => {
