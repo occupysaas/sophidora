@@ -160,5 +160,8 @@
 /* The same text in the editor. */
 .page-text.ProseMirror { max-width: none; min-height: 14rem; padding: 0.75rem; white-space: break-spaces; outline: none; }
 .page-text.ProseMirror pre { white-space: pre; }
+.page-text .selectedCell { background: var(--selected); }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.on-column-edge .page-table * { cursor: col-resize; }
 .page-text .ProseMirror-selectednode { outline: 2px solid var(--focus); }
 .ProseMirror-separator { display: inline !important; }

@@ -5,6 +5,7 @@ import { linesOf } from '../comments/selection'
 import { fileUrl } from '../files/files'
 import PagePicture from '../files/PagePicture'
 import { allText, formats, isSafeLink, startOf, textDirection, type Doc, type Mark, type Node } from '../richtext/doc'
+import { readWidths, tableStyle } from '../richtext/tables/widths'
 
 export { isSafeLink }
 
@@ -89,6 +90,12 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, lines?
     return out
   }
 
+  function tableOf(columns: unknown, rows: VNodeChild[]) {
+    const widths = readWidths(columns)
+    if (!widths.some(Boolean)) return h('table', [h('tbody', rows)])
+    return h('table', { style: tableStyle(widths) }, [h('colgroup', widths.map((width) => h('col', { style: { width } }))), h('tbody', rows)])
+  }
+
   const direction = (node: Node) => textDirection(allText(node))
   function block(node: Node): VNodeChild {
     const { type, attrs = {}, content = [] } = node
@@ -100,7 +107,7 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, lines?
       case 'heading': return h(`h${Math.min(6, Math.max(1, Number(attrs.level) || 1) + 1)}`, { dir: 'auto', 'data-level': attrs.level, 'data-line': lines?.get(node) }, inline(content))
       case 'rule': return h('hr')
       case 'codeBlock': return h('pre', { dir: 'ltr', tabindex: 0 }, [h('code', content.map((n) => n.text))])
-      case 'table': return h('div', { class: 'page-table', dir: direction(node), tabindex: 0, role: 'group', 'aria-label': t('page.table') }, [h('table', [h('tbody', inner())])])
+      case 'table': return h('div', { class: 'page-table', dir: direction(node), tabindex: 0, role: 'group', 'aria-label': t('page.table') }, [tableOf(attrs.columns, inner())])
       case 'tableRow': return h('tr', inner())
       case 'tableCell':
       case 'tableHeader': return h(type === 'tableCell' ? 'td' : 'th', { colspan: Number(attrs.colspan) || undefined, rowspan: Number(attrs.rowspan) || undefined }, inner())

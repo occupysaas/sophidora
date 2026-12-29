@@ -6,11 +6,13 @@ import { keymap } from 'prosemirror-keymap'
 import { Fragment, type MarkType, type Node as EditorNode, type NodeType } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
+import { goToNextCell, tableEditing } from 'prosemirror-tables'
 import { liftTarget } from 'prosemirror-transform'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { isPicture } from '../files/files'
 import { isSafeLink, startOf, textDirection } from './doc'
 import { schema, startAt } from './schema'
+import { dragColumns } from './tables/view'
 
 const { nodes: n, marks: m } = schema
 const lists = [n.bulletList!, n.orderedList!, n.taskList!]
@@ -96,14 +98,16 @@ export function currentLink(state: EditorState) {
 /** Links the selected text, the link at the cursor, or the address itself. */
 export const setLink = (href: string | null): Command => (state, dispatch) => {
   const link = currentLink(state)
-  const { from, to, empty } = state.selection
+  const { empty, ranges } = state.selection
   const mark = href === null ? undefined : m.link!.create({ href })
-  const range = empty ? link : { from, to }
+  // Several cells of a table are several ranges.
+  const all = empty ? (link ? [link] : []) : ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }))
   const tr = state.tr
-  if (range) {
+  for (const range of all) {
     tr.removeMark(range.from, range.to, m.link).removeMark(range.from, range.to, m.resourceLink)
     if (mark) tr.addMark(range.from, range.to, mark)
-  } else if (mark) tr.replaceSelectionWith(schema.text(href!, [mark]), false)
+  }
+  if (!all.length && mark) tr.replaceSelectionWith(schema.text(href!, [mark]), false)
   dispatch?.(tr.scrollIntoView())
   return true
 }
@@ -227,10 +231,15 @@ export const plugins = [
     'Mod-]': indent,
     'Mod-[': outdent,
     Backspace: undoInputRule,
+    // After the last cell, Tab leaves the editor as it does elsewhere.
+    Tab: goToNextCell(1),
+    'Shift-Tab': goToNextCell(-1),
     'Shift-Enter': lineBreak,
     'Mod-Enter': chainCommands(exitCode, leaveBlock),
     Enter: chainCommands(leaveCode, splitListItem(n.listItem!), splitListItem(n.taskItem!, { status: 'incomplete' })),
   }),
+  dragColumns,
+  tableEditing(),
   keymap(baseKeymap),
 ]
 

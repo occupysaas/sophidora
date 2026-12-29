@@ -5,8 +5,9 @@ import AppIcon, { type IconName } from './AppIcon.vue'
 import IconButton from './IconButton.vue'
 
 // A button that opens a list with one current choice. Without a model, the
-// list holds actions, and `choose` says which one was used.
-const props = defineProps<{ icon: IconName; label: string; options: readonly { value: T; label: string; lang?: string }[]; modelValue?: T }>()
+// list holds actions, and `choose` says which one was used. It opens towards the
+// start of the line, or with `start` towards its end.
+const props = defineProps<{ icon: IconName; label: string; options: readonly { value: T; label: string; lang?: string }[]; modelValue?: T; start?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: T]; choose: [value: T] }>()
 const open = ref(false)
 const root = useTemplateRef<HTMLElement>('root')
@@ -21,6 +22,13 @@ async function show() {
 function hide() {
   open.value = false
   button.value?.focus()
+}
+/** Closes only the menu, and not the dialog that it is in. */
+function escape(event: KeyboardEvent) {
+  if (!open.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  hide()
 }
 function choose(value: T) {
   // First, so that a dialog can give the focus back to the button.
@@ -53,13 +61,14 @@ function onFocusOut(event: FocusEvent) {
 </script>
 
 <template>
-  <div ref="root" class="relative flex" @focusout="onFocusOut" @keydown.esc="open && hide()">
+  <div ref="root" class="relative flex" @focusout="onFocusOut" @keydown.esc="escape">
     <IconButton ref="button" :icon="icon" :label="label" aria-haspopup="menu" :aria-expanded="open" @mousedown.prevent @click="open ? hide() : show()" />
     <div
       v-if="open"
       role="menu"
       :aria-label="label"
-      class="absolute end-0 top-full z-10 mt-1 grid max-h-[70dvh] overflow-y-auto w-max max-w-[calc(100vw-2rem)] min-w-48 rounded border border-rule bg-bg p-1 text-ink shadow-lg"
+      class="absolute top-full z-10 mt-1 grid max-h-[70dvh] overflow-y-auto w-max max-w-[calc(100vw-2rem)] min-w-48 rounded border border-rule bg-bg p-1 text-ink shadow-lg"
+      :class="start ? 'start-0' : 'end-0'"
       @keydown="move"
     >
       <button
