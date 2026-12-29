@@ -50,6 +50,29 @@ func TestImportPermissions(t *testing.T) {
 	}
 }
 
+// As an export of Confluence Cloud had them on 2026-12-29.
+func TestImportPermissionsFromCloud(t *testing.T) {
+	t.Parallel()
+	db, owner := owned(t)
+	cloud := func(id, kind, all string, more ...string) string {
+		return entry("SpacePermission", id, append([]string{plain("spaceId", "1"), value("type", kind), value("allUsersSubject", all)}, more...)...)
+	}
+	person := func(key, name string) string {
+		return `<object class="ConfluenceUserImpl" package="x"><id name="key">` + key + `</id>` + value("name", name) + `</object>`
+	}
+	e := read(t, page("10", "Home"), person("u1", "mei@example.com"), person("u2", "0-1@connect.atlassian.com"),
+		cloud("1", "VIEWSPACE", "", ref("userSubject", "u1")), cloud("2", "SETSPACEPERMISSIONS", "", ref("userSubject", "u1")),
+		cloud("3", "VIEWSPACE", "", ref("userSubject", "u2")), cloud("4", "VIEWSPACE", "all-product-admins"),
+		cloud("5", "VIEWSPACE", "all-licensed-users"), cloud("6", "COMMENT", "all-licensed-users"),
+		cloud("7", "EDITSPACE", "all-licensed-users", value("active", "false")))
+	equal(t, "address", e.People["u1"].Email+"|"+e.People["u2"].Email, "mei@example.com|")
+	out := importAll(t, e, db, ImportOptions{Owner: owner})
+	equal(t, "permissions", rows(t, db, permissionsSQL), "everyone view,comment\nmei view,administer")
+	if strings.Contains(out, "without an account") || strings.Contains(out, "don't say for whom") {
+		t.Errorf("wrong notes in\n%s", out)
+	}
+}
+
 func TestImportRestrictions(t *testing.T) {
 	t.Parallel()
 	db, owner := owned(t)

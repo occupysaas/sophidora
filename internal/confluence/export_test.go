@@ -172,7 +172,7 @@ func TestVersions(t *testing.T) {
 	equal(t, "numbers", numbers, "[1 2 3 4]")
 	equal(t, "note", p.Versions[0].Message, "First")
 	equal(t, "author", e.People[p.Newest().Author].Name, "mei")
-	equal(t, "date", p.Versions[0].Created.Format("2006-01-02T15:04:05Z07:00"), "2026-01-01T00:00:00+01:00")
+	equal(t, "date", p.Versions[0].Created.Format("2006-01-02T15:04:05Z07:00"), "2026-01-01T00:00:00Z")
 	for i, want := range map[int]string{0: "<p>Old</p>", 3: "<p>New</p>"} {
 		text, err := e.Read(p.Versions[i].Text)
 		if err != nil {
@@ -185,6 +185,15 @@ func TestVersions(t *testing.T) {
 1 Old versions of pages that aren't in the export. They are left out. ["Old 40"]
 1 Pages in the trash. They are left out. ["Bin"]
 1 Pages with a version number that is there twice. The versions are put in order by date. ["Home"]`)
+}
+
+func TestTimes(t *testing.T) {
+	t.Parallel()
+	for source, want := range map[string]string{"source=cloud\n": "2026-01-02T03:04:05Z", "": "2026-01-02T02:04:05Z"} {
+		e := open(t, map[string]string{"exportDescriptor.properties": source + "exportType=space\nspaceKey=BIKE\ntimezoneId=Europe/Berlin\n",
+			"entities.xml": entities(space, page("10", "Home"))})
+		equal(t, "time with "+source, e.Spaces[0].Pages[0].Newest().Created.UTC().Format("2006-01-02T15:04:05Z07:00"), want)
+	}
 }
 
 func TestFilesCommentsAndPermissions(t *testing.T) {
@@ -221,8 +230,8 @@ func TestFilesCommentsAndPermissions(t *testing.T) {
 		t.Error("it opened a file that isn't there")
 	}
 	equal(t, "answer", p.Comments[1].ParentID, "70")
-	equal(t, "permissions", e.Spaces[0].Permissions, "[{VIEWSPACE   true} {EDITSPACE  mechanics false}]")
-	equal(t, "restriction", p.Restrictions, "[{View aa01  false}]")
+	equal(t, "permissions", e.Spaces[0].Permissions, "[{VIEWSPACE   true false false} {EDITSPACE  mechanics false false false}]")
+	equal(t, "restriction", p.Restrictions, "[{View aa01  false false false}]")
 	equal(t, "person", *e.People["aa01"], "{aa01 mei Mei Tan mei@example.com}")
 	equal(t, "people", len(e.People), 1)
 	equal(t, "not read", e.Others, "map[Notification:1]")

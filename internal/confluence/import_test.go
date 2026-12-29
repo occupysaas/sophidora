@@ -71,8 +71,8 @@ func TestImport(t *testing.T) {
 	equal(t, "says", out, "\"Bicycles\" (\"BIKE\"): 3 pages with 5 versions, 0 files and 0 comments were imported.\n")
 	equal(t, "tree", rows(t, db, "SELECT coalesce(o.title, '') || '>' || p.title FROM pages p LEFT JOIN pages o ON o.id = p.parent_id ORDER BY p.parent_id NULLS FIRST, p.place"), ">Home\nHome>Brakes\nHome>Wheels")
 	equal(t, "space", rows(t, db, "SELECT concat_ws(' ', s.key, s.name, s.type, s.status, u.name, p.title) FROM spaces s JOIN users u ON u.id = s.owner_id JOIN pages p ON p.id = s.homepage_id"), "BIKE Bicycles global current Ada Home")
-	// Berlin is two hours ahead in July. Numbers stay as they were, and a missing date is the one before.
-	equal(t, "versions", rows(t, db, versionsSQL), "2 Stopping mei 2025-07-02 01:04  First\n5 Brakes u9 2025-07-02 01:04  Then\n7 Brakes kim 2026-01-02 02:04 Shorter Now")
+	// Confluence Cloud writes UTC. Numbers stay as they were, and a missing date is the one before.
+	equal(t, "versions", rows(t, db, versionsSQL), "2 Stopping mei 2025-07-02 03:04  First\n5 Brakes u9 2025-07-02 03:04  Then\n7 Brakes kim 2026-01-02 03:04 Shorter Now")
 	equal(t, "page", rows(t, db, "SELECT concat_ws(' ', p.version, a.name, o.name, p.created_at < p.modified_at, p.restriction) FROM pages p JOIN users a ON a.id = p.author_id JOIN users o ON o.id = p.owner_id WHERE title = 'Brakes'"), "7 mei mei t none")
 	equal(t, "people can't sign in", rows(t, db, "SELECT concat_ws(' ', name, active, coalesce(email, 'none')) FROM users WHERE name <> 'Ada' AND name <> 'Unknown person' ORDER BY name"), "kim f none\nmei f none\nu9 f none")
 	equal(t, "nobody else sees it", rows(t, db, "SELECT count(*)::text FROM space_permissions"), "0")
@@ -87,7 +87,7 @@ func TestImportFewerVersions(t *testing.T) {
 	t.Parallel()
 	db, owner := owned(t)
 	importAll(t, read(t, brakes()...), db, ImportOptions{Owner: owner, Versions: 1})
-	equal(t, "versions", rows(t, db, versionsSQL), "7 Brakes kim 2026-01-02 02:04 Shorter Now")
+	equal(t, "versions", rows(t, db, versionsSQL), "7 Brakes kim 2026-01-02 03:04 Shorter Now")
 	equal(t, "still by who began it", rows(t, db, "SELECT u.name || ' ' || to_char(p.created_at, 'YYYY') FROM pages p JOIN users u ON u.id = p.author_id WHERE title = 'Brakes'"), "mei 2025")
 }
 
