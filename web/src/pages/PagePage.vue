@@ -118,7 +118,7 @@ const changes = computed(() => [
   ...(document_.value?.canEdit ? [{ value: 'rename' as const, label: t('page.rename') }, { value: 'move' as const, label: t('page.move') }] : []),
   ...(document_.value?.canEdit ? [{ value: 'restrict' as const, label: t('restrict.title') }] : []),
   ...(document_.value?.canCreate ? [{ value: 'copy' as const, label: t('page.copy') }] : []),
-  ...(isHome.value || !document_.value?.canDelete ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
+  ...(isHome.value || !document_.value?.canDelete ? [] : [{ value: 'archive' as const, label: t('removed.archivePage') }, { value: 'delete' as const, label: t('page.delete') }]),
 ])
 const news = useNewsStore()
 const watching = ref<boolean>()
@@ -139,18 +139,22 @@ watch(() => page.value?.id, (id) => {
   watching.value = undefined
   said.value = ''
   watchFailed.value = false
+  backProblem.value = ''
   if (!id) return
   void watchPage()
   void news.read({ pageId: id })
 })
-function ask(action: 'watch' | 'links' | 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
+function ask(action: 'watch' | 'links' | 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'archive' | 'delete') {
   if (action === 'files') files.value = true
   else if (action === 'links') linksHere.value = true
   else if (action === 'watch') void watchPage(!watching.value)
   else if (action === 'history') history.value = true
   else if (action === 'move') moving.value = true
   else if (action === 'restrict') restricting.value = true
-  else if (action === 'delete') deleting.value = true
+  else if (action === 'delete' || action === 'archive') {
+    removing.value = action === 'delete' ? 'trashed' : 'archived'
+    deleting.value = true
+  }
   else {
     asking.value = action
     titleOpen.value = true
@@ -164,6 +168,17 @@ function saved(result: Schemas['Page']) {
 function moved() {
   tree.changed()
   void load()
+}
+const removing = ref<Schemas['PageRemoval']['to']>('trashed')
+const returning = ref(false)
+const backProblem = ref('')
+async function bringBack() {
+  if (returning.value) return
+  returning.value = true
+  const { response } = await api.POST('/api/sophidora/1/pages/{id}/bring-back', { params: { path: { id: page.value!.id } } }).catch(() => ({ response: undefined }))
+  returning.value = false
+  backProblem.value = response?.ok ? '' : t(response?.status === 400 ? 'removed.hiddenAbove' : response?.status === 403 ? 'removed.refused' : 'error.connection')
+  if (response?.ok) moved()
 }
 function deleted() {
   tree.changed()
@@ -181,6 +196,7 @@ function deleted() {
   <PageHeader :title="state === 'done' ? page!.title : t(state === 'missing' ? 'notFound.title' : 'page.page')" :plain="state === 'done'">
     <template v-if="state === 'done'">
       <AppButton v-if="document_!.canEdit" @click="edit">{{ t('action.edit') }}</AppButton>
+      <AppButton v-if="document_!.canBringBack" :aria-busy="returning" @click="bringBack">{{ t('space.restore') }}</AppButton>
       <AppButton v-if="document_!.canCreate" @click="ask('create')">{{ t('page.create') }}</AppButton>
       <ChoiceMenu icon="more" :label="t('page.more')" :options="actions" @choose="ask" />
     </template>
@@ -189,9 +205,9 @@ function deleted() {
   <EmptyState v-else-if="state === 'missing'" :title="t('notFound.text')"><AppButton to="/spaces">{{ t('home.open') }}</AppButton></EmptyState>
   <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   <article v-else>
-    <div role="alert"><p v-if="watchFailed" class="mb-4 font-bold text-accent">{{ t('error.connection') }}</p></div>
+    <div role="alert"><p v-if="watchFailed || backProblem" class="mb-4 font-bold text-accent">{{ backProblem || t('error.connection') }}</p></div>
     <p role="status"><span v-if="said" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ said }}</span></p>
-    <p v-if="page!.status === 'trashed'" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ t('page.trashed') }}</p>
+    <p v-if="page!.status !== 'current'" class="mb-4 w-fit rounded bg-tag px-3 py-1 font-bold">{{ t(page!.status === 'trashed' ? 'page.trashed' : 'removed.isArchived') }}</p>
     <p v-if="document_!.restriction !== 'none'" class="mb-4 w-fit rounded bg-tag px-3 py-1 text-sm font-bold">{{ t(document_!.restriction === 'view' ? 'restrict.pageView' : 'restrict.pageEdit') }}</p>
     <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ date(page!.version.createdAt) }}</bdi></template></i18n-t></p>
     <p v-if="document_!.draftSavedAt && document_!.canEdit" class="mb-6 rounded bg-tag px-3 py-2">{{ t('page.draft', { date: date(document_!.draftSavedAt) }) }}</p>
@@ -205,6 +221,6 @@ function deleted() {
     <LinksHereDialog v-model:open="linksHere" :page="page!" />
     <FilesDialog v-model:open="files" :page="page!" :can-edit="document_!.canEdit" />
     <HistoryDialog v-model:open="history" :page="page!" :can-edit="document_!.canEdit" @restored="moved" />
-    <DeleteDialog v-model:open="deleting" :page="page!" @deleted="deleted" />
+    <DeleteDialog v-model:open="deleting" :page="page!" :to="removing" @deleted="deleted" />
   </article>
 </template>

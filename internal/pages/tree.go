@@ -112,29 +112,6 @@ func number(ctx context.Context, tx pgx.Tx, space int64, parent *int64, gone, th
 	return err
 }
 
-// trash moves a page to the trash. Its children move up to where it was, as
-// the public documentation of Confluence describes.
-func trash(ctx context.Context, tx pgx.Tx, p *page) error {
-	var home bool
-	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM spaces WHERE homepage_id = $1)", p.id).Scan(&home); err != nil {
-		return err
-	}
-	if home {
-		return httpapi.Fail(http.StatusBadRequest, "This is the space's home page. Choose another one first.")
-	}
-	if err := keepHidden(ctx, tx, p); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, "UPDATE pages SET status = 'trashed' WHERE id = $1", p.id); err != nil {
-		return err
-	}
-	var children bool
-	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pages WHERE space_id = $1 AND parent_id = $2)", p.space, p.id).Scan(&children); err != nil || !children {
-		return err
-	}
-	return number(ctx, tx, p.space, p.parent, p.id, p.place)
-}
-
 func (s *Service) move(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.Read[api.PageMove](w, r)
 	if err != nil {
@@ -147,8 +124,8 @@ func (s *Service) move(w http.ResponseWriter, r *http.Request, u auth.User) erro
 		return httpapi.Invalid(problems)
 	}
 	_, err = s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
-		if p.status != "current" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		if err := checkParent(r.Context(), tx, u.ID, p.space, p.id, parent); err != nil {
 			return err
@@ -306,8 +283,8 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	}
 	var made *page
 	_, err = s.change(r, u, access.Create, func(tx pgx.Tx, p *page, _ access.Rights) error {
-		if p.status != "current" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		if err := checkParent(r.Context(), tx, u.ID, p.space, 0, parent); err != nil {
 			return err

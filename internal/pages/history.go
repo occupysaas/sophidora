@@ -177,8 +177,8 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, u auth.User) e
 		return err
 	}
 	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
-		if p.status == "trashed" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		var there bool
 		if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM page_versions WHERE page_id = $1 AND number = $2)", p.id, number).Scan(&there); err != nil {
@@ -285,9 +285,9 @@ func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request, u auth.User)
 		return err
 	}
 	return s.answerDraft(w, r, u, id, s.DB.QueryRow(r.Context(), `INSERT INTO page_drafts (page_id, user_id, based_on, title, document)
-		SELECT id, $2, $3, $4, $5::text::jsonb FROM pages WHERE id = $1 AND status <> 'trashed'
+		SELECT id, $2, $3, $4, $5::text::jsonb FROM pages WHERE id = $1 AND status = 'current'
 		ON CONFLICT (page_id, user_id) DO UPDATE SET based_on = excluded.based_on, title = excluded.title, document = excluded.document, saved_at = now()
-		RETURNING `+draftColumns, id, u.ID, body.BasedOn, body.Title, string(document)), errTrashed)
+		RETURNING `+draftColumns, id, u.ID, body.BasedOn, body.Title, string(document)), errNotInUse)
 }
 
 func (s *Service) deleteDraft(w http.ResponseWriter, r *http.Request, u auth.User) error {

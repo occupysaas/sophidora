@@ -85,6 +85,7 @@ func TestMatchingKnowsEveryColumn(t *testing.T) {
 		"page_restrictions.user_id", "page_versions.author_id",
 		"page_watches.user_id",              // only accounts
 		"pages.author_id", "pages.owner_id", // in become
+		"pages.removed_by", // only accounts
 		"sessions.user_id", // only accounts
 		"space_permissions.user_id",
 		"space_watches.user_id",                // only accounts

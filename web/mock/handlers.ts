@@ -89,6 +89,24 @@ function above(state: State, page: MockPage): MockPage[] {
   return parent ? [...above(state, parent), parent] : []
 }
 
+/** A page in the trash or the archive, with those that went there with it. */
+function together(state: State, p: MockPage): MockPage[] {
+  return [p, ...state.pages.filter((o) => o.parentId === p.id && o.status === p.status && o.removedAt === p.removedAt).flatMap((o) => together(state, o))]
+}
+function takeAway(state: State, p: MockPage, to: 'trashed' | 'archived', below: boolean) {
+  const down = (o: MockPage): MockPage[] => [o, ...state.pages.filter((c) => c.parentId === o.id && c.status !== 'trashed').flatMap(down)]
+  const all = below ? down(p) : [p]
+  if (state.spaces.some((s) => all.some((o) => s.homepageId === o.id))) throw new ApiError(400, 'The space’s home page would go. Choose another one first.')
+  const removedAt = now()
+  for (const o of all) Object.assign(o, { status: to, removedAt })
+  if (below) return
+  // Its children go where it was.
+  const children = state.pages.filter((o) => o.parentId === p.id)
+  state.pages = state.pages.filter((o) => !children.includes(o))
+  state.pages.splice(state.pages.indexOf(p), 0, ...children)
+  for (const child of children) child.parentId = p.parentId
+}
+
 const space = ({ query }: Any, { about, ...s }: State['spaces'][number]): Schemas['Space'] => ({ ...s, description: query.has('description-format') ? { plain: { representation: 'plain', value: about } } : {} })
 const versionInfo = ({ number, authorId, createdAt, message }: MockPage['versions'][number]): Schemas['Version'] => ({ number, authorId, createdAt, message, minorEdit: false })
 function page({ state, query }: Any, p: MockPage, version = latest(p.versions)): Schemas['Page'] {
@@ -98,7 +116,7 @@ function page({ state, query }: Any, p: MockPage, version = latest(p.versions)):
     version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
   }
 }
-const document = (state: State, p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true, canCreate: true, canDelete: true, canComment: p.status !== 'trashed', comments: state.comments.filter((c) => c.pageId === p.id && c.kind === 'inline' && !c.parentId && c.resolution !== 'resolved').map((c) => ({ id: c.id, marker: `mark-${c.id}` })), restriction: p.restriction ?? 'none' })
+const document = (state: State, p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: p.status === 'current', canCreate: p.status === 'current', canDelete: p.status === 'current', canBringBack: p.status !== 'current', canComment: p.status === 'current', comments: state.comments.filter((c) => c.pageId === p.id && c.kind === 'inline' && !c.parentId && c.resolution !== 'resolved').map((c) => ({ id: c.id, marker: `mark-${c.id}` })), restriction: p.restriction ?? 'none' })
 function pages(c: Any, path: string, all: MockPage[]) {
   const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
   const title = c.query.get('title')
@@ -447,16 +465,39 @@ export const handlers: Handlers = {
   deletePage: ({ state, params, query }) => {
     const p = pageIn(state, params.id)
     if (query.get('purge') !== 'true') {
-      if (state.spaces.some((s) => s.homepageId === p.id)) throw new ApiError(400, 'This is the space’s home page. Choose another one first.')
-      p.status = 'trashed'
-      // Its children go where it was.
-      const children = state.pages.filter((o) => o.parentId === p.id)
-      state.pages = state.pages.filter((o) => !children.includes(o))
-      state.pages.splice(state.pages.indexOf(p), 0, ...children)
-      for (const child of children) child.parentId = p.parentId
-    } else if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
-    else state.pages = state.pages.filter((o) => o !== p)
+      takeAway(state, p, 'trashed', false)
+      return undefined
+    }
+    if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
+    state.pages = state.pages.filter((o) => o !== p)
+    for (const o of state.pages) if (o.parentId === p.id) o.parentId = p.parentId
     return undefined
+  },
+  removePage: ({ state, params, body }) => {
+    const p = pageIn(state, params.id)
+    if (p.status === 'trashed' || p.status === body.to) throw new ApiError(400, 'The page is there already.')
+    takeAway(state, p, body.to, !!body.below)
+  },
+  bringBackPage: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    if (p.status === 'current') throw new ApiError(400, 'The page isn’t in the trash or the archive.')
+    const all = together(c.state, p)
+    for (const o of all) o.status = 'current'
+    while (p.parentId && c.state.pages.find((o) => o.id === p.parentId)?.status !== 'current') p.parentId = c.state.pages.find((o) => o.id === p.parentId)?.parentId ?? null
+    return page(c, p)
+  },
+  purgeRemovedPages: ({ state, params }) => {
+    const p = pageIn(state, params.id)
+    if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
+    const all = together(state, p)
+    state.pages = state.pages.filter((o) => !all.includes(o))
+  },
+  getRemovedPages: (c) => {
+    const { state, params, query } = c
+    spaceIn(state, params.id)
+    const wanted = query.get('status') ?? 'trashed'
+    const found = state.pages.filter((p) => p.spaceId === params.id && p.status === wanted && !state.pages.some((o) => o.id === p.parentId && o.status === wanted && o.removedAt === p.removedAt))
+    return { ...part(c, `/api/sophidora/1/spaces/${params.id}/removed`, found.map((p) => ({ id: p.id, title: latest(p.versions).title, removedAt: p.removedAt ?? now(), removedBy: state.user!.id, below: together(state, p).length - 1 }))), canChange: true }
   },
   getPageChildren: (c) => {
     const p = pageIn(c.state, c.params.id)
@@ -626,9 +667,9 @@ export const handlers: Handlers = {
       if (at < 0) return undefined
       return [{ text: text.slice(Math.max(0, at - 60), at), match: false }, { text: text.slice(at, at + words.length), match: true }, { text: text.slice(at + words.length, at + 120), match: false }].filter((o) => o.text)
     }
-    const found = state.pages.filter((p) => p.status === 'current').flatMap((p): Schemas['SearchResult'][] => {
+    const found = state.pages.filter((p) => p.status === 'current' || (p.status === 'archived' && query.get('archived') === 'true')).flatMap((p): Schemas['SearchResult'][] => {
       const v = latest(p.versions)
-      const where = { spaceId: p.spaceId, spaceName: spaceIn(state, p.spaceId).name, pageId: p.id, pageTitle: v.title }
+      const where = { archived: p.status === 'archived', spaceId: p.spaceId, spaceName: spaceIn(state, p.spaceId).name, pageId: p.id, pageTitle: v.title }
       const text = excerpt(plainText(v.doc.content).trim()) ?? excerpt(v.title)
       const files = state.files.filter((f) => f.pageId === p.id && f.status === 'current').map((f) => file(f))
       return [

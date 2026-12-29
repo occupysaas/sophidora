@@ -100,7 +100,10 @@ async function setStatus(status: Schemas['SpaceStatus']) {
       <div class="min-w-0"><dt class="text-muted">{{ t('space.key') }}</dt><dd class="font-bold wrap-anywhere"><bdi>{{ space!.key }}</bdi></dd></div>
       <div v-if="owner" class="min-w-0"><dt class="text-muted">{{ t('space.owner') }}</dt><dd class="font-bold wrap-anywhere"><bdi>{{ owner }}</bdi></dd></div>
     </dl>
-    <AppButton v-if="space!.homepageId" :to="`/pages/${space!.homepageId}`">{{ t('space.openHome') }}</AppButton>
+    <div class="flex flex-wrap gap-2">
+      <AppButton v-if="space!.homepageId" :to="`/pages/${space!.homepageId}`">{{ t('space.openHome') }}</AppButton>
+      <AppButton :to="`/spaces/${space!.key}/removed`">{{ t('removed.title') }}</AppButton>
+    </div>
     <SpaceDialog v-model:open="editing" :space="space" :owner="owner" @saved="load" />
     <PermissionsDialog v-if="canAdminister" v-model:open="sharing" :space="space!.id" @changed="checkRights" />
   </template>

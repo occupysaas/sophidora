@@ -99,8 +99,8 @@ func (s *Service) setRestrictions(w http.ResponseWriter, r *http.Request, u auth
 		return httpapi.Invalid(problems)
 	}
 	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
-		if p.status == "trashed" {
-			return errTrashed
+		if err := inUse(p); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(r.Context(), "UPDATE pages SET restriction = $2 WHERE id = $1", p.id, string(body.Restriction)); err != nil {
 			return err

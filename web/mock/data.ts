@@ -21,6 +21,8 @@ export interface MockPage {
   ownerId: string
   versions: MockVersion[]
   draft?: Schemas['Draft']
+  /** Pages that went to the trash or the archive together have the same. */
+  removedAt?: string
   restriction?: Schemas['RestrictionLevel']
   restrictions?: Schemas['PageRestriction'][]
 }
