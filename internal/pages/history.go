@@ -95,7 +95,7 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 		}
 		v.Page.Id = text(id)
 		if doc != nil {
-			if v.Page.Body.Storage, err = inStorage(doc); err != nil {
+			if v.Page.Body.Storage, err = InStorage(doc); err != nil {
 				return err
 			}
 		}
@@ -109,7 +109,7 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 	return nil
 }
 
-func inStorage(document []byte) (*api.BodyValue, error) {
+func InStorage(document []byte) (*api.BodyValue, error) {
 	var doc storageformat.Node
 	if err := json.Unmarshal(document, &doc); err != nil {
 		return nil, err
@@ -212,7 +212,7 @@ func answerDraft(w http.ResponseWriter, row pgx.Row, missing error) error {
 	if err != nil {
 		return err
 	}
-	if d.Document, err = withContent(document); err != nil {
+	if d.Document, err = WithContent(document); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, d)

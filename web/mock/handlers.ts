@@ -93,7 +93,7 @@ function page({ state, query }: Any, p: MockPage, version = latest(p.versions)):
     version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
   }
 }
-const document = (p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true, canCreate: true, canDelete: true, restriction: p.restriction ?? 'none' })
+const document = (state: State, p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true, canCreate: true, canDelete: true, canComment: p.status !== 'trashed', comments: state.comments.filter((c) => c.pageId === p.id && c.kind === 'inline' && !c.parentId && c.resolution !== 'resolved').map((c) => ({ id: c.id, marker: `mark-${c.id}` })), restriction: p.restriction ?? 'none' })
 function pages(c: Any, path: string, all: MockPage[]) {
   const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
   const title = c.query.get('title')
@@ -142,7 +142,7 @@ function sent(f: MockFile, query: URLSearchParams) {
 function footer({ query }: Any, c: MockComment): Schemas['FooterComment'] {
   const v = latest(c.versions)
   return {
-    id: c.id, status: 'current', title: '', pageId: c.pageId, ...(c.parentId && { parentCommentId: c.parentId }), body: shown(query, () => v.storage), _links: { webui: `/pages/${c.pageId}#comment-${c.id}` },
+    id: c.id, status: 'current', title: '', pageId: c.pageId, ...(c.parentId && { parentCommentId: c.parentId }), body: shown(query, () => v.storage), _links: { webui: `/pages/${c.pageId}?comment=${c.id}` },
     version: { number: c.versions.length, authorId: c.authorId, createdAt: v.createdAt, message: v.message, minorEdit: false },
   }
 }
@@ -167,9 +167,25 @@ function changeComment(c: MockComment, version: Schemas['VersionWrite'], body?: 
   c.versions.push({ storage: body ? written(body) : latest(c.versions).storage, createdAt: now(), message: version.message ?? '' })
   return c
 }
+function rootOf(state: State, c: MockComment): MockComment {
+  const parent = state.comments.find((o) => o.id === c.parentId)
+  return parent ? rootOf(state, parent) : c
+}
+const anyComment = (state: State, id: string | undefined) => state.comments.find((c) => c.id === id) ?? fail()
+function ownComment(state: State, c: MockComment): Schemas['Comment'] {
+  const v = latest(c.versions)
+  const mine = c.authorId === state.user!.id
+  return {
+    id: c.id, threadId: rootOf(state, c).id, ...(c.parentId && { parentId: c.parentId }), pageId: c.pageId, kind: c.kind, authorId: c.authorId, authorName: state.people.find((o) => o.id === c.authorId)!.name,
+    createdAt: c.versions[0]!.createdAt, modifiedAt: v.createdAt, version: c.versions.length, canEdit: mine, canDelete: true,
+    document: v.doc ?? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: v.storage.replace(/<[^>]*>/g, '') || ' ' }] }] },
+    ...(c.kind === 'inline' && !c.parentId && { selection: c.selection, marker: `mark-${c.id}`, anchored: c.resolution !== 'dangling', resolved: c.resolution === 'resolved' }),
+  }
+}
+const repliesTo = (state: State, id: string) => state.comments.filter((c) => c.id !== id && rootOf(state, c).id === id)
 function removeComment(state: State, kind: MockComment['kind'], id: string | undefined) {
   const gone = commentIn(state, kind, id)
-  state.comments = state.comments.filter((c) => c !== gone && c.parentId !== gone.id)
+  state.comments = state.comments.filter((c) => c !== gone && c.parentId !== gone.id && rootOf(state, c) !== gone)
 }
 const v2 = '/wiki/api/v2'
 
@@ -394,14 +410,14 @@ export const handlers: Handlers = {
   getPageAncestors: ({ state, params, query }) => ({ results: above(state, pageIn(state, params.id)).slice(-Number(query.get('limit') ?? 25)).map((p) => ({ id: p.id, type: 'page' })) }),
   getPageDocument: ({ state, params }) => {
     const p = pageIn(state, params.id)
-    return { ...document(p), ...(p.draft && { draftSavedAt: p.draft.savedAt }) }
+    return { ...document(state, p), ...(p.draft && { draftSavedAt: p.draft.savedAt }) }
   },
   savePageDocument: ({ state, params, body }) => {
     const p = pageIn(state, params.id)
     if (body.basedOn !== latest(p.versions).number) throw conflict()
     publish(state, p, body.title, body.document, body.message)
     delete p.draft
-    return document(p)
+    return document(state, p)
   },
   movePage: ({ state, params, body }) => {
     const p = pageIn(state, params.id)
@@ -439,15 +455,15 @@ export const handlers: Handlers = {
   },
   getVersionDocument: ({ state, params }) => {
     const p = pageIn(state, params.id)
-    return document(p, versionIn(p, params.number!))
+    return document(state, p, versionIn(p, params.number!))
   },
   restoreVersion: ({ state, params }) => {
     const p = pageIn(state, params.id)
     const v = versionIn(p, params.number!)
-    if (v === latest(p.versions)) return document(p)
+    if (v === latest(p.versions)) return document(state, p)
     const taken = state.pages.some((o) => o !== p && o.spaceId === p.spaceId && o.status === 'current' && latest(o.versions).title === v.title)
     publish(state, p, taken ? latest(p.versions).title : v.title, v.doc, `Restored version ${v.number}`)
-    return document(p)
+    return document(state, p)
   },
   getDraft: ({ state, params }) => pageIn(state, params.id).draft ?? fail(),
   saveDraft: ({ state, params, body }) => (pageIn(state, params.id).draft = { ...body, savedAt: now() }),
@@ -488,6 +504,42 @@ export const handlers: Handlers = {
     return part(c, `/api/sophidora/1/attachments/${f.id}/versions`, f.versions.map((_, i) => file(f, i + 1)).reverse(), 50)
   },
 
+  getCommentThreads: (c) => {
+    const { state, query } = c
+    const p = pageIn(state, c.params.id)
+    const only = query.get('comment')
+    const root = only && state.comments.find((o) => o.id === only)
+    const found = state.comments.filter((o) => o.pageId === p.id && !o.parentId && (!query.has('kind') || o.kind === query.get('kind')) && (!query.has('state') || (o.resolution === 'resolved') === (query.get('state') === 'resolved'))
+      && (!only || (root && rootOf(state, root) === o)))
+    return part(c, `/api/sophidora/1/pages/${p.id}/comments`, found.toReversed().map((o) => {
+      const replies = repliesTo(state, o.id).map((r) => ownComment(state, r))
+      return { comment: ownComment(state, o), replies: replies.slice(0, 20), moreReplies: replies.length > 20 }
+    }))
+  },
+  createComment: ({ state, params, body }) => {
+    const p = pageIn(state, params.id)
+    if (body.parentId !== undefined) commentIn(state, body.kind, body.parentId)
+    else if (body.kind === 'inline' && !body.selection) throw invalid('selection', 'Choose the text that the comment is about.')
+    const comment: MockComment = { id: newId(state), kind: body.kind, pageId: p.id, parentId: body.parentId, authorId: state.user!.id, selection: body.selection?.text ?? '', resolution: 'open', versions: [{ storage: toStorage(body.document), doc: body.document, createdAt: now(), message: '' }] }
+    state.comments.push(comment)
+    return ownComment(state, comment)
+  },
+  updateComment: ({ state, params, body }) => {
+    const comment = anyComment(state, params.id)
+    if (body.basedOn !== comment.versions.length) throw conflict()
+    comment.versions.push({ storage: toStorage(body.document), doc: body.document, createdAt: now(), message: '' })
+    return ownComment(state, comment)
+  },
+  setCommentResolution: ({ state, params, body }) => {
+    const comment = anyComment(state, params.id)
+    if (body.resolved !== (comment.resolution === 'resolved')) comment.resolution = body.resolved ? 'resolved' : 'reopened'
+    return ownComment(state, comment)
+  },
+  getThreadReplies: ({ state, params, query }) => {
+    const all = repliesTo(state, anyComment(state, params.id).id).filter((c) => Number(c.id) > Number(query.get('after') ?? 0))
+    const limit = Number(query.get('limit') ?? 100)
+    return { results: all.slice(0, limit).map((c) => ownComment(state, c)), more: all.length > limit }
+  },
   getPageFooterComments: (c) => comments(c, 'footer', footer, `${v2}/pages/${pageIn(c.state, c.params.id).id}/footer-comments`, (o) => o.pageId === c.params.id && !o.parentId),
   createFooterComment: (c) => footer(c, addComment(c.state, 'footer', c.body)),
   getFooterComment: (c) => footer(c, commentIn(c.state, 'footer', c.params.id)),

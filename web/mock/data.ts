@@ -38,7 +38,8 @@ export interface MockComment {
   authorId: string
   selection: string
   resolution: Schemas['InlineComment']['resolutionStatus']
-  versions: { storage: string; createdAt: string; message: string }[]
+  /** Those from our own operations have a document. */
+  versions: { storage: string; doc?: Doc; createdAt: string; message: string }[]
 }
 
 export const ada = { id: '0197f0aa000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true }
@@ -62,7 +63,7 @@ export function seed() {
   const pages = [
     page('100', '1', null, 'Workshop', p(t('Everything about '), t('repairs', 'strong'), t('.')), h(2, 'Open'), list('Monday to Friday, 9 to 18', 'Saturday, 10 to 14')),
     page('101', '1', '100', 'Repairs', p(t('How we work on a bicycle.'))),
-    page('102', '1', '101', 'Brakes', h(2, 'Before you start'), p(t('Check the pads.')), { type: 'macro', attrs: { name: 'note', rich: true }, content: [p(t('Never oil a disc.'))] }),
+    page('102', '1', '101', 'Brakes', h(2, 'Before you start'), p({ ...t('Check the pads'), marks: [{ type: 'comment', attrs: { ref: 'mark-402' } }] }, t('.')), { type: 'macro', attrs: { name: 'note', rich: true }, content: [p(t('Never oil a disc.'))] }),
     page('103', '1', '101', 'Wheels', p(t('True the wheel, then check the tyre.')), { type: 'codeBlock', content: [t('32 spokes')] }),
     page('104', '1', '100', 'Suppliers', p(t('Who sells us parts.')), { type: 'macro', attrs: { name: 'acme-map', body: 'Lisbon' } }),
     page('105', '1', '100', 'מדריך', p(t('דף בעברית, מימין לשמאל.'))),

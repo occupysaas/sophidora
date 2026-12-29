@@ -2067,7 +2067,6 @@
       "get": {
         "operationId": "getPageFooterComments",
         "summary": "List the comments under a page, without replies",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2177,7 +2176,6 @@
       "post": {
         "operationId": "createFooterComment",
         "summary": "Comment under a page, or reply",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "requestBody": {
           "required": true,
@@ -2247,7 +2245,6 @@
       "get": {
         "operationId": "getFooterComment",
         "summary": "Get a comment",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2316,7 +2313,6 @@
       "put": {
         "operationId": "updateFooterComment",
         "summary": "Change a comment",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2404,7 +2400,6 @@
       "delete": {
         "operationId": "deleteFooterComment",
         "summary": "Delete a comment for good",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2467,7 +2462,6 @@
       "get": {
         "operationId": "getFooterCommentReplies",
         "summary": "List the replies to a comment",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2577,7 +2571,6 @@
       "get": {
         "operationId": "getPageInlineComments",
         "summary": "List the comments on the text of a page, without replies",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2706,7 +2699,6 @@
       "post": {
         "operationId": "createInlineComment",
         "summary": "Comment on the text of a page, or reply",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "requestBody": {
           "required": true,
@@ -2776,7 +2768,6 @@
       "get": {
         "operationId": "getInlineComment",
         "summary": "Get a comment",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2845,7 +2836,6 @@
       "put": {
         "operationId": "updateInlineComment",
         "summary": "Change a comment, resolve or reopen it",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2933,7 +2923,6 @@
       "delete": {
         "operationId": "deleteInlineComment",
         "summary": "Delete a comment for good",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -2996,7 +2985,6 @@
       "get": {
         "operationId": "getInlineCommentReplies",
         "summary": "List the replies to a comment",
-        "x-planned": "E4",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-comment/",
         "parameters": [
           {
@@ -5522,6 +5510,439 @@
           }
         }
       }
+    },
+    "/api/sophidora/1/pages/{id}/comments": {
+      "get": {
+        "operationId": "getCommentThreads",
+        "summary": "List the comments on a page with their replies, newest first",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "footer",
+                "inline"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "resolved"
+              ]
+            }
+          },
+          {
+            "name": "comment",
+            "in": "query",
+            "description": "Only the thread that this comment is in.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentThreads"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createComment",
+        "summary": "Comment on a page or on its text",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone else changed it first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sophidora/1/comments/{id}": {
+      "put": {
+        "operationId": "updateComment",
+        "summary": "Change the text of a comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone else changed it first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sophidora/1/comments/{id}/resolution": {
+      "put": {
+        "operationId": "setCommentResolution",
+        "summary": "Resolve a comment on a text, or open it again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentResolution"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sophidora/1/comments/{id}/replies": {
+      "get": {
+        "operationId": "getThreadReplies",
+        "summary": "List the replies in a thread, oldest first",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Only those after this reply.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentReplies"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6860,7 +7281,9 @@
           "canEdit",
           "canCreate",
           "canDelete",
-          "restriction"
+          "restriction",
+          "canComment",
+          "comments"
         ],
         "properties": {
           "id": {
@@ -6901,6 +7324,16 @@
             "type": "string",
             "format": "date-time",
             "description": "When the person who asks last saved a draft of this page. Only in the answer to reading the newest version."
+          },
+          "canComment": {
+            "type": "boolean"
+          },
+          "comments": {
+            "type": "array",
+            "description": "The open comments on its text.",
+            "items": {
+              "$ref": "#/components/schemas/CommentMarker"
+            }
           }
         }
       },
@@ -7552,6 +7985,236 @@
         "properties": {
           "matched": {
             "type": "integer"
+          }
+        }
+      },
+      "Comment": {
+        "type": "object",
+        "required": [
+          "id",
+          "threadId",
+          "pageId",
+          "kind",
+          "authorId",
+          "authorName",
+          "createdAt",
+          "modifiedAt",
+          "version",
+          "document",
+          "canEdit",
+          "canDelete"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "threadId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "parentId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "pageId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "footer",
+              "inline"
+            ]
+          },
+          "authorId": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "selection": {
+            "type": "string",
+            "description": "The text that it was written about. Only the first comment of a thread on a text has this and what follows."
+          },
+          "marker": {
+            "type": "string",
+            "description": "The `ref` of the mark that its text has in the document of the page."
+          },
+          "anchored": {
+            "type": "boolean",
+            "description": "Whether the page still has the text."
+          },
+          "resolved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommentThread": {
+        "type": "object",
+        "required": [
+          "comment",
+          "replies",
+          "moreReplies"
+        ],
+        "properties": {
+          "comment": {
+            "$ref": "#/components/schemas/Comment"
+          },
+          "replies": {
+            "type": "array",
+            "description": "The first 20, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            }
+          },
+          "moreReplies": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommentThreads": {
+        "type": "object",
+        "required": [
+          "results",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentThread"
+            }
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ListLinks"
+          }
+        }
+      },
+      "CommentReplies": {
+        "type": "object",
+        "required": [
+          "results",
+          "more"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether there are others after these."
+          }
+        }
+      },
+      "CommentMarker": {
+        "type": "object",
+        "required": [
+          "id",
+          "marker"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "marker": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentCreate": {
+        "type": "object",
+        "required": [
+          "kind",
+          "document"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "footer",
+              "inline"
+            ]
+          },
+          "parentId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/TextSelection"
+          }
+        },
+        "description": "A comment on a text needs `selection`, unless it is a reply."
+      },
+      "TextSelection": {
+        "type": "object",
+        "required": [
+          "text",
+          "index",
+          "count"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "description": "A text within one paragraph or heading of the page. It is there `count` times, and this is number `index`, from 0. A line break is `\\n`, and what has no text of its own is U+FFFC."
+      },
+      "CommentUpdate": {
+        "type": "object",
+        "required": [
+          "basedOn",
+          "document"
+        ],
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          }
+        }
+      },
+      "CommentResolution": {
+        "type": "object",
+        "required": [
+          "resolved"
+        ],
+        "properties": {
+          "resolved": {
+            "type": "boolean"
           }
         }
       }

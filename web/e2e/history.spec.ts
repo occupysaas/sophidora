@@ -33,7 +33,7 @@ test('someone compares versions and brings one back', async ({ page }) => {
   await expect(dialog.locator('.page-text')).toHaveText('Check the old pads.')
   await dialog.getByRole('button', { name: 'Restore' }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.locator('main article > .page-text')).toHaveText('Check the old pads.')
+  await expect(page.locator('main article > div > .page-text')).toHaveText('Check the old pads.')
 })
 
 for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']] as const) {

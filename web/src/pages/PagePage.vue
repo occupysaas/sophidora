@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { nameOf } from '../app/people'
+import CommentedText from '../comments/CommentedText.vue'
+import CommentsSection from '../comments/CommentsSection.vue'
 import { fresh } from '../files/files'
 import FilesDialog from '../files/FilesDialog.vue'
 import HistoryDialog from '../history/HistoryDialog.vue'
@@ -15,7 +17,6 @@ import EmptyState from '../ui/EmptyState.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import PageHeader from '../ui/PageHeader.vue'
 import DeleteDialog from './DeleteDialog.vue'
-import DocumentView from './DocumentView'
 import MoveDialog from './MoveDialog.vue'
 import TitleDialog from './TitleDialog.vue'
 
@@ -40,6 +41,7 @@ const restricting = ref(false)
 const history = ref(false)
 const files = ref(false)
 const editing = ref(false)
+const comments = useTemplateRef('comments')
 /** Stays when the dialog closes, which still has to save the draft. */
 const editorNeeded = ref(false)
 function edit() {
@@ -161,8 +163,9 @@ function deleted() {
     <p v-if="document_!.restriction !== 'none'" class="mb-4 w-fit rounded bg-tag px-3 py-1 text-sm font-bold">{{ t(document_!.restriction === 'view' ? 'restrict.pageView' : 'restrict.pageEdit') }}</p>
     <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ date(page!.version.createdAt) }}</bdi></template></i18n-t></p>
     <p v-if="document_!.draftSavedAt && document_!.canEdit" class="mb-6 rounded bg-tag px-3 py-2">{{ t('page.draft', { date: date(document_!.draftSavedAt) }) }}</p>
-    <DocumentView v-if="document_!.document.content.length" :key="fresh" :document="document_!.document" :page="page!.id" />
+    <CommentedText v-if="document_!.document.content.length" :key="fresh" :document="document_!" @open="router.replace({ query: { comment: $event } })" @write="comments?.write($event)" />
     <EmptyState v-else :title="t('page.empty')" />
+    <CommentsSection v-if="page!.status !== 'trashed'" ref="comments" :key="page!.id" :page="page!.id" :can-comment="document_!.canComment" :can-add-files="document_!.canEdit" @marked="load" />
     <EditDialog v-if="editorNeeded" :id="page!.id" :key="page!.id" v-model:open="editing" @published="moved" @closed="load" />
     <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
     <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />

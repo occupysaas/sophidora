@@ -24,6 +24,7 @@ describe('a page that is opened and saved', () => {
   it.each<[string, Node]>([
     ['formatting', p(str('a', { type: 'strong' }), str('b', { type: 'em' }), str('c', { type: 'code' }), str('d', { type: 'underline' }), str('e', { type: 'subsup', attrs: { type: 'sub' } }), str('f', { type: 'format', attrs: { name: 's' } }))],
     ['other formatting, twice', p(str('a', { type: 'format', attrs: { name: 'span', storage: { style: 'color: red;' } } }, { type: 'format', attrs: { name: 'small', storage: {} } }))],
+    ['the text of a comment', p(str('a '), str('b', { type: 'comment', attrs: { ref: 'x' } }), str('c', { type: 'comment', attrs: { ref: 'x' } }, { type: 'comment', attrs: { ref: 'y' } }))],
     ['attributes', { type: 'paragraph', attrs: storage, content: [str('a')] }],
     ['a heading', { type: 'heading', attrs: { level: 5, ...storage }, content: [str('a')] }],
     ['nested lists', { type: 'bulletList', content: [li(bare(str('a')), { type: 'orderedList', attrs: { storage: { start: '3' } }, content: [li(p(str('b')))] })] }],

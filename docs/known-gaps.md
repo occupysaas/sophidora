@@ -31,3 +31,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | P4 | The editor can't choose a file that is on the page already, or change the size of a picture. | Add it again. A width from Confluence is kept. |
 | P4 | Nothing limits what all files of a space use together, and files can't move from a bucket back to the database. | Watch the size of the database or the bucket. |
 | P4 | WebP pictures have no smaller copies. | They are sent whole. |
+| E4 | A comment can only be about text within one paragraph or heading, and not about code. | Select a part of it, or comment on the page. |
+| E4 | Older texts of a comment aren't kept, and a deleted comment can't come back. | It says "edited". The dialog asks before deleting. |
+| E4 | Selecting text to comment on needs a mouse, a touch screen or the browser's caret browsing. | Comment on the page. All comments on the text are also in the list under it. |
+| E4 | A copied page keeps the marks of the comments in its text, but not the comments. | Nobody sees them. They only show in storage format. |

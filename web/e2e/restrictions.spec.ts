@@ -72,7 +72,7 @@ for (const [locale, theme] of [['en', 'dark'], ['de', 'light'], ['he', 'light']]
     }
     await open(page, `/pages/${below}`, locale, theme)
     await checkPage(page)
-    await page.locator('main button:visible').last().click()
+    await page.locator('main [aria-haspopup=menu]').first().click()
     await page.getByRole('menuitem', { name: { en: 'Restrictions', de: 'Einschränkungen', he: 'הגבלות' }[locale] }).click()
     await expect(page.locator('dialog[open] li select')).toHaveCount(1)
     await page.screenshot({ path: `test-results/restrictions-${locale}-${test.info().project.name}.png` })

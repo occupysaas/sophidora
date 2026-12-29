@@ -368,6 +368,8 @@ func inlineNodes(parent *element, marks []Mark) []*Node {
 				m = Mark{Type: "format", Attrs: map[string]any{"name": e.name, "storage": e.attrs}}
 			}
 			nodes = append(nodes, inlineNodes(e, append(slices.Clone(marks), m))...)
+		case e.name == markerElement && len(e.attrs) == 1 && e.attrs["ac:ref"] != "" && len(e.children) > 0:
+			nodes = append(nodes, inlineNodes(e, append(slices.Clone(marks), commentMark(e.attrs["ac:ref"])))...)
 		case e.name == "br" && len(e.attrs) == 0:
 			add(&Node{Type: "hardBreak"})
 		case e.name == "a":
@@ -582,6 +584,11 @@ func writeInline(nodes []*Node) string {
 			continue
 		}
 		m := nodes[i].Marks[at]
+		plainText := m.Attrs["body"] == "plain-text-link-body"
+		for j := i; plainText && j < len(nodes) && slices.ContainsFunc(nodes[j].Marks, func(o Mark) bool { return equal(o, m) }); j++ {
+			// Only the other kind of body can hold the mark of a comment.
+			plainText = !slices.ContainsFunc(nodes[j].Marks, func(o Mark) bool { return refOf(o) != "" })
+		}
 		inner := ""
 		for ; i < len(nodes); i++ {
 			next := slices.IndexFunc(nodes[i].Marks, isLink)
@@ -590,7 +597,7 @@ func writeInline(nodes []*Node) string {
 			}
 			part := *nodes[i]
 			part.Marks = slices.Delete(slices.Clone(part.Marks), next, next+1)
-			if m.Attrs["body"] == "plain-text-link-body" {
+			if plainText {
 				inner += part.Text
 			} else {
 				inner += formatted(&part)
@@ -601,8 +608,10 @@ func writeInline(nodes []*Node) string {
 			continue
 		}
 		body := "ac:" + get[string](m.Attrs, "body")
-		if body == "ac:plain-text-link-body" {
+		if plainText {
 			inner = cdata(inner)
+		} else {
+			body = "ac:link-body"
 		}
 		b.WriteString(writeLink(m.Attrs, tag(body, nil, inner)))
 	}
@@ -641,6 +650,8 @@ func formatted(n *Node) string {
 			name = get[string](m.Attrs, "type")
 		case "format":
 			name, attrs = get[string](m.Attrs, "name"), get[map[string]string](m.Attrs, "storage")
+		case "comment":
+			name, attrs = markerElement, map[string]string{"ac:ref": refOf(m)}
 		}
 		if name != "" {
 			out = tag(name, attrs, out)
@@ -725,6 +736,8 @@ func knownMark(m Mark) bool {
 	case "subsup":
 		kind := get[string](m.Attrs, "type")
 		return kind == "sub" || kind == "sup"
+	case "comment":
+		return refOf(m) != ""
 	case "format":
 		return formats[get[string](m.Attrs, "name")]
 	}

@@ -1,5 +1,7 @@
 import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { Schemas } from '../api/client'
+import { linesOf } from '../comments/selection'
 import { fileUrl } from '../files/files'
 import PagePicture from '../files/PagePicture'
 import { allText, formats, isSafeLink, startOf, textDirection, type Doc, type Mark, type Node } from '../richtext/doc'
@@ -11,13 +13,16 @@ const marks: Record<string, string> = { strong: 'strong', em: 'em', code: 'code'
 const isLink = (mark: Mark) => mark.type === 'link' || mark.type === 'resourceLink'
 
 /** Makes elements from parts of a page. What we can't show is there as text, never as HTML.
- * `page` is the one that its pictures and files are on. */
-export function drawing(t: ReturnType<typeof useI18n>['t'], page: string) {
+ * `page` is the one that its pictures and files are on. With `lines`, someone can
+ * select text to comment on, and `comments` has the marks that show one. */
+export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, lines?: Map<Node, number>, comments?: Map<unknown, string>) {
+  // Whatever isn't text counts as one character of its line.
+  const whole = { 'data-piece': '' }
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
   function unknown(name: string, source: string, inline: boolean) {
     const label = t('page.unknown', { name })
-    if (inline || !source) return h('span', { class: 'page-unknown', title: source || undefined }, label)
+    if (inline || !source) return h('span', { ...whole, class: 'page-unknown', title: source || undefined }, label)
     return h('details', { class: 'page-unknown' }, [h('summary', label), h('pre', { dir: 'ltr', tabindex: 0 }, source)])
   }
   /** The parameters and plain text of a macro. */
@@ -39,24 +44,26 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string) {
   function picture(node: Node) {
     const [name, alt] = [fileName(node), text(node.attrs?.alt)]
     const missing = t('page.picture', { name: alt || target(node) })
-    if (!name) return h('span', { class: 'page-unknown' }, missing)
+    if (!name) return h('span', { ...whole, class: 'page-unknown' }, missing)
     const width = Number((node.attrs?.storage as Record<string, string> | undefined)?.['ac:width'])
-    return h(PagePicture, { key: name, page, name, alt, missing, width: width > 0 ? width : undefined })
+    return h(PagePicture, { ...whole, key: name, page, name, alt, missing, width: width > 0 ? width : undefined })
   }
 
   function piece(node: Node): VNodeChild {
     switch (node.type) {
       case 'text': return node.text
       case 'hardBreak': return h('br')
-      case 'emoji': return `:${text(node.attrs?.name)}:`
+      case 'emoji': return h('span', whole, `:${text(node.attrs?.name)}:`)
       case 'image': return picture(node)
-      case 'resourceLink': return h('span', { class: 'page-link' }, target(node) || t('page.link'))
+      case 'resourceLink': return h('span', { ...whole, class: 'page-link' }, target(node) || t('page.link'))
       case 'inlineMacro': return unknown(text(node.attrs?.name), settings(node), true)
     }
     return unknown(text(node.attrs?.name) || node.type, text(node.attrs?.source), true)
   }
   function formatted(node: Node) {
     return (node.marks ?? []).filter((m) => !isLink(m)).reduceRight<VNodeChild>((inner, mark) => {
+      const comment = mark.type === 'comment' && comments?.get(mark.attrs?.ref)
+      if (comment) return h('mark', { class: 'page-comment', 'data-comment': comment }, [inner])
       const tag = mark.type === 'subsup' ? (mark.attrs?.type === 'sub' ? 'sub' : 'sup') : mark.type === 'format' ? formats[text(mark.attrs?.name)] : marks[mark.type]
       return tag ? h(tag, [inner]) : inner
     }, piece(node))
@@ -88,9 +95,9 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string) {
     const inner = () => content.map(block)
     if (lists[type]) return h(lists[type], { dir: type === 'listItem' ? undefined : direction(node), start: type === 'orderedList' ? startOf(attrs) : undefined }, inner())
     switch (type) {
-      case 'paragraph': return h(attrs.bare ? 'div' : 'p', { dir: 'auto' }, inline(content))
+      case 'paragraph': return h(attrs.bare ? 'div' : 'p', { dir: 'auto', 'data-line': lines?.get(node) }, inline(content))
       // The title of the page is level 1.
-      case 'heading': return h(`h${Math.min(6, Math.max(1, Number(attrs.level) || 1) + 1)}`, { dir: 'auto', 'data-level': attrs.level }, inline(content))
+      case 'heading': return h(`h${Math.min(6, Math.max(1, Number(attrs.level) || 1) + 1)}`, { dir: 'auto', 'data-level': attrs.level, 'data-line': lines?.get(node) }, inline(content))
       case 'rule': return h('hr')
       case 'codeBlock': return h('pre', { dir: 'ltr', tabindex: 0 }, [h('code', content.map((n) => n.text))])
       case 'table': return h('div', { class: 'page-table', dir: direction(node), tabindex: 0, role: 'group', 'aria-label': t('page.table') }, [h('table', [h('tbody', inner())])])
@@ -114,11 +121,15 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string) {
   return { block, piece }
 }
 
-/** Shows the text of a page. */
+/** Shows the text of a page. `comments` are those to show on it. */
 export default defineComponent({
-  props: { document: { type: Object as PropType<Doc>, required: true }, page: { type: String, required: true } },
+  props: { document: { type: Object as PropType<Doc>, required: true }, page: { type: String, required: true }, comments: Array as PropType<Schemas['CommentMarker'][]> },
   setup(props) {
     const { t } = useI18n()
-    return () => h('div', { class: 'page-text' }, props.document.content.map(drawing(t, props.page).block))
+    return () => {
+      const lines = props.comments && new Map(linesOf(props.document).map((line, i) => [line, i]))
+      const { block } = drawing(t, props.page, lines, new Map(props.comments?.map((c) => [c.marker, c.id])))
+      return h('div', { class: 'page-text' }, props.document.content.map(block))
+    }
   },
 })
