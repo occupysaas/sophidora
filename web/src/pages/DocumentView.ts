@@ -1,10 +1,12 @@
 import { defineComponent, h, nextTick, onMounted, type PropType, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import type { Schemas } from '../api/client'
 import { linesOf } from '../comments/selection'
 import { fileUrl } from '../files/files'
 import PagePicture from '../files/PagePicture'
-import { colourNames, colourOf, headingsOf, isPanel, levelsOf, outline, panelNames, setting, type Entry, type Heading } from '../richtext/blocks/blocks'
+import { ownAddress, resourceOf } from '../links/links'
+import { addressOf, colourNames, colourOf, headingsOf, isPanel, levelsOf, outline, panelNames, setting, type Entry, type Heading } from '../richtext/blocks/blocks'
 import { allText, formats, isSafeLink, startOf, textDirection, type Doc, type Mark, type Node } from '../richtext/doc'
 import { readWidths, tableStyle } from '../richtext/tables/widths'
 import ChildPages from './ChildPages.vue'
@@ -53,13 +55,25 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
     return h(PagePicture, { ...whole, key: name, page, name, alt, missing, width: width > 0 ? width : undefined })
   }
 
+  /** What to put on a link to another part of the wiki, or to a place on this page. */
+  function leads(link: Node | Mark): Record<string, unknown> | undefined {
+    const href = ownAddress(link)
+    if (href) return { href, 'data-inside': '' }
+    const place = !link.attrs?.resource && link.type === 'resourceLink' ? addressOf(text(link.attrs?.anchor)) : ''
+    if (place && [...(headings?.values() ?? [])].some((one) => one.id === place)) return { href: `#${place}` }
+  }
+  /** Says why a link can't be used. */
+  const nowhere = (link: Node | Mark) => (resourceOf(link).name === 'ri:page' ? t('links.missing') : undefined)
+
   function piece(node: Node): VNodeChild {
     switch (node.type) {
       case 'text': return node.text
       case 'hardBreak': return h('br')
       case 'emoji': return h('span', whole, `:${text(node.attrs?.name)}:`)
       case 'image': return picture(node)
-      case 'resourceLink': return h('span', { ...whole, class: 'page-link' }, target(node) || t('page.link'))
+      case 'resourceLink':
+        if (resourceOf(node).name === 'ri:user') return h('span', { ...whole, class: 'page-mention' }, [h('bdi', `@${text(node.attrs?.toName) || t('links.nobody')}`)])
+        return h('span', { ...whole, class: 'page-link', title: ownAddress(node) ? undefined : nowhere(node) }, target(node) || t('page.link'))
       case 'inlineMacro':
         if (node.attrs?.name === 'status') return h('span', { ...whole, class: ['page-status', `page-status-${colourOf(node.attrs).toLowerCase()}`] }, [h('bdi', setting(node.attrs, 'title') || t(colourNames[colourOf(node.attrs)]))])
         return unknown(text(node.attrs?.name), settings(node), true)
@@ -81,7 +95,8 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
       if (!link) {
         const node = nodes[i++]!
         const name = node.type === 'image' || node.type === 'resourceLink' ? fileName(node) : ''
-        out.push(name ? h('a', { href: fileUrl(page, name) }, [formatted(node)]) : formatted(node))
+        const to = name ? { href: fileUrl(page, name) } : node.type === 'resourceLink' ? leads(node) : undefined
+        out.push(to ? h('a', to, [formatted(node)]) : formatted(node))
         continue
       }
       // One link around all of its text, however that is formatted.
@@ -90,7 +105,8 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
       while (i < nodes.length && JSON.stringify(nodes[i]!.marks?.find(isLink)) === same) inside.push(formatted(nodes[i++]!))
       const file = fileName(link)
       const href = link.type === 'link' ? link.attrs?.href : file && fileUrl(page, file)
-      out.push(isSafeLink(href) ? h('a', { href, rel: 'noreferrer' }, inside) : h('span', { class: 'page-link' }, inside))
+      const own = leads(link)
+      out.push(own ? h('a', own, inside) : isSafeLink(href) ? h('a', { href, rel: 'noreferrer' }, inside) : h('span', { class: 'page-link', title: nowhere(link) }, inside))
     }
     return out
   }
@@ -163,6 +179,14 @@ export default defineComponent({
   props: { document: { type: Object as PropType<Doc>, required: true }, page: { type: String, required: true }, comments: Array as PropType<Schemas['CommentMarker'][]>, whole: Boolean },
   setup(props) {
     const { t } = useI18n()
+    const router = useRouter()
+    /** Opens our own pages without loading everything again. */
+    function follow(event: MouseEvent) {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-inside]')
+      if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      void router.push(link.getAttribute('href')!)
+    }
     // The browser looks for the place in the address before the text is here.
     onMounted(async () => {
       if (!props.whole || !location.hash.startsWith('#h-')) return
@@ -176,7 +200,7 @@ export default defineComponent({
     return () => {
       const lines = props.comments && new Map(linesOf(props.document).map((line, i) => [line, i]))
       const { block } = drawing(t, props.page, { lines, comments: new Map(props.comments?.map((c) => [c.marker, c.id])), headings: props.whole ? headingsOf(props.document) : undefined })
-      return h('div', { class: 'page-text' }, props.document.content.map(block))
+      return h('div', { class: 'page-text', onClick: follow }, props.document.content.map(block))
     }
   },
 })

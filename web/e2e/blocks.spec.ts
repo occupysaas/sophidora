@@ -35,7 +35,7 @@ for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'light']]
       await dialog.locator('[aria-haspopup=menu]').first().click()
       await page.getByRole('menuitem').nth(n).click()
     }
-    await insert(3) // a warning
+    await insert(4) // a warning
     await page.keyboard.type('Hot')
     const settings = dialog.locator('[role=group]')
     await settings.locator('button').first().click()

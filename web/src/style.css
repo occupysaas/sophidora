@@ -139,7 +139,9 @@
 .page-tasks > li > div > * + * { margin-block-start: 0.75rem; }
 .page-tasks input { width: 1.5rem; height: 1.5rem; flex-shrink: 0; accent-color: var(--accent); }
 .page-text a { color: var(--accent); text-decoration: underline; }
+.page-mention { border-radius: 0.25rem; background: var(--selected); color: var(--selected-ink); padding-inline: 0.25rem; }
 .page-link { text-decoration: underline dotted; }
+a .page-link { text-decoration: none; }
 .page-comment { background: var(--selected); color: inherit; border-block-end: 2px solid var(--selected-rule); }
 .page-comment[data-comment] { cursor: pointer; }
 .page-picture { display: inline-block; max-width: 100%; height: auto; }

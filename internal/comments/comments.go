@@ -19,6 +19,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/links"
 	"github.com/occupysaas/sophidora/internal/pages"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
@@ -136,7 +137,7 @@ func (c comment) status() string {
 
 // answer is a comment as Confluence's API has it. Both kinds have the same fields,
 // and one on a text has more.
-func (s *Service) show(r *http.Request, c comment, body bool) (any, error) {
+func (s *Service) show(r *http.Request, u auth.User, c comment, body bool) (any, error) {
 	base := s.Origin(r)
 	out := api.InlineComment{
 		Id: text(c.id), Status: "current", PageId: text(c.page), ParentCommentId: textOf(c.parent),
@@ -144,7 +145,7 @@ func (s *Service) show(r *http.Request, c comment, body bool) (any, error) {
 		UnderscoreLinks: api.WebLinks{Base: &base, Webui: "/pages/" + text(c.page) + "?comment=" + text(c.id)},
 	}
 	if body {
-		storage, err := pages.InStorage(c.document)
+		storage, err := pages.InStorage(r.Context(), s.DB, u.ID, c.page, c.document)
 		if err != nil {
 			return nil, err
 		}
@@ -164,7 +165,7 @@ func (s *Service) answer(w http.ResponseWriter, r *http.Request, u auth.User, co
 	if err != nil {
 		return err
 	}
-	out, err := s.show(r, c, true)
+	out, err := s.show(r, u, c, true)
 	if err != nil {
 		return err
 	}
@@ -187,7 +188,7 @@ func (s *Service) get(inline bool) func(http.ResponseWriter, *http.Request, auth
 		if err != nil {
 			return err
 		}
-		out, err := s.show(r, c, body)
+		out, err := s.show(r, u, c, body)
 		if err != nil {
 			return err
 		}
@@ -272,7 +273,7 @@ func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q 
 	}
 	results := make([]any, len(found))
 	for i, c := range found {
-		if results[i], err = s.show(r, c, body); err != nil {
+		if results[i], err = s.show(r, u, c, body); err != nil {
 			return err
 		}
 	}
@@ -309,6 +310,7 @@ func checkDocument(doc *storageformat.Node, field string, problems map[string]st
 		} else if len(storageformat.ToStorage(doc)) > maxStorage {
 			problems[field] = "A comment can have at most 256 KB."
 		}
+		links.Clean(doc)
 	}
 }
 

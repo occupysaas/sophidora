@@ -1,6 +1,7 @@
 package comments
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -57,8 +58,8 @@ type thread struct {
 	MoreReplies bool    `json:"moreReplies"`
 }
 
-func (c comment) own(may rights) (shown, error) {
-	document, err := pages.WithContent(c.document)
+func (s *Service) own(ctx context.Context, c comment, may rights) (shown, error) {
+	document, err := pages.WithContent(ctx, s.DB, may.person, c.page, c.document)
 	if err != nil {
 		return shown{}, err
 	}
@@ -131,14 +132,14 @@ func (s *Service) threads(w http.ResponseWriter, r *http.Request, u auth.User) e
 	}
 	of := map[int64][]shown{}
 	for _, c := range replies {
-		out, err := c.own(may)
+		out, err := s.own(r.Context(), c, may)
 		if err != nil {
 			return err
 		}
 		of[*c.root] = append(of[*c.root], out)
 	}
 	for _, c := range found {
-		first, err := c.own(may)
+		first, err := s.own(r.Context(), c, may)
 		if err != nil {
 			return err
 		}
@@ -184,7 +185,7 @@ func (s *Service) replies(w http.ResponseWriter, r *http.Request, u auth.User) e
 	}
 	results := []shown{}
 	for _, c := range found[:min(limit, len(found))] {
-		out, err := c.own(may)
+		out, err := s.own(r.Context(), c, may)
 		if err != nil {
 			return err
 		}
@@ -203,7 +204,7 @@ func (s *Service) answerOwn(w http.ResponseWriter, r *http.Request, u auth.User,
 	if err != nil {
 		return err
 	}
-	out, err := c.own(may)
+	out, err := s.own(r.Context(), c, may)
 	if err != nil {
 		return err
 	}

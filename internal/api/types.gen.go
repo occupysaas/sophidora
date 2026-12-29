@@ -1566,6 +1566,12 @@ type InlineComments struct {
 	Results         []InlineComment `json:"results"`
 }
 
+// LinksHere defines model for LinksHere.
+type LinksHere struct {
+	UnderscoreLinks ListLinks     `json:"_links"`
+	Results         []PageInSpace `json:"results"`
+}
+
 // ListLinks defines model for ListLinks.
 type ListLinks struct {
 	// Base The site's address.
@@ -1686,6 +1692,15 @@ type PageDocumentUpdate struct {
 	Title    string   `json:"title"`
 }
 
+// PageInSpace defines model for PageInSpace.
+type PageInSpace struct {
+	// Id A number, written as text.
+	Id        Id     `json:"id"`
+	SpaceKey  string `json:"spaceKey"`
+	SpaceName string `json:"spaceName"`
+	Title     string `json:"title"`
+}
+
 // PageMove `parentId` is null for the top of the space. `after` is the page that it comes after, or null to come first.
 type PageMove struct {
 	After    *Id `json:"after"`
@@ -1801,6 +1816,11 @@ type PageVersions struct {
 type Pages struct {
 	UnderscoreLinks ListLinks `json:"_links"`
 	Results         []Page    `json:"results"`
+}
+
+// PagesInSpaces defines model for PagesInSpaces.
+type PagesInSpaces struct {
+	Results []PageInSpace `json:"results"`
 }
 
 // People defines model for People.
@@ -2170,6 +2190,12 @@ type StartSingleSignOnParams struct {
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
 
+// FindPagesParams defines parameters for FindPages.
+type FindPagesParams struct {
+	Query *string `form:"query,omitempty" json:"query,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetCommentThreadsParams defines parameters for GetCommentThreads.
 type GetCommentThreadsParams struct {
 	Kind  *GetCommentThreadsParamsKind  `form:"kind,omitempty" json:"kind,omitempty"`
@@ -2200,6 +2226,13 @@ type GetPageFileParams struct {
 
 // GetPageFileParamsSize defines parameters for GetPageFile.
 type GetPageFileParamsSize string
+
+// GetLinksHereParams defines parameters for GetLinksHere.
+type GetLinksHereParams struct {
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // FindPeopleParams defines parameters for FindPeople.
 type FindPeopleParams struct {
