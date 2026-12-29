@@ -92,6 +92,7 @@ type importer struct {
 	now     time.Time
 	space   int64
 	people  map[string]string // the accounts of people, by their key
+	groups  map[string]int64  // by their name in lower case
 	titles  map[string]bool   // those that pages here have already
 	wanted  map[string]bool   // those that pages have in the export
 	ids     map[string]int64  // of pages, by their id in the export
@@ -114,7 +115,7 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	if there {
 		return 0, errImported
 	}
-	im := &importer{Export: e, tx: tx, options: o, now: time.Now(), people: map[string]string{}, titles: map[string]bool{}, wanted: map[string]bool{}, ids: map[string]int64{}, last: map[string]int64{}}
+	im := &importer{Export: e, tx: tx, options: o, now: time.Now(), people: map[string]string{}, groups: map[string]int64{}, titles: map[string]bool{}, wanted: map[string]bool{}, ids: map[string]int64{}, last: map[string]int64{}}
 	author, err := im.account(ctx, s.Creator)
 	if err != nil {
 		return 0, err
@@ -134,7 +135,6 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	if name == "" {
 		name = s.Key
 	}
-	// Without permissions, only its owner and administrators can see it.
 	err = tx.QueryRow(ctx, `INSERT INTO spaces (key, name, description, type, status, author_id, owner_id, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, s.Key, name, about, kind, status, author, o.Owner, im.date(s.Created, im.now)).Scan(&im.space)
 	if err != nil {
@@ -144,6 +144,9 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 		return 0, err
 	}
 
+	if err := im.permissions(ctx, s); err != nil {
+		return 0, err
+	}
 	for _, p := range s.Pages {
 		im.wanted[strings.TrimSpace(p.Title)] = true
 	}
@@ -185,10 +188,11 @@ func (im *importer) page(ctx context.Context, p *Page) error {
 	if err != nil {
 		return err
 	}
-	// Who may see a restricted page isn't taken over yet, so it is closed to all.
-	// Its author isn't its owner, who could see it.
-	owner, restriction := author, restrictionOf(p)
-	if restriction != "none" {
+	// The owner of a restricted page could see it, also without being in its list.
+	// So its author doesn't become that.
+	owner := author
+	level, who := limits(p)
+	if level != "none" {
 		owner = im.options.Owner
 	}
 	title := im.title(p)
@@ -215,12 +219,15 @@ func (im *importer) page(ctx context.Context, p *Page) error {
 	var id int64
 	err = im.tx.QueryRow(ctx, `INSERT INTO pages (space_id, parent_id, title, place, version, author_id, owner_id, created_at, modified_at, restriction)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-		im.space, parent, title, im.last[p.ParentID], numbers[end], author, owner, dates[0], dates[end], restriction).Scan(&id)
+		im.space, parent, title, im.last[p.ParentID], numbers[end], author, owner, dates[0], dates[end], level).Scan(&id)
 	if err != nil {
 		return err
 	}
 	im.ids[p.ID] = id
 	im.batch.Queue("INSERT INTO imported_pages (page_id, space_id, source_id) VALUES ($1, $2, $3)", id, im.space, p.ID)
+	if err := im.restrict(ctx, id, p, who); err != nil {
+		return err
+	}
 	for i := im.first(p); i <= end; i++ {
 		v := versions[i]
 		author, err := im.account(ctx, v.Author)
@@ -309,18 +316,6 @@ func (im *importer) emptyHome(ctx context.Context, name string) (id int64, err e
 	im.batch.Queue(`INSERT INTO page_versions (page_id, number, title, document, author_id) VALUES ($1, 1, $2, '{"type": "doc"}', $3)`, id, title, im.options.Owner)
 	im.note("Spaces that got an empty home page.", name)
 	return id, nil
-}
-
-// restrictionOf closes a page also for a restriction that we don't know.
-func restrictionOf(p *Page) string {
-	kind := "none"
-	for _, r := range p.Restrictions {
-		if !strings.EqualFold(r.Type, "edit") {
-			return "view"
-		}
-		kind = "edit"
-	}
-	return kind
 }
 
 // title finds one that no other page of the space has.

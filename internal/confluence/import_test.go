@@ -157,6 +157,6 @@ func TestImportStrangePages(t *testing.T) {
 	}
 	equal(t, "kept whole", rows(t, db, "SELECT document #>> '{content,0,attrs,source}' FROM page_versions WHERE title = 'Broken'"), "<p><b>")
 	equal(t, "big", len(rows(t, db, "SELECT document #>> '{content,0,attrs,source}' FROM page_versions WHERE title = 'Big'")), len(big))
-	// Closed, with nobody in the list, and not even open to who wrote it.
+	// Not even open to who wrote it.
 	equal(t, "restricted", rows(t, db, "SELECT concat_ws(' ', title, restriction, u.name) FROM pages p JOIN users u ON u.id = p.owner_id WHERE restriction <> 'none' ORDER BY title"), "Edited edit Ada\nSeen view Ada")
 }

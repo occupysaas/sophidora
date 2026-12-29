@@ -86,6 +86,10 @@ export function seed() {
   return {
     user: ada as typeof ada | null,
     people: [ada, mei],
+    imported: [
+      { id: '0197f0aa000070008000000000000101', name: 'Mei T.', email: 'mei@example.com', versions: 12, sameEmail: { id: mei.id, name: mei.name } },
+      { id: '0197f0aa000070008000000000000102', name: 'Lee Park', email: '', versions: 3 },
+    ] as Schemas['ImportedPerson'][],
     tokens: [] as Schemas['Token'][],
     spaces: [space('1', 'WORK', 'Workshop', '100', 'Repairs and parts'), space('2', 'SHOP', 'Shop', '200', '')],
     /** The pages with one parent are in the order of this list. */

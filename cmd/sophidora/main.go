@@ -44,7 +44,8 @@ const usage = `Usage:
                                                  can't take over. Needs no database and changes nothing
   sophidora import -file EXPORT.zip -owner ADDRESS [-versions NUMBER]
                                                  copy the spaces of such an export, with their pages. They belong
-                                                 to the account -owner. -versions limits how many versions of
+                                                 to the account -owner. The groups of the export get what they
+                                                 could do there, also those that exist here. -versions limits how many versions of
                                                  each page to bring, from the newest; without it, all.
                                                  Can run again: what is there already is left alone
   sophidora version                              print the version
@@ -397,7 +398,7 @@ func importExport(ctx context.Context, args []string, out io.Writer) error {
 	if err := export.Import(ctx, db, confluence.ImportOptions{Owner: id, Versions: *versions}, out); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "\nOnly %s and administrators can see new spaces, until you change their permissions.\nPages that were restricted stay closed to everyone else even then. Files, comments and\npermissions can't be imported yet.\n", *owner)
+	_, err = fmt.Fprintln(out, "\nNext: an administrator can say on the page \"Imported people\" who is who, and fill the new groups.\nUntil then, these people and groups have no access. Files and comments can't be imported yet.")
 	return err
 }
 

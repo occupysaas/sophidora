@@ -296,6 +296,22 @@ export const handlers: Handlers = {
     return undefined
   },
 
+  getImportedPeople: (c) => {
+    const text = (c.query.get('query') ?? '').toLowerCase()
+    return part(c, '/api/sophidora/1/imported-people', c.state.imported.filter((p) => `${p.name} ${p.email}`.toLowerCase().includes(text)), 50)
+  },
+  matchImportedPeople: ({ state }) => {
+    const before = state.imported.length
+    state.imported = state.imported.filter((p) => !p.sameEmail)
+    return { matched: before - state.imported.length }
+  },
+  matchImportedPerson: ({ state, params, body }) => {
+    const p = state.imported.find((o) => o.id === params.person) ?? fail()
+    if (!state.people.some((u) => u.id === body.accountId)) throw invalid('accountId', 'Choose someone with an active account.')
+    state.imported = state.imported.filter((o) => o !== p)
+    return undefined
+  },
+
   getTree: (c) => {
     const s = spaceIn(c.state, c.params.id)
     const items = childrenOf(c.state, s.id, c.query.get('parentId')).map((p) => ({ id: p.id, title: latest(p.versions).title, hasChildren: childrenOf(c.state, s.id, p.id).length > 0 }))
