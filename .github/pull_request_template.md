@@ -17,6 +17,7 @@ Closes #
 - [ ] New or changed compatible behavior names its public source.
 - [ ] No Atlassian code, styles, icons, images, documentation or product text were copied.
 - [ ] Code taken from Gidora or another OccupySaaS project names the commit it came from.
+- [ ] A fix in code shared with Gidora or Servidora says whether they need it too.
 - [ ] New dependencies follow the licence rules.
 
 ## Licence

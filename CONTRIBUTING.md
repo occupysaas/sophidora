@@ -53,6 +53,10 @@ under this policy.
   fine. Keep each test job under 15 minutes.
 - **No required test measures time.** Performance tests are optional and
   started by hand.
+- **A fix in shared code reaches the sibling projects.** [NOTICE](NOTICE) says
+  what came from where. When you fix a bug or security problem in that code,
+  check whether Gidora and Servidora have it too, and say so in the pull
+  request.
 - **Never drop content.** Whatever the editor or importer doesn't know is kept,
   shown as a labelled placeholder and listed in the import report.
 - **Interface text is translatable,** and every page works with a keyboard.
