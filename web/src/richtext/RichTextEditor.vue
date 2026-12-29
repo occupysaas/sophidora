@@ -11,6 +11,7 @@ import { drawing } from '../pages/DocumentView'
 import { useSessionStore } from '../stores/session'
 import type { IconName } from '../ui/AppIcon.vue'
 import AppButton from '../ui/AppButton.vue'
+import ChoiceMenu from '../ui/ChoiceMenu.vue'
 import { fieldKey } from '../ui/field'
 import FormActions from '../ui/FormActions.vue'
 import FormField from '../ui/FormField.vue'
@@ -21,6 +22,9 @@ import TextInput from '../ui/TextInput.vue'
 import { addFile, addRule, around, asAddress, currentLink, currentList, currentStyle, hasMark, inCode, indent, outdent, plugins, redo, setLink, setStyle, toggleList, toggleQuote, undo } from './commands'
 import type { Doc, Node } from './doc'
 import { fromEditor, schema, toEditor } from './schema'
+import { isPanel, panelNames, setting, type Panel } from './blocks/blocks'
+import BlockTools from './blocks/BlockTools.vue'
+import { addColumns, addFrame, addMacro, addStatus } from './blocks/commands'
 import { addTable } from './tables/commands'
 import TableTools from './tables/TableTools.vue'
 import { tableView } from './tables/view'
@@ -50,10 +54,24 @@ const placeholder = (tag: string, draw: (node: Node) => VNodeChild) => (node: Ed
   return { dom, ignoreMutation: () => true, destroy: () => render(null, dom) }
 }
 function macro(node: EditorNode): NodeView {
-  const dom = Object.assign(document.createElement('div'), { className: 'page-macro' })
-  const name = Object.assign(document.createElement('p'), { className: 'page-macro-name', contentEditable: 'false', dir: 'ltr', textContent: String(node.attrs.extra?.name ?? '') })
+  const dom = document.createElement('div')
   const contentDOM = document.createElement('div')
-  dom.append(name, contentDOM)
+  const { extra } = node.attrs
+  const name = String(extra?.name ?? '')
+  if (name === 'section' || name === 'column') {
+    if (name === 'section') contentDOM.className = 'page-columns'
+    dom.append(contentDOM)
+    return { dom, contentDOM }
+  }
+  const [panel, expand, title] = [isPanel(name) ? name : undefined, name === 'expand', setting(extra, 'title')]
+  dom.className = panel ? `page-panel page-panel-${panel}` : expand ? 'page-expand' : 'page-macro'
+  const heading = Object.assign(document.createElement('p'), {
+    className: panel ? 'page-panel-title' : expand ? 'page-expand-title' : 'page-macro-name',
+    contentEditable: 'false',
+    dir: panel || expand ? 'auto' : 'ltr',
+    textContent: panel ? title || t(panelNames[panel]) : expand ? title || t('blocks.more') : name,
+  })
+  dom.append(heading, contentDOM)
   return { dom, contentDOM }
 }
 function taskItem(first: EditorNode, view: EditorView, at: () => number | undefined): NodeView {
@@ -228,6 +246,25 @@ const tools = computed<Tool[]>(() => {
   ]
 })
 
+type Block = Panel | 'expand' | 'status' | 'columns' | 'toc' | 'children'
+const blocks: Record<Block, Command> = {
+  info: addFrame('info'), tip: addFrame('tip'), note: addFrame('note'), warning: addFrame('warning'), panel: addFrame('panel'), expand: addFrame('expand'),
+  status: (s, dispatch) => addStatus(t('blocks.status'))(s, dispatch), columns: addColumns, toc: addMacro('toc'), children: addMacro('children'),
+}
+/** Comments have only those that make sense in one. */
+const blockOptions = computed(() => ([
+  { value: 'info', label: t('blocks.info') },
+  { value: 'tip', label: t('blocks.tip') },
+  { value: 'note', label: t('blocks.note') },
+  { value: 'warning', label: t('blocks.warning') },
+  { value: 'panel', label: t('blocks.panel') },
+  { value: 'expand', label: t('blocks.expand') },
+  { value: 'status', label: t('blocks.status') },
+  { value: 'columns', label: t('blocks.columns') },
+  { value: 'toc', label: t('blocks.toc') },
+  { value: 'children', label: t('blocks.children') },
+] satisfies { value: Block; label: string }[]).filter(({ value }) => !(props.noFiles && ['columns', 'toc', 'children'].includes(value)) && blocks[value](state.value)))
+
 const style = computed({ get: () => currentStyle(state.value), set: (value) => run(setStyle(value)) })
 const styles = computed(() => [
   { value: 'text', label: t('editor.text') },
@@ -275,7 +312,8 @@ function removeLink() {
       <FormRow toolbar class="p-1">
         <FormField class="w-36" :label="t('editor.style')"><SelectInput v-model="style" :options="styles" /></FormField>
         <FormActions>
-          <div role="toolbar" :aria-label="t('editor.tools')" class="flex flex-wrap" @keydown="move">
+          <ChoiceMenu v-if="blockOptions.length" start icon="plus" :label="t('blocks.add')" :options="blockOptions" @choose="run(blocks[$event])" />
+          <div role="toolbar" :aria-label="t('editor.tools')" class="flex min-w-0 flex-1 flex-wrap" @keydown="move">
             <IconButton
               v-for="(tool, i) in tools"
               :key="tool.icon"
@@ -291,6 +329,7 @@ function removeLink() {
         </FormActions>
       </FormRow>
       <TableTools v-if="isInTable(state)" :state="state" @run="run" @close="view?.focus()" />
+      <BlockTools :state="state" @run="run" @close="view?.focus()" />
       <div v-if="linking" ref="linkRow" class="border-t border-hair px-3 pt-2" @keydown.esc.stop.prevent="closeLink" @keydown.enter="($event.target as HTMLElement).tagName === 'INPUT' && ($event.preventDefault(), applyLink())">
         <FormRow>
           <FormField :label="t('editor.linkAddress')" :error="addressError"><TextInput v-model="address" dir="ltr" autocomplete="off" inputmode="url" /></FormField>

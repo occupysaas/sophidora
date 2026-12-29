@@ -27,7 +27,7 @@ const frame = (tag: string, name: string, content: string, spec: NodeSpec = {}):
   attrs: extra,
   isolating: true,
   parseDOM: [{ tag: `${tag}[data-type=${name}]`, priority: 60, getAttrs: (dom) => ({ extra: fromPage(dom, 'data-extra') }) }],
-  toDOM: (node) => [tag, { 'data-type': name, ...(name === 'layoutSection' && { class: 'page-columns' }), ...kept(node) }, 0],
+  toDOM: (node) => [tag, { 'data-type': name, ...(name === 'layoutSection' && { class: 'page-columns', 'data-columns': node.attrs.extra?.columns }), ...kept(node) }, 0],
   ...spec,
 })
 /** The columns of a pasted cell. Some pages write a high number for "all of them". */
