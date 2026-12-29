@@ -187,11 +187,12 @@ export const handlers: Handlers = {
 
   getSpaces: (c) => {
     const [ids, keys, type, status] = [values(c.query, 'ids'), values(c.query, 'keys'), c.query.get('type'), c.query.get('status')]
-    const found = c.state.spaces.filter((s) => (!ids.length || ids.includes(s.id)) && (!keys.length || keys.includes(s.key)) && (!type || s.type === type) && (!status || s.status === status))
+    const found = c.state.spaces.filter((s) => (!ids.length || ids.includes(s.id)) && (!keys.length || keys.some((k) => k.toLowerCase() === s.key.toLowerCase())) && (!type || s.type === type) && (!status || s.status === status))
     return part(c, `${v2}/spaces`, sorted(c.query, found, { id: (s) => Number(s.id), key: (s) => s.key, name: (s) => s.name }, 'id').map((s) => space(c, s)))
   },
   createSpace: (c) => {
     const { state, body } = c
+    if (body.createPrivateSpace) throw invalid('createPrivateSpace', 'Private spaces aren’t supported yet.')
     if (state.spaces.some((s) => s.key.toLowerCase() === body.key.toLowerCase())) throw invalid('key', 'Another space has this key.')
     const id = newId(state)
     const home = create(state, id, null, body.name, { type: 'doc', content: [] })

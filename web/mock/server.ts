@@ -19,6 +19,8 @@ const open = new Set<OperationId>(['health', 'getSession', 'signIn', 'signOut', 
 function check(operation: Operation, query: URLSearchParams, params: Record<string, string>, body: unknown) {
   const fields: Record<string, string> = {}
   const index = (p: Parameter) => operation.parameters.indexOf(p)
+  // Like the server, so that nobody relies on something that would be ignored.
+  for (const name of query.keys()) if (!operation.parameters.some((p) => p.in === 'query' && p.name === name)) fields[name] = 'It isn’t supported here.'
   for (const p of operation.parameters) {
     const sent = p.in === 'path' ? params[p.name] : query.get(p.name)
     if (sent === null || sent === undefined) {

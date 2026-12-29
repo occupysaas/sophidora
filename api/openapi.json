@@ -473,7 +473,6 @@
       "get": {
         "operationId": "getSpaces",
         "summary": "List spaces",
-        "x-planned": "P1",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-space/",
         "parameters": [
           {
@@ -609,7 +608,6 @@
       "post": {
         "operationId": "createSpace",
         "summary": "Create a space",
-        "x-planned": "P1",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-space/",
         "requestBody": {
           "required": true,
@@ -669,7 +667,6 @@
       "get": {
         "operationId": "getSpace",
         "summary": "Get a space",
-        "x-planned": "P1",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-space/",
         "parameters": [
           {
@@ -3121,7 +3118,6 @@
       "post": {
         "operationId": "getAccounts",
         "summary": "Look up people by their ids",
-        "x-planned": "P1",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-user/",
         "requestBody": {
           "required": true,
@@ -3181,7 +3177,6 @@
       "put": {
         "operationId": "updateSpace",
         "summary": "Change, archive or bring back a space",
-        "x-planned": "P1",
         "parameters": [
           {
             "name": "id",
@@ -4288,7 +4283,6 @@
       "get": {
         "operationId": "findPeople",
         "summary": "Find people by name, for lists to choose from",
-        "x-planned": "P1",
         "parameters": [
           {
             "name": "query",
@@ -4812,9 +4806,10 @@
           },
           "key": {
             "type": "string",
-            "description": "P1 settles the rules for keys.",
+            "description": "Letters and digits. It can't be changed later. No other space may have it, in capitals or not.",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9]+$"
           },
           "description": {
             "type": "object",
@@ -4824,7 +4819,8 @@
             ],
             "properties": {
               "value": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 5000
               },
               "representation": {
                 "type": "string",
@@ -4836,7 +4832,8 @@
           },
           "createPrivateSpace": {
             "type": "boolean",
-            "default": false
+            "default": false,
+            "description": "Refused if true, until spaces have permissions (A1)."
           }
         }
       },
@@ -4857,7 +4854,12 @@
             "$ref": "#/components/schemas/SpaceStatus"
           },
           "homepageId": {
-            "$ref": "#/components/schemas/Id"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              }
+            ],
+            "description": "Refused until spaces have pages (P2)."
           },
           "spaceOwnerId": {
             "type": "string"

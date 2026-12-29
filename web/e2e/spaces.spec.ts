@@ -1,0 +1,80 @@
+import { expect, test, type Page } from '@playwright/test'
+import { checkPage, open } from './helpers'
+
+// Tests share a database, so each makes a space with a key of its own.
+const unique = () => 'K' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+const add = async (page: Page, key: string, name: string, description = '') =>
+  expect((await page.request.post('/wiki/api/v2/spaces', { data: { key, name, description: { representation: 'plain', value: description } } })).status()).toBe(201)
+
+test('someone creates, changes, archives and brings back a space', async ({ page }) => {
+  const key = unique()
+  const dialog = page.locator('dialog[open]')
+  await open(page, '/spaces')
+  await page.getByRole('button', { name: 'Create space' }).click()
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await expect(dialog.locator('[aria-invalid=true]')).toHaveCount(2)
+  await dialog.getByLabel('Name').fill('Human resources')
+  await expect(dialog.getByLabel('Key')).toHaveValue('HR')
+  await dialog.getByLabel('Key').fill(key)
+  await dialog.getByLabel('Name').fill('Human relations')
+  await expect(dialog.getByLabel('Key')).toHaveValue(key)
+  await dialog.getByLabel('Description').fill('Who works here')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await expect(page).toHaveURL(new RegExp(`/spaces/${key}$`))
+  await expect(page.getByRole('heading', { name: 'Human relations' })).toBeVisible()
+  await expect(page).toHaveTitle('Human relations · Sophidora')
+  await expect(page.getByText('Who works here')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await dialog.getByLabel('Name').fill('People')
+  await dialog.getByLabel('Owner').fill('Ada')
+  await dialog.getByRole('option').first().click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Archive' }).click()
+  await expect(page.getByText('This space is archived.')).toBeVisible()
+  await page.goto('/spaces?status=archived')
+  await page.getByRole('link', { name: key }).click()
+  await page.getByRole('button', { name: 'Bring back' }).click()
+  await expect(page.getByRole('button', { name: 'Archive' })).toBeVisible()
+  await expect(page.getByText('This space is archived.')).toHaveCount(0)
+})
+
+test('a key that is taken gets a message, and closing asks before losing what was typed', async ({ page }) => {
+  const key = unique()
+  await open(page, '/spaces')
+  await add(page, key, 'First')
+  await page.getByRole('button', { name: 'Create space' }).click()
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByLabel('Name').fill('Second')
+  await dialog.getByLabel('Key').fill(key.toUpperCase())
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await expect(dialog.getByText('Another space has this key.')).toBeVisible()
+  await expect(dialog.getByLabel('Key')).toBeFocused()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog.getByText('Discard your changes?')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Discard' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'light']] as const) {
+  test(`spaces in ${locale}, ${theme}`, async ({ page }) => {
+    const key = unique()
+    await open(page, '/spaces', locale, theme)
+    await add(page, key, 'Donaudampfschifffahrtsgesellschaftskapitänswitwenverein', 'מדריך '.repeat(60))
+    await page.goto(`/spaces/${key}`)
+    const buttons = page.locator('main button:visible')
+    await expect(buttons).toHaveCount(2)
+    await checkPage(page)
+    await buttons.first().click()
+    await expect(page.locator('dialog[open] input')).toHaveCount(2)
+    await checkPage(page)
+    await page.goto('/spaces')
+    await expect(page.locator('main li').first()).toBeVisible()
+    await checkPage(page)
+    await page.goto('/spaces/NoSuchSpace')
+    await expect(page.locator('main a[data-button]')).toBeVisible()
+    await checkPage(page)
+  })
+}
