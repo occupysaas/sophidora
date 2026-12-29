@@ -31,7 +31,8 @@ func (c *client) labels(query string) string {
 func TestLabels(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
-	mei, ada := s.signIn("mei@example.com"), s.signIn("ada@example.com")
+	s.addUser("kim@example.com", "Kim Lind", false)
+	mei, kim := s.signIn("mei@example.com"), s.signIn("kim@example.com")
 	work, shop := mei.addSpace("WORK", "Workshop"), mei.addSpace("SHOP", "Shop")
 	brakes, tyres, prices := mei.addPage(work, "", "Brakes"), mei.addPage(work, "", "Tyres"), mei.addPage(shop, "", "Prices")
 	equal(t, "in small letters, each once", mei.label(200, brakes, `{"add":["Safety","  how-to ","safety","größe_2"]}`), "[größe_2 how-to safety]")
@@ -74,7 +75,8 @@ func TestLabels(t *testing.T) {
 	equal(t, "archived pages don't count", mei.labels("?query=old"), "old 1")
 
 	// Nobody hears of labels on pages that they can't see.
-	mei.want(200, "PUT", ownPages+brakes+"/restrictions", `{"restriction":"view","entries":[]}`)
-	equal(t, "hidden", ada.labels("?spaceId="+work), "safety 1")
-	equal(t, "hidden in the search", ada.finds("", "&label=how-to"), "")
+	equal(t, "open", kim.labels("?spaceId="+work), "how-to 1, old 1, safety 2")
+	mei.restrict(brakes, "view")
+	equal(t, "hidden", kim.labels("?spaceId="+work), "safety 1")
+	equal(t, "hidden in the search", kim.finds("", "&label=how-to"), "")
 }

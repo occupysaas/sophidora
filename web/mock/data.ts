@@ -23,6 +23,7 @@ export interface MockPage {
   draft?: Schemas['Draft']
   /** Pages that went to the trash or the archive together have the same. */
   removedAt?: string
+  labels?: string[]
   restriction?: Schemas['RestrictionLevel']
   restrictions?: Schemas['PageRestriction'][]
 }

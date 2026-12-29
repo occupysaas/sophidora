@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { focusError } from '../app/focus'
 import { namesOf, people } from '../app/people'
+import { labels } from '../labels/labels'
 import AppButton from '../ui/AppButton.vue'
 import CheckBox from '../ui/CheckBox.vue'
 import { useCursorList } from '../ui/cursorList'
@@ -24,12 +25,14 @@ import TextInput from '../ui/TextInput.vue'
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const names = ['query', 'space', 'author', 'from', 'to', 'archived'] as const
+const names = ['query', 'label', 'space', 'author', 'from', 'to', 'archived'] as const
 type Asked = Record<(typeof names)[number], string>
 const asked = computed(() => Object.fromEntries(names.map((name) => [name, String(route.query[name] ?? '')])) as Asked)
-const form = reactive<Asked>({ query: '', space: '', author: '', from: '', to: '', archived: '' })
+const form = reactive<Asked>({ query: '', label: '', space: '', author: '', from: '', to: '', archived: '' })
 const withArchived = computed({ get: () => form.archived === 'true', set: (on) => (form.archived = on ? 'true' : '') })
 const tried = ref(false)
+const enough = ({ query, label }: Asked) => !!(query.trim() || label)
+const findLabels = labels()
 
 const spaces: Search = async (query, signal) => {
   const { data } = await api.GET('/api/sophidora/1/spaces', { signal, params: { query: { query, limit: 21 } } })
@@ -48,8 +51,8 @@ async function nameChosen({ space, author }: Asked) {
 
 const authors = ref(new Map<string, string>())
 const list = useCursorList<Schemas['SearchResult']>(async (cursor) => {
-  const { query, space, author, from, to, archived } = asked.value
-  const { data } = await api.GET('/api/sophidora/1/search', { params: { query: { query, spaceId: space || undefined, authorId: author || undefined, modifiedAfter: from || undefined, modifiedBefore: to || undefined, archived: archived === 'true' || undefined, cursor } } })
+  const { query, label, space, author, from, to, archived } = asked.value
+  const { data } = await api.GET('/api/sophidora/1/search', { params: { query: { query: query.trim() ? query : undefined, label: label || undefined, spaceId: space || undefined, authorId: author || undefined, modifiedAfter: from || undefined, modifiedBefore: to || undefined, archived: archived === 'true' || undefined, cursor } } })
   if (data) authors.value = new Map([...authors.value, ...await namesOf(data.results.map((r) => r.authorId))])
   return data
 })
@@ -58,12 +61,12 @@ watch(() => JSON.stringify(asked.value), () => {
   Object.assign(form, asked.value)
   tried.value = false
   void nameChosen(asked.value)
-  if (asked.value.query.trim()) void list.restart()
+  if (enough(asked.value)) void list.restart()
 }, { immediate: true })
 
 function search() {
   tried.value = true
-  if (!form.query.trim()) return focusError('#search-form')
+  if (!enough(form)) return focusError('#search-form')
   const query = Object.fromEntries(names.flatMap((name) => (form[name] ? [[name, form[name]]] : [])))
   if (JSON.stringify(query) === JSON.stringify(route.query)) void list.restart()
   else void router.push({ query })
@@ -75,7 +78,8 @@ const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyl
   <PageHeader :title="t('search.title')" />
   <form id="search-form" role="search" novalidate class="mb-4" @submit.prevent="search">
     <FormRow>
-      <FormField class="sm:col-span-2" :label="t('search.words')" :error="tried && !form.query.trim() ? t('search.missing') : ''"><TextInput v-model="form.query" data-start type="search" maxlength="500" dir="auto" autocomplete="off" /></FormField>
+      <FormField :label="t('search.words')" :error="tried && !enough(form) ? t('search.missing') : ''"><TextInput v-model="form.query" data-start type="search" maxlength="500" dir="auto" autocomplete="off" /></FormField>
+      <FormField :label="t('search.label')"><SearchInput v-model="form.label" :options="asked.label ? [{ value: asked.label, label: asked.label }] : []" :search="findLabels" clearable /></FormField>
       <FormField :label="t('space.title')"><SearchInput v-model="form.space" :options="chosen.space" :search="spaces" clearable /></FormField>
       <FormField :label="t('search.author')"><SearchInput v-model="form.author" :options="chosen.author" :search="people" people clearable /></FormField>
       <FormField :label="t('search.from')"><TextInput v-model="form.from" type="date" /></FormField>
@@ -84,7 +88,7 @@ const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyl
       <FormActions><AppButton type="submit" variant="primary">{{ t('search.search') }}</AppButton></FormActions>
     </FormRow>
   </form>
-  <template v-if="asked.query.trim()">
+  <template v-if="enough(asked)">
     <LoadingSpinner v-if="list.state === 'loading'" />
     <EmptyState v-else-if="list.state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="list.reload">{{ t('error.retry') }}</AppButton></EmptyState>
     <EmptyState v-else-if="!list.items.length" :title="t('search.none')" :text="t('search.noneText')" />

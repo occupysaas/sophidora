@@ -44,3 +44,14 @@ Read on 2026-12-29, in our own words, from the public documentation of self-host
 - A comment on a text has the properties `inline-comment`, `inline-marker-ref` and `inline-original-selection`. `status` says whether it is open or reopened, and `status-lastmodifier` who changed that.
 - Not said there: how these look in `entities.xml`. We expect objects of the class `ContentProperty` with `name`, `stringValue`, and `contentEntity` or `content`,
   or a collection `contentProperties` on the comment. We also expect the value `resolved`, which the REST API has.
+
+## Labels, from the public documentation of self-hosted Confluence
+
+Read on 2026-12-29, in our own words:
+[the class Label](https://docs.atlassian.com/atlassian-confluence/6.6.0/com/atlassian/confluence/labels/Label.html) and
+[the help about labels](https://confluence.atlassian.com/doc/add-remove-and-search-for-labels-136419.html).
+
+- A label has a name and a namespace. In `my:foo` the name is `foo`. There are also labels of teams.
+- Labels are in lower case, have up to 255 characters, no spaces, and only `_` and `-` as special characters.
+- Not said there: how these look in `entities.xml`. We expect objects of the class `Label` with `name` and `namespace`, and of the class
+  `Labelling` with `label` and `content`, or a collection `labellings` on the page.

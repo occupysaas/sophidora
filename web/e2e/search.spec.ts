@@ -27,7 +27,7 @@ for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'light']]
     await expect(results.filter({ hasText: 'Tyres' }).locator('mark')).toHaveText([word, 'pads'])
     await checkPage(page)
     await box.fill(word)
-    const inSpace = page.getByRole('combobox').first()
+    const inSpace = page.getByRole('combobox').nth(1)
     await inSpace.fill(shop)
     await page.getByRole('option', { name: shop }).click()
     await box.press('Enter')

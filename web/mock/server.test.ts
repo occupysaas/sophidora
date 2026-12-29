@@ -128,6 +128,8 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   updateInlineComment: [`${v2}/inline-comments/402`, { version: { number: 2 }, resolved: true }],
   deleteInlineComment: [`${v2}/inline-comments/402`],
   getInlineCommentReplies: [`${v2}/inline-comments/402/children`],
+  changeLabels: [`${own}/pages/102/labels`, { add: ['Safety'], remove: ['old'] }],
+  getLabels: [`${own}/labels`, undefined, ['POST', `${own}/pages/102/labels`, { add: ['safety'] }]],
   search: [`${own}/search?query=pads`],
 }
 
@@ -174,6 +176,7 @@ it('refuses what the contract does not allow', async () => {
     ['GET', `${v2}/nothing`, undefined, 404],
     ['PATCH', `${v2}/pages`, undefined, 405],
     ['GET', `${own}/search`, undefined, 400],
+    ['POST', `${own}/pages/102/labels`, { add: ['a b'] }, 400],
     ['POST', `${v2}/pages`, undefined, 400],
     ['POST', `${v2}/pages`, { spaceId: '1', title: 'x', body: { representation: 'wiki', value: 'x' } }, 400],
     ['POST', `${v2}/pages`, { spaceId: '1', title: 'Brakes' }, 400],
