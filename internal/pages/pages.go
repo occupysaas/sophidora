@@ -1,0 +1,704 @@
+// Package pages keeps the pages of each space, their tree and their versions.
+package pages
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/sophidora/internal/api"
+	"github.com/occupysaas/sophidora/internal/auth"
+	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/storageformat"
+)
+
+const (
+	// maxStorage is the size of a page in storage format. A document is larger,
+	// because it names each part.
+	maxStorage  = 5 << 20
+	maxBody     = 20 << 20
+	maxMessage  = 1000
+	maxCopied   = 1000
+	maxInAnswer = 20 << 20
+)
+
+// Service answers the operations on pages.
+type Service struct {
+	DB *pgxpool.Pool
+	// Origin is the site's address as the client sees it, without a final slash.
+	Origin func(*http.Request) string
+}
+
+// Routes adds the operations. Everyone who is signed in can read and change
+// every page. A1 and A2 add permissions.
+func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
+	mux.HandleFunc("GET /wiki/api/v2/pages", accounts.Require(s.list))
+	mux.HandleFunc("GET /wiki/api/v2/spaces/{id}/pages", accounts.Require(s.listInSpace))
+	mux.HandleFunc("POST /wiki/api/v2/pages", accounts.Require(s.create))
+	mux.HandleFunc("GET /wiki/api/v2/pages/{id}", accounts.Require(s.get))
+	mux.HandleFunc("PUT /wiki/api/v2/pages/{id}", accounts.Require(s.update))
+	mux.HandleFunc("PUT /wiki/api/v2/pages/{id}/title", accounts.Require(s.rename))
+	mux.HandleFunc("DELETE /wiki/api/v2/pages/{id}", accounts.Require(s.delete))
+	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/direct-children", accounts.Require(s.children))
+	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/ancestors", accounts.Require(s.ancestors))
+	mux.HandleFunc("GET "+auth.Path+"/spaces/{id}/tree", accounts.Require(s.tree))
+	mux.HandleFunc("GET "+auth.Path+"/pages/{id}/document", accounts.Require(s.getDocument))
+	mux.HandleFunc("PUT "+auth.Path+"/pages/{id}/document", accounts.Require(s.saveDocument))
+	mux.HandleFunc("POST "+auth.Path+"/pages/{id}/move", accounts.Require(s.move))
+	mux.HandleFunc("POST "+auth.Path+"/pages/{id}/copy", accounts.Require(s.copy))
+}
+
+var (
+	errMissing = httpapi.Fail(http.StatusNotFound, "The page was not found.")
+	errSpace   = httpapi.Fail(http.StatusNotFound, "The space was not found.")
+	errOld     = httpapi.Fail(http.StatusConflict, "Someone else published a newer version of this page.")
+	errTrashed = httpapi.Fail(http.StatusBadRequest, "The page is in the trash.")
+)
+
+// querier is the pool or a transaction.
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// page is a row of pages with one of its versions.
+type page struct {
+	id, space int64
+	parent    *int64
+	status    string
+	place     int64
+	latest    int // the number of the newest version
+	author    string
+	owner     string
+	created   time.Time
+	modified  time.Time
+	title     string // of the version
+	version   api.Version
+	document  []byte // only if it was asked for
+}
+
+const columns = `p.id, p.space_id, p.parent_id, p.status, p.place, p.version, replace(p.author_id::text, '-', ''), replace(p.owner_id::text, '-', ''),
+	p.created_at, p.modified_at, v.title, v.number, replace(v.author_id::text, '-', ''), v.created_at, v.message`
+
+// from needs a condition on v.number.
+const from = " FROM pages p JOIN page_versions v ON v.page_id = p.id AND v.number = "
+
+func scan(row pgx.Row, document bool) (*page, error) {
+	var p page
+	to := []any{&p.id, &p.space, &p.parent, &p.status, &p.place, &p.latest, &p.author, &p.owner, &p.created, &p.modified,
+		&p.title, &p.version.Number, &p.version.AuthorId, &p.version.CreatedAt, &p.version.Message}
+	if document {
+		to = append(to, &p.document)
+	}
+	if err := row.Scan(to...); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func picked(document bool) string {
+	if document {
+		return "SELECT " + columns + ", v.document::text"
+	}
+	return "SELECT " + columns
+}
+
+// find reads a page with its newest version. lock is empty or a locking clause.
+func find(ctx context.Context, db querier, id int64, document bool, lock string) (*page, error) {
+	p, err := scan(db.QueryRow(ctx, picked(document)+from+"p.version WHERE p.id = $1 "+lock, id), document)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errMissing
+	}
+	return p, err
+}
+
+func text(id int64) string { return strconv.FormatInt(id, 10) }
+
+func textOf(id *int64) *string {
+	if id == nil {
+		return nil
+	}
+	t := text(*id)
+	return &t
+}
+
+// show is the page as Confluence's API has it. With its document it has a body.
+func (s *Service) show(r *http.Request, p *page) (api.Page, error) {
+	base := s.Origin(r)
+	out := api.Page{
+		Id: text(p.id), SpaceId: text(p.space), Status: api.PageStatus(p.status), Title: p.title, ParentId: textOf(p.parent), Position: int(p.place),
+		AuthorId: p.author, OwnerId: p.owner, CreatedAt: p.created, Version: p.version,
+		UnderscoreLinks: api.WebLinks{Base: &base, Webui: "/pages/" + text(p.id)},
+	}
+	if p.parent != nil {
+		kind := api.PageParentType("page")
+		out.ParentType = &kind
+	}
+	if p.document != nil {
+		var doc storageformat.Node
+		if err := json.Unmarshal(p.document, &doc); err != nil {
+			return out, err
+		}
+		out.Body.Storage = &api.BodyValue{Representation: "storage", Value: storageformat.ToStorage(&doc)}
+	}
+	return out, nil
+}
+
+func (s *Service) answer(w http.ResponseWriter, r *http.Request, status int, p *page) error {
+	out, err := s.show(r, p)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, status, out)
+	return nil
+}
+
+func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	q := httpapi.ReadQuery(r)
+	body := q.OneOf("body-format", "storage") != ""
+	number := q.Int("version", 0, 1, 1<<31-1)
+	q.Refuse("get-draft", "Drafts aren't supported yet.")
+	if err := q.Err(); err != nil {
+		return err
+	}
+	p, err := scan(s.DB.QueryRow(r.Context(), picked(body)+from+"CASE WHEN $2 = 0 THEN p.version ELSE $2 END WHERE p.id = $1", id, number), body)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errMissing
+	}
+	if err != nil {
+		return err
+	}
+	return s.answer(w, r, http.StatusOK, p)
+}
+
+func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	q := httpapi.ReadQuery(r)
+	return s.listed(w, r, q, q.IDs("id", 250), q.IDs("space-id", 100), false)
+}
+
+func (s *Service) listInSpace(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	id, err := s.space(r)
+	if err != nil {
+		return err
+	}
+	q := httpapi.ReadQuery(r)
+	return s.listed(w, r, q, nil, []int64{id}, q.OneOf("depth", "all", "root") == "root")
+}
+
+// space reads the space in the path, which must exist.
+func (s *Service) space(r *http.Request) (int64, error) {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return 0, err
+	}
+	err = s.DB.QueryRow(r.Context(), "SELECT id FROM spaces WHERE id = $1", id).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, errSpace
+	}
+	return id, err
+}
+
+// sorts has the column for each way to sort, and what a cursor remembers of it.
+var sorts = map[string]struct {
+	column, kind string
+	value        func(*page) string
+}{
+	"id":            {"''::text", "text", func(*page) string { return "" }},
+	"title":         {"p.title", "text", func(p *page) string { return p.title }},
+	"created-date":  {"p.created_at", "timestamptz", func(p *page) string { return p.created.Format(time.RFC3339Nano) }},
+	"modified-date": {"p.modified_at", "timestamptz", func(p *page) string { return p.modified.Format(time.RFC3339Nano) }},
+}
+
+func (s *Service) listed(w http.ResponseWriter, r *http.Request, q *httpapi.Query, ids, spaces []int64, top bool) error {
+	statuses := q.Several("status", "current", "archived", "trashed", "draft")
+	if statuses == nil {
+		statuses = []string{"current", "archived"}
+	}
+	var title *string
+	if q.Has("title") {
+		t := q.Text("title")
+		title = &t
+	}
+	sort := q.OneOf("sort", "id", "-id", "created-date", "-created-date", "modified-date", "-modified-date", "title", "-title")
+	if sort == "" {
+		sort = "id"
+	}
+	body, limit := q.OneOf("body-format", "storage") != "", q.Int("limit", 25, 1, 250)
+	name, down := strings.CutPrefix(sort, "-")
+	by := sorts[name]
+	after := q.Cursor(sort)
+	if after != nil && by.kind == "timestamptz" {
+		if _, err := time.Parse(time.RFC3339Nano, after.Value); err != nil {
+			q.Wrong("cursor", "Use the one from the answer before.")
+		}
+	}
+	if err := q.Err(); err != nil {
+		return err
+	}
+	args := []any{ids, spaces, statuses, title, top, limit + 1}
+	compare, way, start := ">", "ASC", ""
+	if down {
+		compare, way = "<", "DESC"
+	}
+	if after != nil {
+		start = " AND (" + by.column + ", p.id) " + compare + " ($7::" + by.kind + ", $8::bigint)"
+		args = append(args, after.Value, after.ID)
+	}
+	rows, err := s.DB.Query(r.Context(), picked(body)+from+`p.version
+		WHERE ($1::bigint[] IS NULL OR p.id = ANY($1)) AND ($2::bigint[] IS NULL OR p.space_id = ANY($2)) AND p.status = ANY($3)
+		AND ($4::text IS NULL OR p.title = $4) AND (NOT $5 OR p.parent_id IS NULL)`+start+
+		" ORDER BY "+by.column+" "+way+", p.id "+way+" LIMIT $6", args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	base := s.Origin(r)
+	answer := api.Pages{Results: []api.Page{}, UnderscoreLinks: api.ListLinks{Base: &base}}
+	var last *page
+	size := 0
+	for rows.Next() {
+		p, err := scan(rows, body)
+		if err != nil {
+			return err
+		}
+		// Long pages make a shorter part, so that one answer never fills the memory.
+		size += len(p.document)
+		if len(answer.Results) == limit || last != nil && size > maxInAnswer {
+			next := q.Next(w, r, httpapi.Cursor{Sort: sort, Value: by.value(last), ID: last.id})
+			answer.UnderscoreLinks.Next = &next
+			break
+		}
+		out, err := s.show(r, p)
+		if err != nil {
+			return err
+		}
+		answer.Results, last = append(answer.Results, out), p
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
+func checkTitle(title string, problems map[string]string) string {
+	title = strings.TrimSpace(title)
+	if title == "" || utf8.RuneCountInString(title) > 255 {
+		problems["title"] = "Enter a title of up to 255 characters."
+	}
+	return title
+}
+
+func checkMessage(message *string, problems map[string]string) string {
+	if message == nil {
+		return ""
+	}
+	if utf8.RuneCountInString(*message) > maxMessage {
+		problems["message"] = "It can have at most 1000 characters."
+	}
+	return *message
+}
+
+// titleTaken turns a second page with the same title into a message.
+func titleTaken(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "pages_title" {
+		return httpapi.Invalid(map[string]string{"title": "Another page in this space has this title."})
+	}
+	return err
+}
+
+// read turns the body that a program sent into a document.
+func read(body *api.BodyWrite, problems map[string]string) *storageformat.Node {
+	source := ""
+	switch {
+	case body == nil:
+	case body.Storage != nil && body.Storage.Representation == "storage" && body.Value == nil:
+		source = body.Storage.Value
+	case body.Storage == nil && body.Value != nil && body.Representation != nil && *body.Representation == "storage":
+		source = *body.Value
+	default:
+		problems["body"] = "Send storage format."
+	}
+	if len(source) > maxStorage {
+		problems["body"] = "A page can have at most 5 MB."
+		return nil
+	}
+	if !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
+		problems["body"] = "It has characters that can't be stored."
+		return nil
+	}
+	return storageformat.ToDoc(source)
+}
+
+func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	q := httpapi.ReadQuery(r)
+	top := q.Bool("root-level")
+	q.Refuse("private", "Private pages aren't supported yet.")
+	if err := q.Err(); err != nil {
+		return err
+	}
+	body, err := httpapi.ReadKnownUpTo[api.PageCreate](w, r, maxBody)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	if body.Status != nil && *body.Status != "current" {
+		problems["status"] = "Only current pages can be created yet."
+	}
+	title := ""
+	if body.Title != nil {
+		title = *body.Title
+	}
+	title = checkTitle(title, problems)
+	space, ok := httpapi.ParseID(body.SpaceId)
+	if !ok {
+		problems["spaceId"] = "It must be a number."
+	}
+	parent, err := optionalID("parentId", body.ParentId, problems)
+	if err != nil {
+		return err
+	}
+	if top && parent != nil {
+		problems["parentId"] = "Leave it out for a page at the top."
+	}
+	doc := read(body.Body, problems)
+	if len(problems) > 0 {
+		return httpapi.Invalid(problems)
+	}
+	var p *page
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		home, err := lockSpace(r.Context(), tx, space)
+		if err != nil {
+			return err
+		}
+		if parent == nil && !top {
+			parent = home
+		} else if err := checkParent(r.Context(), tx, space, 0, parent); err != nil {
+			return err
+		}
+		id, err := add(r.Context(), tx, space, parent, title, doc, u.ID)
+		if err != nil {
+			return err
+		}
+		p, err = find(r.Context(), tx, id, false, "")
+		return err
+	})
+	if err != nil {
+		return titleTaken(err)
+	}
+	return s.answer(w, r, http.StatusOK, p)
+}
+
+func optionalID(field string, value *string, problems map[string]string) (*int64, error) {
+	if value == nil {
+		return nil, nil
+	}
+	id, ok := httpapi.ParseID(*value)
+	if !ok {
+		problems[field] = "It must be a number."
+	}
+	return &id, nil
+}
+
+// add makes a page the last one below its parent. The space must be locked.
+func add(ctx context.Context, tx pgx.Tx, space int64, parent *int64, title string, doc *storageformat.Node, user string) (id int64, err error) {
+	document, err := json.Marshal(doc)
+	if err != nil {
+		return 0, err
+	}
+	place, err := lastPlace(ctx, tx, space, parent)
+	if err != nil {
+		return 0, err
+	}
+	err = tx.QueryRow(ctx, `INSERT INTO pages (space_id, parent_id, title, place, author_id, owner_id) VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
+		space, parent, title, place, user).Scan(&id)
+	if err != nil {
+		return 0, err
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO page_versions (page_id, number, title, document, author_id) VALUES ($1, 1, $2, $3::text::jsonb, $4)", id, title, string(document), user)
+	return id, err
+}
+
+// AddHome gives a new space its first page.
+func AddHome(ctx context.Context, tx pgx.Tx, space int64, title, user string) error {
+	id, err := add(ctx, tx, space, nil, title, &storageformat.Node{Type: "doc"}, user)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "UPDATE spaces SET homepage_id = $2 WHERE id = $1", space, id)
+	return err
+}
+
+// publish adds a version to a locked page. Without a document it keeps the one it has.
+func publish(ctx context.Context, tx pgx.Tx, p *page, title string, doc *storageformat.Node, message, user string) error {
+	var document *string
+	if doc != nil {
+		data, err := json.Marshal(doc)
+		if err != nil {
+			return err
+		}
+		text := string(data)
+		document = &text
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id, message)
+		SELECT $1, $2::integer + 1, $3, coalesce($4::text::jsonb, document), $5, $6 FROM page_versions WHERE page_id = $1 AND number = $2`,
+		p.id, p.latest, title, document, user, message)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "UPDATE pages SET version = version + 1, title = $2, modified_at = now() WHERE id = $1", p.id, title)
+	return err
+}
+
+// change runs do with the locked page and its locked space, and answers with the page as it is then.
+func (s *Service) change(r *http.Request, do func(tx pgx.Tx, p *page) error) (*page, error) {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var p *page
+	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+		// Always the space first, so that two requests don't wait for each other.
+		var space int64
+		err := tx.QueryRow(r.Context(), "SELECT space_id FROM pages WHERE id = $1", id).Scan(&space)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errMissing
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := lockSpace(r.Context(), tx, space); err != nil {
+			return err
+		}
+		if p, err = find(r.Context(), tx, id, false, "FOR UPDATE OF p"); err != nil {
+			return err
+		}
+		if err := do(tx, p); err != nil {
+			return err
+		}
+		p, err = find(r.Context(), tx, id, false, "")
+		if err == errMissing { // do deleted it
+			return nil
+		}
+		return err
+	})
+	return p, titleTaken(err)
+}
+
+func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	body, err := httpapi.ReadKnownUpTo[api.PageUpdate](w, r, maxBody)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	if body.Id != r.PathValue("id") {
+		problems["id"] = "It must be the page in the address."
+	}
+	if body.Status != "current" {
+		problems["status"] = "Only current pages can be changed yet."
+	}
+	title, message := checkTitle(body.Title, problems), checkMessage(body.Version.Message, problems)
+	parent, err := optionalID("parentId", body.ParentId, problems)
+	if err != nil {
+		return err
+	}
+	doc := read(&body.Body, problems)
+	if len(problems) > 0 {
+		return httpapi.Invalid(problems)
+	}
+	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+		if p.status == "trashed" {
+			return errTrashed
+		}
+		if body.Version.Number != p.latest+1 {
+			return errOld
+		}
+		if body.SpaceId != nil && *body.SpaceId != text(p.space) {
+			return httpapi.Invalid(map[string]string{"spaceId": "A page can't move to another space here."})
+		}
+		if body.OwnerId != nil {
+			done, err := tx.Exec(r.Context(), `UPDATE pages SET owner_id = u.id FROM users u
+				WHERE pages.id = $1 AND replace(u.id::text, '-', '') = $2 AND u.active`, p.id, *body.OwnerId)
+			if err != nil {
+				return err
+			}
+			if done.RowsAffected() == 0 {
+				return httpapi.Invalid(map[string]string{"ownerId": "Choose someone with an active account."})
+			}
+		}
+		if parent != nil && (p.parent == nil || *parent != *p.parent) {
+			if err := checkParent(r.Context(), tx, p.space, p.id, parent); err != nil {
+				return err
+			}
+			place, err := lastPlace(r.Context(), tx, p.space, parent)
+			if err != nil {
+				return err
+			}
+			if err := put(r.Context(), tx, p.id, parent, place); err != nil {
+				return err
+			}
+		}
+		return publish(r.Context(), tx, p, title, doc, message, u.ID)
+	})
+	if err != nil {
+		return err
+	}
+	return s.answer(w, r, http.StatusOK, p)
+}
+
+func (s *Service) rename(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	body, err := httpapi.ReadKnown[api.PageTitle](w, r)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	if body.Status != "current" {
+		problems["status"] = "Only current pages can be changed yet."
+	}
+	title := checkTitle(body.Title, problems)
+	if len(problems) > 0 {
+		return httpapi.Invalid(problems)
+	}
+	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+		if p.status == "trashed" {
+			return errTrashed
+		}
+		if title == p.title {
+			return nil
+		}
+		return publish(r.Context(), tx, p, title, nil, "", u.ID)
+	})
+	if err != nil {
+		return err
+	}
+	return s.answer(w, r, http.StatusOK, p)
+}
+
+func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	q := httpapi.ReadQuery(r)
+	purge := q.Bool("purge")
+	q.Refuse("draft", "Drafts aren't supported yet.")
+	if err := q.Err(); err != nil {
+		return err
+	}
+	_, err := s.change(r, func(tx pgx.Tx, p *page) error {
+		if !purge {
+			if p.status == "trashed" {
+				return errTrashed
+			}
+			return trash(r.Context(), tx, p)
+		}
+		if p.status != "trashed" {
+			return httpapi.Fail(http.StatusBadRequest, "Only a page in the trash can be deleted for good.")
+		}
+		// Until there are permissions. This can't be undone, so not everyone may.
+		var allowed bool
+		err := tx.QueryRow(r.Context(), "SELECT $2 OR p.owner_id = $3 OR s.owner_id = $3 FROM pages p JOIN spaces s ON s.id = p.space_id WHERE p.id = $1",
+			p.id, u.Administrator, u.ID).Scan(&allowed)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return httpapi.Fail(http.StatusForbidden, "Only the owner of the page or space, or an administrator, can delete it for good.")
+		}
+		_, err = tx.Exec(r.Context(), "DELETE FROM pages WHERE id = $1", p.id)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// document is a page for our own editor.
+type document struct {
+	ID       string          `json:"id"`
+	SpaceID  string          `json:"spaceId"`
+	Title    string          `json:"title"`
+	Version  api.Version     `json:"version"`
+	Document json.RawMessage `json:"document"`
+	CanEdit  bool            `json:"canEdit"`
+}
+
+func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, id int64) error {
+	p, err := find(r.Context(), s.DB, id, true, "")
+	if err != nil {
+		return err
+	}
+	// An empty document is stored without content, but editors need the list.
+	var doc struct {
+		Type    string            `json:"type"`
+		Content []json.RawMessage `json:"content"`
+	}
+	if err := json.Unmarshal(p.document, &doc); err != nil {
+		return err
+	}
+	if doc.Content == nil {
+		doc.Content = []json.RawMessage{}
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, p.status == "current"})
+	return nil
+}
+
+func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	return s.answerDocument(w, r, id)
+}
+
+func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	body, err := httpapi.ReadUpTo[struct {
+		BasedOn  int
+		Title    string
+		Document *storageformat.Node
+		Message  *string
+	}](w, r, maxBody)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	title, message := checkTitle(body.Title, problems), checkMessage(body.Message, problems)
+	if err := storageformat.Check(body.Document); err != nil {
+		problems["document"] = "The document can't be stored: " + err.Error() + "."
+	} else if len(storageformat.ToStorage(body.Document)) > maxStorage {
+		problems["document"] = "A page can have at most 5 MB."
+	}
+	if len(problems) > 0 {
+		return httpapi.Invalid(problems)
+	}
+	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+		if p.status == "trashed" {
+			return errTrashed
+		}
+		if body.BasedOn != p.latest {
+			return errOld
+		}
+		return publish(r.Context(), tx, p, title, body.Document, message, u.ID)
+	})
+	if err != nil {
+		return err
+	}
+	return s.answerDocument(w, r, p.id)
+}

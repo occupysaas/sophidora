@@ -682,6 +682,14 @@ func Check(doc *Node) error {
 		if depth > 0 && !known[n.Type] {
 			return fmt.Errorf("there is no node type %q", n.Type)
 		}
+		if level := get[int](n.Attrs, "level"); n.Type == "heading" && (level < 1 || level > 6) {
+			return errors.New("a heading has a level from 1 to 6")
+		}
+		for _, m := range n.Marks {
+			if !knownMark(m) {
+				return fmt.Errorf("there is no such formatting as %q", m.Type)
+			}
+		}
 		for _, c := range n.Content {
 			if err := walk(c, depth+1); err != nil {
 				return err
@@ -702,6 +710,24 @@ func Check(doc *Node) error {
 	return nil
 }
 
+// knownMark says whether formatted and writeInline would write a mark.
+func knownMark(m Mark) bool {
+	switch m.Type {
+	case "strong", "em", "code", "underline", "link":
+		return true
+	case "resourceLink":
+		body := get[string](m.Attrs, "body")
+		return body == "link-body" || body == "plain-text-link-body"
+	case "subsup":
+		kind := get[string](m.Attrs, "type")
+		return kind == "sub" || kind == "sup"
+	case "format":
+		return formats[get[string](m.Attrs, "name")]
+	}
+	return false
+}
+
+// known has the types that write or inlineNode write.
 var known = map[string]bool{"paragraph": true, "heading": true, "rule": true, "blockquote": true, "bulletList": true, "orderedList": true, "listItem": true,
 	"table": true, "tableRow": true, "tableCell": true, "tableHeader": true, "layout": true, "layoutSection": true, "layoutColumn": true,
 	"taskList": true, "taskItem": true, "macro": true, "codeBlock": true, "storage": true,

@@ -1233,14 +1233,16 @@ type PageCreate struct {
 	ParentId *Id `json:"parentId,omitempty"`
 
 	// SpaceId A number, written as text.
-	SpaceId Id                `json:"spaceId"`
-	Status  *PageCreateStatus `json:"status,omitempty"`
+	SpaceId Id `json:"spaceId"`
+
+	// Status Drafts are refused until P3.
+	Status *PageCreateStatus `json:"status,omitempty"`
 
 	// Title Needed unless it is a draft.
 	Title *string `json:"title,omitempty"`
 }
 
-// PageCreateStatus defines model for PageCreate.Status.
+// PageCreateStatus Drafts are refused until P3.
 type PageCreateStatus string
 
 // PageDocument defines model for PageDocument.
@@ -1281,11 +1283,12 @@ type PageStatus string
 
 // PageTitle defines model for PageTitle.
 type PageTitle struct {
+	// Status Drafts are refused until P3.
 	Status PageTitleStatus `json:"status"`
 	Title  string          `json:"title"`
 }
 
-// PageTitleStatus defines model for PageTitle.Status.
+// PageTitleStatus Drafts are refused until P3.
 type PageTitleStatus string
 
 // PageUpdate defines model for PageUpdate.
@@ -1301,13 +1304,15 @@ type PageUpdate struct {
 	ParentId *Id `json:"parentId,omitempty"`
 
 	// SpaceId Only the space that it is in.
-	SpaceId *Id              `json:"spaceId,omitempty"`
+	SpaceId *Id `json:"spaceId,omitempty"`
+
+	// Status Drafts are refused until P3.
 	Status  PageUpdateStatus `json:"status"`
 	Title   string           `json:"title"`
 	Version VersionWrite     `json:"version"`
 }
 
-// PageUpdateStatus defines model for PageUpdate.Status.
+// PageUpdateStatus Drafts are refused until P3.
 type PageUpdateStatus string
 
 // PageVersion defines model for PageVersion.
@@ -1458,7 +1463,7 @@ type SpaceStatus string
 type SpaceUpdate struct {
 	Description *string `json:"description,omitempty"`
 
-	// HomepageId Refused until spaces have pages (P2).
+	// HomepageId A page in this space.
 	HomepageId   *Id          `json:"homepageId,omitempty"`
 	Name         *string      `json:"name,omitempty"`
 	SpaceOwnerId *string      `json:"spaceOwnerId,omitempty"`
@@ -1706,7 +1711,7 @@ type GetPagesParamsBodyFormat string
 
 // CreatePageParams defines parameters for CreatePage.
 type CreatePageParams struct {
-	// Private Only its author can see it. Comes with A2.
+	// Private Only its author can see it. Refused if true, until pages have restrictions (A2).
 	Private *bool `form:"private,omitempty" json:"private,omitempty"`
 
 	// RootLevel At the top of the space. Not together with `parentId`.
@@ -1717,6 +1722,8 @@ type CreatePageParams struct {
 type DeletePageParams struct {
 	// Purge Delete a page in the trash for good.
 	Purge *bool `form:"purge,omitempty" json:"purge,omitempty"`
+
+	// Draft Refused if true, until there are drafts (P3).
 	Draft *bool `form:"draft,omitempty" json:"draft,omitempty"`
 }
 
@@ -1724,9 +1731,11 @@ type DeletePageParams struct {
 type GetPageParams struct {
 	// BodyFormat Other formats get 400.
 	BodyFormat *GetPageParamsBodyFormat `form:"body-format,omitempty" json:"body-format,omitempty"`
-	GetDraft   *bool                    `form:"get-draft,omitempty" json:"get-draft,omitempty"`
 
-	// Version An earlier version. Comes with P3.
+	// GetDraft Refused if true, until there are drafts (P3).
+	GetDraft *bool `form:"get-draft,omitempty" json:"get-draft,omitempty"`
+
+	// Version An earlier version.
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 

@@ -174,6 +174,8 @@ func TestCheck(t *testing.T) {
 		`{"type":"doc","content":[{"type":"storage","attrs":{"name":"p","source":"<p>"}}]}`,
 		`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"a","marks":[{"type":"format","attrs":{"name":"b><p"}}]}]}]}`,
 		`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"\u0001"}]}]}`,
+		`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"a","marks":[{"type":"blink"}]}]}]}`,
+		`{"type":"doc","content":[{"type":"heading","attrs":{"level":7}}]}`,
 	} {
 		var doc *Node
 		if err := json.Unmarshal([]byte(text), &doc); err != nil {

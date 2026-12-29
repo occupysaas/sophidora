@@ -52,6 +52,34 @@ func (q *Query) Text(name string) string {
 	return q.values.Get(name)
 }
 
+// Has says whether a parameter was sent.
+func (q *Query) Has(name string) bool { return q.values.Has(name) }
+
+// Wrong remembers a problem that the caller found.
+func (q *Query) Wrong(name, message string) { q.problems[name] = message }
+
+// Bool returns a parameter that is true or false, and false if it wasn't sent.
+func (q *Query) Bool(name string) bool { return q.OneOf(name, "true", "false") == "true" }
+
+// Refuse is for a parameter that only works if it is false so far.
+func (q *Query) Refuse(name, message string) {
+	if q.Bool(name) {
+		q.problems[name] = message
+	}
+}
+
+// Several returns the values of a parameter that must all be among these. It is
+// nil if the parameter wasn't sent.
+func (q *Query) Several(name string, allowed ...string) []string {
+	values := q.List(name, len(allowed))
+	for _, value := range values {
+		if !slices.Contains(allowed, value) {
+			q.problems[name] = "Each must be one of: " + strings.Join(allowed, ", ") + "."
+		}
+	}
+	return values
+}
+
 // OneOf returns a parameter that must be one of these values, or empty text if
 // it wasn't sent.
 func (q *Query) OneOf(name string, allowed ...string) string {
