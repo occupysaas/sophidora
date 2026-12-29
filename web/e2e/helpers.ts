@@ -15,10 +15,11 @@ export async function open(page: Page, path: string, locale = 'en', theme = 'lig
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** Checks accessibility, alignment, and that nothing is wider than the window. */
+/** Checks accessibility, alignment, and that nothing is wider than the window. On
+ * phones innerWidth grows with what is too wide, so it can't show that. */
 export async function checkPage(page: Page) {
   expect(await misaligned(page)).toEqual([])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   // Not on by default: targets of at least 24 by 24 pixels.
   const axe = new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } })
   expect((await axe.analyze()).violations).toEqual([])

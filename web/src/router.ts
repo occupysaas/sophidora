@@ -29,6 +29,8 @@ export const router = createRouter({
     ...navigation,
     { path: '/spaces/:key', meta: { title: 'space.title' }, component: () => import('./spaces/SpacePage.vue') },
     { path: '/pages/:id', meta: { title: 'page.page' }, component: () => import('./pages/PagePage.vue') },
+    { path: '/notifications', meta: { title: 'notifications.title' }, component: () => import('./notifications/NotificationsPage.vue') },
+    { path: '/email/stop/:token', meta: { title: 'email.stop', public: true }, component: () => import('./notifications/StopEmailsPage.vue') },
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },
     { path: '/sign-in', meta: { title: 'signIn.title', public: true }, component: SignInPage },
     { path: '/:path(.*)*', meta: { title: 'notFound.title' }, component: NotFoundPage },

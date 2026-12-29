@@ -27,6 +27,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/mail"
+	"github.com/occupysaas/sophidora/internal/notifications"
 	"github.com/occupysaas/sophidora/internal/s3"
 	"github.com/occupysaas/sophidora/internal/search"
 	"github.com/occupysaas/sophidora/internal/server"
@@ -240,8 +241,8 @@ func run(ctx context.Context, ready func(address string)) error {
 	if unencrypted(site) {
 		slog.Warn("SOPHIDORA_URL has no HTTPS, so others on the way can read passwords")
 	}
-	// Nothing sends email yet. Wrong settings should still show at the start.
-	if _, err = sender(site); err != nil {
+	post, err := sender(site)
+	if err != nil {
 		return err
 	}
 	oidc, err := provider()
@@ -274,7 +275,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err := stored.Check(ctx); err != nil {
 		return err
 	}
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, OIDC: oidc, Proxies: networks})
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, Email: post != nil, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}
@@ -287,6 +288,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	var work sync.WaitGroup
 	work.Go(func() { stored.Run(background) })
 	work.Go(func() { (&search.Service{DB: db}).Run(background) })
+	work.Go(func() { notifications.Emails{DB: db, Mail: post, Site: site}.Run(background) })
 	defer work.Wait()
 	defer stop()
 

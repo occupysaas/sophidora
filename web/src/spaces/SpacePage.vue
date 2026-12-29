@@ -54,6 +54,21 @@ watch([space, locale], () => {
   if (space.value) document.title = `${space.value.name} · Sophidora`
 }, { flush: 'post' })
 
+const watching = ref<boolean>()
+/** Without `to` it only asks. */
+async function watchSpace(to?: boolean) {
+  const id = space.value!.id
+  const params = { path: { id } }
+  const { data } = await (to === undefined ? api.GET('/api/sophidora/1/spaces/{id}/watch', { params }) : api.PUT('/api/sophidora/1/spaces/{id}/watch', { params, body: { watching: to } })).catch(() => ({ data: undefined }))
+  if (id !== space.value?.id) return
+  if (data) watching.value = data.watching
+  if (to !== undefined) failed.value = !data
+}
+watch(() => space.value?.id, (id) => {
+  watching.value = undefined
+  if (id) void watchSpace()
+})
+
 async function setStatus(status: Schemas['SpaceStatus']) {
   if (busy.value || !space.value) return
   busy.value = true
@@ -72,6 +87,7 @@ async function setStatus(status: Schemas['SpaceStatus']) {
       <AppButton @click="sharing = true">{{ t('permission.title') }}</AppButton>
       <AppButton :aria-busy="busy" @click="setStatus(space!.status === 'archived' ? 'current' : 'archived')">{{ t(busy ? 'state.loading' : space!.status === 'archived' ? 'space.restore' : 'space.archive') }}</AppButton>
     </template>
+    <AppButton v-if="state === 'done' && watching !== undefined" @click="watchSpace(!watching)">{{ t(watching ? 'watch.stopSpace' : 'watch.space') }}</AppButton>
   </PageHeader>
   <LoadingSpinner v-if="state === 'loading'" />
   <EmptyState v-else-if="state === 'missing'" :title="t('notFound.text')"><AppButton to="/spaces">{{ t('home.open') }}</AppButton></EmptyState>

@@ -17,6 +17,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/httpapi"
 	"github.com/occupysaas/sophidora/internal/links"
+	"github.com/occupysaas/sophidora/internal/notifications"
 	"github.com/occupysaas/sophidora/internal/pages"
 	"github.com/occupysaas/sophidora/internal/search"
 	"github.com/occupysaas/sophidora/internal/spaces"
@@ -34,6 +35,8 @@ type Config struct {
 	// links use the address of each request.
 	URL  string
 	OIDC auth.OIDCConfig
+	// Email says whether email is set up.
+	Email bool
 	// Proxies are the networks of proxies whose X-Forwarded-For is true.
 	Proxies []netip.Prefix
 }
@@ -80,6 +83,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&spaces.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&pages.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&comments.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	(&notifications.Service{DB: c.DB, Origin: accounts.Origin, Email: c.Email}).Routes(mux, accounts)
 	(&links.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&search.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&confluence.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)

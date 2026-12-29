@@ -33,6 +33,7 @@ const paths = {
   rows: 'M4 4h16v6H4zM4 14h16v6H4z',
   columns: 'M4 4h6v16H4zM14 4h6v16h-6z',
   cells: 'M4 5h16v14H4zM12 5v3M12 16v3M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2',
+  bell: 'M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20h4',
   search: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5',
 }
 export type IconName = keyof typeof paths

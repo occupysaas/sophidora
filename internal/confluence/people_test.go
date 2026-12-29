@@ -75,13 +75,18 @@ func TestMatchingKnowsEveryColumn(t *testing.T) {
 		"api_tokens.user_id",                         // only accounts
 		"attachment_versions.author_id",              // in become
 		"comments.author_id", "comments.resolver_id", // in become
-		"group_members.user_id",                                                                     // the export doesn't have them
-		"imported_people.user_id",                                                                   // in become
-		"known_browsers.user_id",                                                                    // only accounts
-		"oidc_links.user_id",                                                                        // only accounts
-		"page_drafts.user_id",                                                                       // drafts aren't imported
-		"page_restrictions.user_id", "page_versions.author_id", "pages.author_id", "pages.owner_id", // in become
-		"sessions.user_id",                                                  // only accounts
-		"space_permissions.user_id", "spaces.author_id", "spaces.owner_id"}, // in become
+		"group_members.user_id",                                // the export doesn't have them
+		"imported_people.user_id",                              // in become
+		"known_browsers.user_id",                               // only accounts
+		"notifications.actor_id", "notifications.recipient_id", // imports tell nobody
+		"oidc_links.user_id",  // only accounts
+		"page_drafts.user_id", // drafts aren't imported
+		"page_restrictions.user_id", "page_versions.author_id",
+		"page_watches.user_id",              // only accounts
+		"pages.author_id", "pages.owner_id", // in become
+		"sessions.user_id", // only accounts
+		"space_permissions.user_id",
+		"space_watches.user_id",                // only accounts
+		"spaces.author_id", "spaces.owner_id"}, // in become
 		"\n"))
 }

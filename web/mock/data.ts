@@ -103,6 +103,14 @@ export function seed() {
       1: [{ kind: 'everyone', name: '', allows: ['view', 'create', 'edit', 'delete', 'comment'] }, { kind: 'group', id: '500', name: 'Mechanics', allows: ['view', 'administer'] }],
       2: [{ kind: 'everyone', name: '', allows: ['view'] }],
     } as Record<string, Schemas['SpacePermission'][]>,
+    /** What Ada was told, newest first. */
+    notifications: [
+      { id: '601', kind: 'mentioned', pageId: '102', commentId: '400', actorId: mei.id, createdAt: '2026-12-11T08:00:00Z', read: false },
+      { id: '600', kind: 'edited', pageId: '102', actorId: mei.id, createdAt: '2026-12-10T14:30:00Z', read: true },
+    ] as { id: string; kind: Schemas['Notification']['kind']; pageId: string; commentId?: string; actorId: string; createdAt: string; read: boolean }[],
+    settings: { email: true, language: 'en', available: true } as Schemas['NotificationSettings'],
+    /** The pages and spaces that Ada watches. */
+    watched: ['102'],
     nextId: 1000,
   }
 }

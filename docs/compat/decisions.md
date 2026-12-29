@@ -63,3 +63,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 57 | 2026-12-29 | E5 | A link to a page that someone can't see looks like one to a page that doesn't exist, with the text as it was written. | Anything else would tell them that the page is there, or its new title. [Design](../superpowers/specs/2026-12-29-e5-links-mentions-design.md) |
 | 58 | 2026-12-29 | E5 | Links are stored by space and title. A table remembers which page they led to, and the title is brought up to date whenever a text is sent, also in storage format. | Links survive renames without changing the pages that have them. |
 | 59 | 2026-12-29 | E5 | If a page gets a title that another one had, published links stay with the page that they led to. | Whoever wrote them meant that page. |
+| 60 | 2026-12-29 | N1 | People watch pages that they create, edit or comment on. Once they stop, writing on the page doesn't start it again. Nobody watches a space by default. | Whoever worked on a page wants to know what happens to it, and "stop" has to hold. [Design](../superpowers/specs/2026-12-29-n1-watching-design.md) |
+| 61 | 2026-12-29 | N1 | Whether someone may see a page is checked when a notification is made, listed, counted and sent by email. | Access can change in between. |
+| 62 | 2026-12-29 | N1 | Emails have the page's title and who did what, but nothing of what was written. | Emails are kept and forwarded where our access rules don't reach. |
+| 63 | 2026-12-29 | N1 | Importing tells nobody. | It would be thousands of old changes at once. |

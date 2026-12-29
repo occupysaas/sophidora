@@ -7,7 +7,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F2 | People can't change or reset their own password. | Whoever runs the server uses `sophidora set-password`. |
 | F2 | There are no pages for accounts or API tokens. | `sophidora add-user`, and the API for tokens. |
 | F2 | One sign-in provider, without groups from it. Someone needs an account before their first single sign-on. | `sophidora add-user -no-password` |
-| F2 | Nothing sends email yet except `sophidora test-email`. | |
 | F2 | Pull requests aren't checked against GitHub's list of vulnerable packages. That needs a public repository. | `security.yml` checks each week and when packages change on `main`. |
 | F2 | If a proxy isn't named in `SOPHIDORA_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
 | F2 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
@@ -47,7 +46,10 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E3 | A list of child pages has one level, and only those of its own page. Others show their settings as text. | The settings are kept. |
 | E3 | The settings of other macros can't be changed in the editor. | Change them in storage format. |
 | E3 | In the editor, the table of contents and the list of child pages only show their name. | Publish to see them. |
-| E5 | Nobody is told that they were mentioned. | Send them the address of the page. |
 | E5 | How an export names people in mentions is a guess. If it is wrong, they show "Unknown person". | The text keeps what it had. I7 tries a real export. |
 | E5 | If another page takes over an earlier title, links with that title in comments, drafts and old versions lead to the new one. | Links in published pages stay right. |
 | E5 | Links in comments don't count for "Pages that link here". | Search for the title. |
+| N1 | Notifications about edits don't say what changed. | "History" on the page compares versions. |
+| N1 | Nobody can turn off only some kinds of notifications. | Stop watching the page or space. Mentions always arrive. |
+| N1 | The number on the bell is up to a minute old. | It is also looked up whenever another page opens. |
+| N1 | Someone who watches a space hears of a page's edits by programs, too. | Several edits by one account are one notification until it is read. |
