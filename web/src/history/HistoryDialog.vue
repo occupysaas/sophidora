@@ -28,8 +28,8 @@ const names = ref(new Map<string, string>())
 const chosen = ref<number>()
 /** The version that the chosen one is compared with. 0 is an empty page. */
 const other = ref('0')
-/** The version before the chosen one. An imported page can lack some numbers. */
-const before = ref(0)
+/** The version before the chosen one, once it is known. An imported page can lack some numbers. */
+const before = ref<number>()
 const shown = ref<{ chosen: Schemas['PageDocument']; other: Schemas['PageDocument'] }>()
 const state = ref<'loading' | 'failed' | 'done'>('loading')
 const busy = ref(false)
@@ -70,16 +70,24 @@ async function choose(number: number) {
   const mine = ++latest
   chosen.value = number
   state.value = 'loading'
-  const { data } = await api.GET('/wiki/api/v2/pages/{id}/versions/{number}', { params: { path: { id: props.page.id, number } } }).catch(() => ({ data: undefined }))
-  if (mine !== latest) return
-  if (!data) {
-    state.value = 'failed'
-    return
+  // The list goes from new to old. Only below its last line does the server have to say what comes.
+  const next = list.items[list.items.findIndex((v) => v.number === number) + 1]
+  before.value = next?.number
+  other.value = String(next?.number ?? 0)
+  if (!next && list.hasNext) {
+    const { data } = await api.GET('/wiki/api/v2/pages/{id}/versions/{number}', { params: { path: { id: props.page.id, number } } }).catch(() => ({ data: undefined }))
+    if (mine !== latest) return
+    if (!data) {
+      state.value = 'failed'
+      return
+    }
+    before.value = data.prevVersion
+    other.value = String(data.prevVersion ?? 0)
   }
-  before.value = data.prevVersion ?? 0
-  other.value = String(before.value)
+  before.value ??= 0
   void load()
 }
+const retry = () => (before.value === undefined ? choose(chosen.value!) : load())
 // Older first, whichever way round they were chosen.
 const pair = computed(() => {
   if (!shown.value) return
@@ -90,7 +98,7 @@ const pair = computed(() => {
 const others = async (text: string) => {
   const newest = props.page.version.number
   const typed = Number(text.replace(/\D/g, ''))
-  const numbers = typed ? [typed] : [newest, ...list.items.map((v) => v.number), before.value]
+  const numbers = typed ? [typed] : [newest, ...list.items.map((v) => v.number), before.value ?? 0]
   return { options: [...new Set(numbers)].filter((n) => n > 0 && n <= newest && n !== chosen.value).map(option) }
 }
 const option = (n: number) => ({ value: String(n), label: n === 0 ? t('history.empty') : t('history.version', { number: n }) })
@@ -146,12 +154,12 @@ async function restore() {
         <TabPanel tab="changes" class="pt-4">
           <FormField v-if="page.version.number > 1" :label="t('history.with')"><SearchInput v-model="other" :options="current" :search="others" @choose="load" /></FormField>
           <LoadingSpinner v-if="state === 'loading'" />
-          <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
+          <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="retry">{{ t('error.retry') }}</AppButton></EmptyState>
           <ChangeList v-else-if="pair" v-bind="pair" />
         </TabPanel>
         <TabPanel tab="page" class="pt-4">
           <LoadingSpinner v-if="state === 'loading'" />
-          <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
+          <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="retry">{{ t('error.retry') }}</AppButton></EmptyState>
           <template v-else-if="shown">
             <p class="mb-4 text-2xl font-bold wrap-anywhere" dir="auto">{{ shown.chosen.title }}</p>
             <DocumentView v-if="shown.chosen.document.content.length" :document="shown.chosen.document" />

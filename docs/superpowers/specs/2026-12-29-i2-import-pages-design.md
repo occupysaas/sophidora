@@ -11,7 +11,7 @@ The spaces of a Confluence export arrive with their tree, versions, authors and 
 sophidora import -file EXPORT.zip -owner ada@example.com [-versions 5]
 ```
 
-It first prints the same report as `check-export`, then imports. The reader is from [I1](2026-12-28-i1-read-export-design.md).
+It first prints the same report as `check-export`, then imports. The reader is from [I1](2026-12-29-i1-read-export-design.md).
 
 ## Running again
 
