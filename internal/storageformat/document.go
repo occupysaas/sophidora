@@ -46,14 +46,18 @@ type parameter struct {
 	Default bool `json:"default,omitempty"`
 }
 
+// Whole keeps a page as it was written, without looking inside.
+func Whole(source string) *Node {
+	return &Node{Type: "doc", Content: []*Node{raw("storage", &element{name: "page", source: source})}}
+}
+
 // ToDoc turns storage format into a document. Whatever it can't express, it
 // keeps as it was written, so nothing is lost.
 func ToDoc(source string) *Node {
 	doc := &Node{Type: "doc"}
 	root, err := parse(source)
 	if err != nil || tooMuchFormatting(root) {
-		doc.Content = []*Node{raw("storage", &element{name: "page", source: source})}
-		return doc
+		return Whole(source)
 	}
 	doc.Content = blockNodes(root)
 	if Same(source, ToStorage(doc)) {

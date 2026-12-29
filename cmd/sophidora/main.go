@@ -42,6 +42,11 @@ const usage = `Usage:
   sophidora test-email -to ADDRESS               send a message, to check the settings for email
   sophidora check-export -file EXPORT.zip        say what is in an XML export of Confluence, and what Sophidora
                                                  can't take over. Needs no database and changes nothing
+  sophidora import -file EXPORT.zip -owner ADDRESS [-versions NUMBER]
+                                                 copy the spaces of such an export, with their pages. They belong
+                                                 to the account -owner. -versions limits how many versions of
+                                                 each page to bring, from the newest; without it, all.
+                                                 Can run again: what is there already is left alone
   sophidora version                              print the version
   sophidora help                                 print this text
 
@@ -85,6 +90,8 @@ func main() {
 		err = testEmail(ctx, args[1:], os.Stdout)
 	case args[0] == "check-export":
 		err = checkExport(args[1:], os.Stdout)
+	case args[0] == "import":
+		err = importExport(ctx, args[1:], os.Stdout)
 	case args[0] == "version":
 		fmt.Println(version)
 	case args[0] == "help":
@@ -346,7 +353,52 @@ func checkExport(args []string, out io.Writer) error {
 		return err
 	}
 	defer func() { _ = export.Close() }()
-	return export.Report(out)
+	if err := export.Report(out); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, "\nThis only read the file. Nothing was imported.")
+	return err
+}
+
+func importExport(ctx context.Context, args []string, out io.Writer) error {
+	flags := flag.NewFlagSet("import", flag.ContinueOnError)
+	file := flags.String("file", "", "the zip file that Confluence made")
+	owner := flags.String("owner", "", "email address of the account that gets the spaces")
+	versions := flags.Int("versions", 0, "how many versions of each page to bring, 0 for all")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	if *file == "" || *owner == "" {
+		return errors.New("-file must name the zip file that Confluence made, and -owner the email address of the account that gets the spaces")
+	}
+	if *versions < 0 {
+		return errors.New("-versions must be a number from 1, or 0 for all")
+	}
+	db, err := openStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	id, err := auth.ActiveAccount(ctx, db, *owner)
+	if err != nil {
+		return err
+	}
+	export, err := confluence.Open(*file)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = export.Close() }()
+	if err := export.Report(out); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(out, "\nImport"); err != nil {
+		return err
+	}
+	if err := export.Import(ctx, db, confluence.ImportOptions{Owner: id, Versions: *versions}, out); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "\nOnly %s and administrators can see new spaces, until you change their permissions.\nPages that were restricted stay closed to everyone else even then. Files, comments and\npermissions can't be imported yet.\n", *owner)
+	return err
 }
 
 // readPassword asks at a terminal without showing the password. Otherwise it

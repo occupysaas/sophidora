@@ -126,3 +126,30 @@ func TestDrafts(t *testing.T) {
 		s.anonymous().want(401, o[0], o[1], "{}")
 	}
 }
+
+// Imported pages can lack numbers, and their authors have no address.
+func TestImportedHistory(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	ada := s.signIn("ada@example.com")
+	space := ada.addSpace("WORK", "Workshop")
+	id := ada.addPage(space, "", "Plan")
+	var author string
+	if err := s.db.QueryRow(t.Context(), "INSERT INTO users (name, active) VALUES ('Mei from before', false) RETURNING replace(id::text, '-', '')").Scan(&author); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(t.Context(), `INSERT INTO page_versions (page_id, number, title, document, author_id) SELECT $1, n, 'Plan', '{"type":"doc"}', $2 FROM unnest(ARRAY[4, 9]) n`, id, author); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(t.Context(), "UPDATE pages SET version = 9 WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	middle := ada.want(200, "GET", pagesPath+"/"+id+"/versions/4", "")
+	equal(t, "around it", fmt.Sprint(middle.at("prevVersion"), " ", middle.at("nextVersion")), "1 9")
+	ada.want(404, "GET", pagesPath+"/"+id+"/versions/5", "")
+	ada.want(404, "POST", ownPages+id+"/versions/5/restore", "")
+	equal(t, "restored", ada.want(200, "POST", ownPages+id+"/versions/4/restore", "").at("version", "number"), 10.0)
+	account := ada.want(200, "POST", "/wiki/api/v2/users-bulk", `{"accountIds":["`+author+`"]}`)
+	equal(t, "name", account.at("results", 0, "displayName"), "Mei from before")
+	equal(t, "account", account.at("results", 0, "accountStatus"), "inactive")
+}

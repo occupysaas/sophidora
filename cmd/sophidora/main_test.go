@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/store/storetest"
 )
 
@@ -126,8 +127,8 @@ func TestAddUser(t *testing.T) {
 	}
 }
 
-func TestCheckExport(t *testing.T) {
-	t.Setenv("SOPHIDORA_DATABASE_URL", "")
+func smallExport(t *testing.T) string {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "export.zip")
 	file, err := os.Create(path)
 	if err != nil {
@@ -144,13 +145,51 @@ func TestCheckExport(t *testing.T) {
 	if err := errors.Join(z.Close(), file.Close()); err != nil {
 		t.Fatal(err)
 	}
+	return path
+}
+
+func TestCheckExport(t *testing.T) {
+	t.Setenv("SOPHIDORA_DATABASE_URL", "")
+	path := smallExport(t)
 	var out strings.Builder
 	if err := checkExport([]string{"-file", path}, &out); err != nil || !strings.Contains(out.String(), `0  pages in "BIKE" (BIKE)`) {
 		t.Errorf("checkExport = %v, with\n%s", err, out.String())
 	}
+	if !strings.Contains(out.String(), "Nothing was imported") {
+		t.Error("it doesn't say that nothing was imported")
+	}
 	for want, args := range map[string][]string{"-file": nil, "zip file": {"-file", "main.go"}, "only the options": {path}} {
 		if err := checkExport(args, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("checkExport(%q) = %v, want an error about %s", args, err, want)
+		}
+	}
+}
+
+func TestImport(t *testing.T) {
+	t.Setenv("SOPHIDORA_DATABASE_URL", storetest.URL(t))
+	path := smallExport(t)
+	db, err := openStore(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := auth.AddUser(t.Context(), db, auth.User{Email: "ada@example.com", Name: "Ada"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	for want, args := range map[string][]string{
+		"-owner":            {"-file", path},
+		"-file":             {"-owner", "ada@example.com"},
+		"no active account": {"-file", path, "-owner", "x@example.com"},
+		"-versions":         {"-file", path, "-owner", "ada@example.com", "-versions", "-1"},
+	} {
+		if err := importExport(t.Context(), args, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("importExport(%q) = %v, want an error about %s", args, err, want)
+		}
+	}
+	for _, want := range []string{"0 pages and 0 versions were imported", "was imported before"} {
+		var out strings.Builder
+		if err := importExport(t.Context(), []string{"-file", path, "-owner", "Ada@example.com"}, &out); err != nil || !strings.Contains(out.String(), want) {
+			t.Errorf("importExport = %v, want %q in\n%s", err, want, out.String())
 		}
 	}
 }

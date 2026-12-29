@@ -386,7 +386,7 @@ func TestSpacesFromBeforePages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run("ALTER TABLE spaces DROP homepage_id; DROP FUNCTION hidden_pages, page_admits; DROP TABLE page_restrictions, page_drafts, page_versions, pages")
+	run("ALTER TABLE spaces DROP homepage_id; DROP FUNCTION hidden_pages, page_admits; DROP TABLE imported_pages, imported_spaces, imported_people, page_restrictions, page_drafts, page_versions, pages")
 	run("INSERT INTO users (email, name) VALUES ('a@example.com', 'A')")
 	run("INSERT INTO spaces (key, name, author_id, owner_id) SELECT 'K', 'Old', id, id FROM users")
 	sql, err := fs.ReadFile(os.DirFS("../store/migrations"), "0003_pages.sql")

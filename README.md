@@ -26,6 +26,13 @@ file. This changes nothing:
 docker compose run --rm --no-deps -v ./export.zip:/export.zip:ro sophidora check-export -file /export.zip
 ```
 
+To copy its spaces and pages with their history, name the account that gets them.
+Files, comments and permissions can't be imported yet:
+
+```bash
+docker compose run --rm -v ./export.zip:/export.zip:ro sophidora import -file /export.zip -owner you@example.com
+```
+
 ## Develop
 
 You need Go, Node.js 26 and PostgreSQL 18 or later.

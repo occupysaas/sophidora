@@ -24,3 +24,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | A1 | Everyone who is signed in can find the names of all people and groups. | They are needed to choose from. Don't put a secret in the name of a group. |
 | A2 | Whoever gives a page the title of a hidden page learns that the title is taken. | Don't put a secret in a title. |
 | A2 | With thousands of separately restricted pages, every read gets slower: 0.3 s with 10,000. | One restriction on a page above them costs far less. |
+| I2 | Importing was only tested with made-up exports. | Try it on a copy of your database first. |
+| I2 | An imported space isn't updated from a newer export, and can't get another key if its own is taken. | Export when nobody writes in Confluence any more. |
+| I2 | Authors of imported pages aren't connected with accounts here. | I4 matches them. |

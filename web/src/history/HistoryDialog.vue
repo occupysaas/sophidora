@@ -28,6 +28,8 @@ const names = ref(new Map<string, string>())
 const chosen = ref<number>()
 /** The version that the chosen one is compared with. 0 is an empty page. */
 const other = ref('0')
+/** The version before the chosen one. An imported page can lack some numbers. */
+const before = ref(0)
 const shown = ref<{ chosen: Schemas['PageDocument']; other: Schemas['PageDocument'] }>()
 const state = ref<'loading' | 'failed' | 'done'>('loading')
 const busy = ref(false)
@@ -64,9 +66,18 @@ async function load() {
     if (mine === latest) state.value = 'failed'
   }
 }
-function choose(number: number) {
+async function choose(number: number) {
+  const mine = ++latest
   chosen.value = number
-  other.value = String(number - 1)
+  state.value = 'loading'
+  const { data } = await api.GET('/wiki/api/v2/pages/{id}/versions/{number}', { params: { path: { id: props.page.id, number } } }).catch(() => ({ data: undefined }))
+  if (mine !== latest) return
+  if (!data) {
+    state.value = 'failed'
+    return
+  }
+  before.value = data.prevVersion ?? 0
+  other.value = String(before.value)
   void load()
 }
 // Older first, whichever way round they were chosen.
@@ -79,7 +90,7 @@ const pair = computed(() => {
 const others = async (text: string) => {
   const newest = props.page.version.number
   const typed = Number(text.replace(/\D/g, ''))
-  const numbers = typed ? [typed] : [newest, ...list.items.map((v) => v.number), chosen.value! - 1]
+  const numbers = typed ? [typed] : [newest, ...list.items.map((v) => v.number), before.value]
   return { options: [...new Set(numbers)].filter((n) => n > 0 && n <= newest && n !== chosen.value).map(option) }
 }
 const option = (n: number) => ({ value: String(n), label: n === 0 ? t('history.empty') : t('history.version', { number: n }) })
@@ -91,7 +102,7 @@ watch(open, async (isOpen) => {
   shown.value = chosen.value = undefined
   view.value = 'changes'
   await list.restart()
-  if (list.items[0]) choose(list.items[0].number)
+  if (list.items[0]) void choose(list.items[0].number)
 }, { immediate: true })
 
 async function restore() {
