@@ -54,8 +54,8 @@ branch. Bring the fix to `main`, too.
 
 ## After a release
 
-Add it to the job `upgrade` in `.github/workflows/ci.yml`, which today starts from the
-commit before: `./scripts/smoke-upgrade.sh 0.2.0` upgrades that release. Every
+Add it to the list in the job `upgrade` in `.github/workflows/ci.yml`.
+`./scripts/smoke-upgrade.sh 0.2.0` upgrades that release. Every
 release that the README says can be upgraded stays in the list.
 
 ## Version numbers

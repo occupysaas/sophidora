@@ -133,11 +133,14 @@ jobs:
       - name: Build the image and try compose.yaml
         run: ./scripts/smoke-compose.sh
 
-  # There is no release yet, so this starts from the commit before. Once there is one,
-  # add a job for each release that the release text says can be upgraded.
+  # From the commit before, and from each release that can be upgraded.
   upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        from: [HEAD^1, 0.1.0-rc.1]
     permissions:
       contents: read
     steps:
@@ -146,7 +149,9 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Upgrade, compare the answers, and restore the backup
-        run: ./scripts/smoke-upgrade.sh HEAD^1
+        env:
+          FROM: ${{ matrix.from }}
+        run: ./scripts/smoke-upgrade.sh "$FROM"
 
   # Programs written for Confluence, unmodified: docs/compat/clients.md.
   clients:
