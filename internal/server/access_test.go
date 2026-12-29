@@ -59,6 +59,8 @@ func requests(space, page, home string) []request {
 		{"updatePage", "edit", "PUT", p, `{"id":"` + page + `","status":"current","title":"Three","body":{"representation":"storage","value":""},"version":{"number":4}}`},
 		{"updatePageTitle", "edit", "PUT", p + "/title", `{"status":"current","title":"Four"}`},
 		{"movePage", "edit", "POST", o + "/move", `{"parentId":null,"after":null}`},
+		{"getPageRestrictions", "view", "GET", o + "/restrictions", ""},
+		{"setPageRestrictions", "edit", "PUT", o + "/restrictions", `{"restriction":"none","entries":[]}`},
 		{"copyPage", "create", "POST", o + "/copy", `{"parentId":"` + home + `","title":"Copy"}`},
 		{"deletePage", "delete", "DELETE", p, ""},
 		{"getSpacePermissions", "administer", "GET", own + "/spaces/" + space + "/permissions", ""},

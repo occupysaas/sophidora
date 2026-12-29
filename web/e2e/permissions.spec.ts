@@ -1,18 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { expect, test, type Browser, type Page } from '@playwright/test'
-import { checkPage, open } from './helpers'
-import { password } from './setup'
+import { expect, test, type Page } from '@playwright/test'
+import { checkPage, member, open, unique } from './helpers'
 
-const unique = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-
-/** Adds someone who isn't an administrator, and signs them in. */
-async function member(browser: Browser, name: string) {
-  const email = `${unique()}@example.com`
-  execFileSync('../sophidora', ['add-user', '-email', email, '-name', name], { input: password })
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
-  expect((await context.request.post('/api/sophidora/1/session', { data: { email, password } })).ok()).toBe(true)
-  return context.newPage()
-}
 async function add(page: Page, key: string, alone = false) {
   const reply = await page.request.post('/wiki/api/v2/spaces', { data: { key, name: `Space ${key}`, createPrivateSpace: alone } })
   expect(reply.status()).toBe(201)

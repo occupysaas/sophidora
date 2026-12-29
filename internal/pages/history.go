@@ -253,6 +253,11 @@ func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request, u auth.User)
 	if _, err := access.Require(r.Context(), s.DB, u.ID, p.space, access.Edit, errMissing); err != nil {
 		return err
 	}
+	if may, err := mayEdit(r.Context(), s.DB, u.ID, id); err != nil {
+		return err
+	} else if !may {
+		return errRestricted
+	}
 	if body.BasedOn < 1 || body.BasedOn > p.latest {
 		problems["basedOn"] = "The page has no such version."
 	}

@@ -220,6 +220,63 @@ func (e PageCreateStatus) Valid() bool {
 	}
 }
 
+// Defines values for PageDocumentRestriction.
+const (
+	PageDocumentRestrictionEdit PageDocumentRestriction = "edit"
+	PageDocumentRestrictionNone PageDocumentRestriction = "none"
+	PageDocumentRestrictionView PageDocumentRestriction = "view"
+)
+
+// Valid indicates whether the value is a known member of the PageDocumentRestriction enum.
+func (e PageDocumentRestriction) Valid() bool {
+	switch e {
+	case PageDocumentRestrictionEdit:
+		return true
+	case PageDocumentRestrictionNone:
+		return true
+	case PageDocumentRestrictionView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageRestrictionKind.
+const (
+	PageRestrictionKindGroup  PageRestrictionKind = "group"
+	PageRestrictionKindPerson PageRestrictionKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the PageRestrictionKind enum.
+func (e PageRestrictionKind) Valid() bool {
+	switch e {
+	case PageRestrictionKindGroup:
+		return true
+	case PageRestrictionKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageRestrictionsUpdateEntriesKind.
+const (
+	PageRestrictionsUpdateEntriesKindGroup  PageRestrictionsUpdateEntriesKind = "group"
+	PageRestrictionsUpdateEntriesKindPerson PageRestrictionsUpdateEntriesKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the PageRestrictionsUpdateEntriesKind enum.
+func (e PageRestrictionsUpdateEntriesKind) Valid() bool {
+	switch e {
+	case PageRestrictionsUpdateEntriesKindGroup:
+		return true
+	case PageRestrictionsUpdateEntriesKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageStatus.
 const (
 	PageStatusArchived PageStatus = "archived"
@@ -274,6 +331,27 @@ func (e PageUpdateStatus) Valid() bool {
 	case PageUpdateStatusCurrent:
 		return true
 	case PageUpdateStatusDraft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RestrictionLevel.
+const (
+	RestrictionLevelEdit RestrictionLevel = "edit"
+	RestrictionLevelNone RestrictionLevel = "none"
+	RestrictionLevelView RestrictionLevel = "view"
+)
+
+// Valid indicates whether the value is a known member of the RestrictionLevel enum.
+func (e RestrictionLevel) Valid() bool {
+	switch e {
+	case RestrictionLevelEdit:
+		return true
+	case RestrictionLevelNone:
+		return true
+	case RestrictionLevelView:
 		return true
 	default:
 		return false
@@ -390,28 +468,28 @@ func (e SpacePermissionUpdateKind) Valid() bool {
 
 // Defines values for SpaceRight.
 const (
-	Administer SpaceRight = "administer"
-	Comment    SpaceRight = "comment"
-	Create     SpaceRight = "create"
-	Delete     SpaceRight = "delete"
-	Edit       SpaceRight = "edit"
-	View       SpaceRight = "view"
+	SpaceRightAdminister SpaceRight = "administer"
+	SpaceRightComment    SpaceRight = "comment"
+	SpaceRightCreate     SpaceRight = "create"
+	SpaceRightDelete     SpaceRight = "delete"
+	SpaceRightEdit       SpaceRight = "edit"
+	SpaceRightView       SpaceRight = "view"
 )
 
 // Valid indicates whether the value is a known member of the SpaceRight enum.
 func (e SpaceRight) Valid() bool {
 	switch e {
-	case Administer:
+	case SpaceRightAdminister:
 		return true
-	case Comment:
+	case SpaceRightComment:
 		return true
-	case Create:
+	case SpaceRightCreate:
 		return true
-	case Delete:
+	case SpaceRightDelete:
 		return true
-	case Edit:
+	case SpaceRightEdit:
 		return true
-	case View:
+	case SpaceRightView:
 		return true
 	default:
 		return false
@@ -1357,11 +1435,17 @@ type PageDocument struct {
 	// Id A number, written as text.
 	Id Id `json:"id"`
 
+	// Restriction view if only some people may see it, also because of a page above it.
+	Restriction PageDocumentRestriction `json:"restriction"`
+
 	// SpaceId A number, written as text.
 	SpaceId Id      `json:"spaceId"`
 	Title   string  `json:"title"`
 	Version Version `json:"version"`
 }
+
+// PageDocumentRestriction view if only some people may see it, also because of a page above it.
+type PageDocumentRestriction string
 
 // PageDocumentUpdate defines model for PageDocumentUpdate.
 type PageDocumentUpdate struct {
@@ -1379,6 +1463,51 @@ type PageMove struct {
 	After    *Id `json:"after"`
 	ParentId *Id `json:"parentId"`
 }
+
+// PageName defines model for PageName.
+type PageName struct {
+	// Id A number, written as text.
+	Id    Id     `json:"id"`
+	Title string `json:"title"`
+}
+
+// PageRestriction defines model for PageRestriction.
+type PageRestriction struct {
+	CanEdit bool                `json:"canEdit"`
+	Id      string              `json:"id"`
+	Kind    PageRestrictionKind `json:"kind"`
+	Name    string              `json:"name"`
+}
+
+// PageRestrictionKind defines model for PageRestriction.Kind.
+type PageRestrictionKind string
+
+// PageRestrictions defines model for PageRestrictions.
+type PageRestrictions struct {
+	Entries []PageRestriction `json:"entries"`
+
+	// HiddenBy The pages above that only some people may see, which limits this one too. The highest comes first.
+	HiddenBy []PageName `json:"hiddenBy"`
+
+	// Restriction none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
+	Restriction RestrictionLevel `json:"restriction"`
+}
+
+// PageRestrictionsUpdate defines model for PageRestrictionsUpdate.
+type PageRestrictionsUpdate struct {
+	Entries []struct {
+		// CanEdit Always true if the restriction is edit.
+		CanEdit bool                              `json:"canEdit"`
+		Id      string                            `json:"id"`
+		Kind    PageRestrictionsUpdateEntriesKind `json:"kind"`
+	} `json:"entries"`
+
+	// Restriction none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
+	Restriction RestrictionLevel `json:"restriction"`
+}
+
+// PageRestrictionsUpdateEntriesKind defines model for PageRestrictionsUpdate.Entries.Kind.
+type PageRestrictionsUpdateEntriesKind string
 
 // PageStatus defines model for PageStatus.
 type PageStatus string
@@ -1456,6 +1585,9 @@ type Person struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 }
+
+// RestrictionLevel none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
+type RestrictionLevel string
 
 // SearchResult defines model for SearchResult.
 type SearchResult struct {
@@ -2067,6 +2199,9 @@ type SaveDraftJSONRequestBody = DraftSave
 
 // MovePageJSONRequestBody defines body for MovePage for application/json ContentType.
 type MovePageJSONRequestBody = PageMove
+
+// SetPageRestrictionsJSONRequestBody defines body for SetPageRestrictions for application/json ContentType.
+type SetPageRestrictionsJSONRequestBody = PageRestrictionsUpdate
 
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials

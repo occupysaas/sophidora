@@ -1,5 +1,5 @@
 // Package access decides who may do what in a space, and keeps the groups. The
-// rule itself is the function spaces_allowing in the database, so that lists
+// rules themselves are functions in the database, spaces_allowing and hidden_pages, so that lists
 // and single pages can't differ.
 package access
 
@@ -28,6 +28,10 @@ var all = []Right{View, Create, Edit, Delete, Comment, Administer}
 
 // ErrRefused is for someone who sees a space but may not do this in it.
 var ErrRefused = httpapi.Fail(http.StatusForbidden, "You don't have the permission to do this in this space.")
+
+// VisiblePage is the condition that the person $1 can see the page p. Everything
+// that reads pages must use it.
+const VisiblePage = " p.space_id IN (SELECT spaces_allowing($1, 'view')) AND p.id NOT IN (SELECT hidden_pages($1))"
 
 // Rights is what someone may do in one space. It is empty for a space that they
 // can't see, which must look like one that doesn't exist.

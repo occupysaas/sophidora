@@ -67,6 +67,9 @@ const commentIn = (state: State, kind: MockComment['kind'], id: string | undefin
 function fail(): never {
   throw notFound()
 }
+const restrictionsOf = (state: State, p: MockPage): Schemas['PageRestrictions'] => ({
+  restriction: p.restriction ?? 'none', entries: p.restrictions ?? [], hiddenBy: above(state, p).filter((o) => o.restriction === 'view').map((o) => ({ id: o.id, title: latest(o.versions).title })),
+})
 const groupIn = (state: State, id: string | undefined) => state.groups.find((g) => g.id === id) ?? fail()
 const allRights: Schemas['SpaceRight'][] = ['view', 'create', 'edit', 'delete', 'comment', 'administer']
 function freeGroupName(state: State, name: string, except?: string) {
@@ -90,7 +93,7 @@ function page({ state, query }: Any, p: MockPage, version = latest(p.versions)):
     version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
   }
 }
-const document = (p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true, canCreate: true, canDelete: true })
+const document = (p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true, canCreate: true, canDelete: true, restriction: p.restriction ?? 'none' })
 function pages(c: Any, path: string, all: MockPage[]) {
   const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
   const title = c.query.get('title')
@@ -227,6 +230,18 @@ export const handlers: Handlers = {
     return { results: state.people.filter((u) => u.name.toLowerCase().includes(text)).slice(0, Number(query.get('limit') ?? 25)).map(({ id, name }) => ({ id, name })) }
   },
 
+  getPageRestrictions: ({ state, params }) => restrictionsOf(state, pageIn(state, params.id)),
+  setPageRestrictions: ({ state, params, body }) => {
+    const p = pageIn(state, params.id)
+    const entries = body.entries.map((e) => {
+      const name = (e.kind === 'person' ? state.people : state.groups).find((o) => o.id === e.id)?.name
+      if (name === undefined) throw invalid('entries', 'Choose people and groups that exist.')
+      return { ...e, name, canEdit: e.canEdit || body.restriction === 'edit' }
+    })
+    p.restriction = body.restriction
+    p.restrictions = entries
+    return restrictionsOf(state, p)
+  },
   getSpaceRights: ({ state, params }) => {
     spaceIn(state, params.id)
     return { rights: allRights }

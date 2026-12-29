@@ -21,6 +21,8 @@ export interface MockPage {
   ownerId: string
   versions: MockVersion[]
   draft?: Schemas['Draft']
+  restriction?: Schemas['RestrictionLevel']
+  restrictions?: Schemas['PageRestriction'][]
 }
 export interface MockFile {
   id: string

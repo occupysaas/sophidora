@@ -38,10 +38,12 @@ type Service struct {
 	Origin func(*http.Request) string
 }
 
-// Routes adds the operations. Each checks the rights in the page's space. A2 adds
-// restrictions of single pages.
+// Routes adds the operations. Each checks the rights in the page's space
+// and its restrictions.
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	s.historyRoutes(mux, accounts)
+	mux.HandleFunc("GET "+auth.Path+"/pages/{id}/restrictions", accounts.Require(s.getRestrictions))
+	mux.HandleFunc("PUT "+auth.Path+"/pages/{id}/restrictions", accounts.Require(s.setRestrictions))
 	mux.HandleFunc("GET /wiki/api/v2/pages", accounts.Require(s.list))
 	mux.HandleFunc("GET /wiki/api/v2/spaces/{id}/pages", accounts.Require(s.listInSpace))
 	mux.HandleFunc("POST /wiki/api/v2/pages", accounts.Require(s.create))
@@ -113,8 +115,7 @@ func picked(document bool) string {
 	return "SELECT " + columns
 }
 
-// visible is the condition that the person $1 can see the page p.
-const visible = " p.space_id IN (SELECT spaces_allowing($1, 'view'))"
+const visible = access.VisiblePage
 
 // find reads a page that person can see, with its newest version. lock is empty
 // or a locking clause.
@@ -403,7 +404,8 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 		}
 		if parent == nil && !top {
 			parent = home
-		} else if err := checkParent(r.Context(), tx, space, 0, parent); err != nil {
+		}
+		if err := checkParent(r.Context(), tx, u.ID, space, 0, parent); err != nil {
 			return err
 		}
 		id, err := add(r.Context(), tx, space, parent, title, doc, u.ID)
@@ -506,12 +508,20 @@ func (s *Service) change(r *http.Request, u auth.User, right access.Right, do fu
 		if _, err := lockSpace(r.Context(), tx, space); err != nil {
 			return err
 		}
+		// First whether they can see it: anything else would say that it is there.
+		if p, err = find(r.Context(), tx, u.ID, id, false, " FOR UPDATE OF p"); err != nil {
+			return err
+		}
 		rights, err := access.Require(r.Context(), tx, u.ID, space, right, errMissing)
 		if err != nil {
 			return err
 		}
-		if p, err = find(r.Context(), tx, u.ID, id, false, " FOR UPDATE OF p"); err != nil {
-			return err
+		if right == access.Edit || right == access.Delete {
+			if may, err := mayEdit(r.Context(), tx, u.ID, id); err != nil {
+				return err
+			} else if !may {
+				return errRestricted
+			}
 		}
 		if err := do(tx, p, rights); err != nil {
 			return err
@@ -571,7 +581,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 			}
 		}
 		if parent != nil && (p.parent == nil || *parent != *p.parent) {
-			if err := checkParent(r.Context(), tx, p.space, p.id, parent); err != nil {
+			if err := checkParent(r.Context(), tx, u.ID, p.space, p.id, parent); err != nil {
 				return err
 			}
 			place, err := lastPlace(r.Context(), tx, p.space, parent)
@@ -660,6 +670,8 @@ type document struct {
 	CanEdit   bool `json:"canEdit"`
 	CanCreate bool `json:"canCreate"`
 	CanDelete bool `json:"canDelete"`
+	// view if only some people can see it, also because of a page above.
+	Restriction string `json:"restriction"`
 	// Only the operation that reads a page fills it in.
 	DraftSavedAt *time.Time `json:"draftSavedAt,omitempty"`
 }
@@ -670,12 +682,26 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.
 	if err != nil {
 		return err
 	}
-	can := func(right access.Right) bool { return p.status == "current" && rights.Has(right) }
+	may, err := mayEdit(r.Context(), s.DB, u.ID, p.id)
+	if err != nil {
+		return err
+	}
+	can := func(right access.Right) bool {
+		return p.status == "current" && rights.Has(right) && (may || right == access.Create)
+	}
+	var restriction string
+	err = s.DB.QueryRow(r.Context(), `WITH RECURSIVE up AS (
+			SELECT id, parent_id, restriction FROM pages WHERE id = $1
+			UNION SELECT p.id, p.parent_id, p.restriction FROM pages p JOIN up ON p.id = up.parent_id)
+		SELECT CASE WHEN bool_or(restriction = 'view') THEN 'view' ELSE coalesce(max(restriction) FILTER (WHERE id = $1), 'none') END FROM up`, p.id).Scan(&restriction)
+	if err != nil {
+		return err
+	}
 	data, err := withContent(p.document)
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), draft})
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), restriction, draft})
 	return nil
 }
 
