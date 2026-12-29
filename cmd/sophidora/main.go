@@ -28,6 +28,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/mail"
 	"github.com/occupysaas/sophidora/internal/s3"
+	"github.com/occupysaas/sophidora/internal/search"
 	"github.com/occupysaas/sophidora/internal/server"
 	"github.com/occupysaas/sophidora/internal/store"
 	"github.com/occupysaas/sophidora/web"
@@ -285,6 +286,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	background, stop := context.WithCancel(ctx)
 	var work sync.WaitGroup
 	work.Go(func() { stored.Run(background) })
+	work.Go(func() { (&search.Service{DB: db}).Run(background) })
 	defer work.Wait()
 	defer stop()
 

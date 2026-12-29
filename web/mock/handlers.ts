@@ -249,6 +249,10 @@ export const handlers: Handlers = {
     results: state.people.filter((u) => body.accountIds.includes(u.id)).map((u) => ({ accountId: u.id, displayName: u.name, publicName: u.name, email: u.email, accountStatus: 'active', accountType: 'atlassian' })),
     _links: { base: origin },
   }),
+  findSpaces: ({ state, query }) => {
+    const text = (query.get('query') ?? '').toLowerCase()
+    return { results: state.spaces.filter((s) => s.name.toLowerCase().includes(text) || s.key.toLowerCase().startsWith(text)).slice(0, Number(query.get('limit') ?? 25)).map(({ id, key, name }) => ({ id, key, name })) }
+  },
   findPeople: ({ state, query }) => {
     const text = (query.get('query') ?? '').toLowerCase()
     return { results: state.people.filter((u) => u.name.toLowerCase().includes(text)).slice(0, Number(query.get('limit') ?? 25)).map(({ id, name }) => ({ id, name })) }
@@ -572,12 +576,12 @@ export const handlers: Handlers = {
     }
     const found = state.pages.filter((p) => p.status === 'current').flatMap((p): Schemas['SearchResult'][] => {
       const v = latest(p.versions)
-      const where = { spaceId: p.spaceId, spaceName: spaceIn(state, p.spaceId).name, pageId: p.id }
+      const where = { spaceId: p.spaceId, spaceName: spaceIn(state, p.spaceId).name, pageId: p.id, pageTitle: v.title }
       const text = excerpt(plainText(v.doc.content).trim()) ?? excerpt(v.title)
       const files = state.files.filter((f) => f.pageId === p.id && f.status === 'current').map((f) => file(f))
       return [
         ...(text ? [{ ...where, type: 'page' as const, id: p.id, title: v.title, excerpt: text, modifiedAt: v.createdAt, authorId: v.authorId }] : []),
-        ...files.flatMap((f) => (excerpt(f.title) ? [{ ...where, type: 'attachment' as const, id: f.id, title: f.title, excerpt: excerpt(f.title)!, modifiedAt: f.version.createdAt, authorId: f.version.authorId }] : [])),
+        ...files.flatMap((f) => (excerpt(f.title) ? [{ ...where, type: 'attachment' as const, id: f.id, title: f.title, excerpt: [], modifiedAt: f.version.createdAt, authorId: f.version.authorId }] : [])),
       ]
     })
     const [spaceId, authorId, from, to] = ['spaceId', 'authorId', 'modifiedAfter', 'modifiedBefore'].map((n) => query.get(n))

@@ -61,12 +61,13 @@ const onUnload = (event: BeforeUnloadEvent) => hasUnsaved() && event.preventDefa
 addEventListener('beforeunload', onUnload)
 onBeforeUnmount(() => removeEventListener('beforeunload', onUnload))
 
-// After moving to another page, start keyboards and screen readers at its heading.
+// After moving to another page, start keyboards and screen readers at its heading,
+// or where the page says.
 router.afterEach(async (to, from, failure) => {
   menuOpen.value = false
   if (failure || from.matched.length === 0 || to.path === from.path) return
   await nextTick()
-  requestAnimationFrame(() => document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true }))
+  requestAnimationFrame(() => (document.querySelector<HTMLElement>('main [data-start]') ?? document.querySelector<HTMLElement>('main h1'))?.focus({ preventScroll: true }))
 })
 </script>
 
@@ -79,6 +80,7 @@ router.afterEach(async (to, from, failure) => {
       <div class="ms-auto flex items-center gap-1">
         <ChoiceMenu v-model="theme.theme" icon="theme" :label="t('theme.label')" :options="themeOptions" />
         <ChoiceMenu v-model="language" icon="globe" :label="t('language.label')" :options="languageOptions" />
+        <IconButton v-if="signedIn" to="/search" icon="search" :label="t('search.title')" />
         <IconButton v-if="signedIn" to="/account" icon="account" :label="t('account.title')" />
       </div>
     </header>

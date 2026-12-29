@@ -40,6 +40,7 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   getSpace: [`${v2}/spaces/1`],
   updateSpace: [`${own}/spaces/1`, { name: 'Bench', status: 'archived' }],
   getAccounts: [`${v2}/users-bulk`, { accountIds: [ada.id] }],
+  findSpaces: [`${own}/spaces?query=work`],
   findPeople: [`${own}/people?query=ad`],
   getPageRestrictions: [`${own}/pages/102/restrictions`],
   setPageRestrictions: [`${own}/pages/102/restrictions`, { restriction: 'view', entries: [{ kind: 'group', id: '500', canEdit: true }] }],

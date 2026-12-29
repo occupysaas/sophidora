@@ -36,3 +36,8 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E4 | Selecting text to comment on needs a mouse, a touch screen or the browser's caret browsing. | Comment on the page. All comments on the text are also in the list under it. |
 | E4 | A copied page keeps the marks of the comments in its text, but not the comments. | Nobody sees them. They only show in storage format. |
 | I3 | Comments on a text are found by properties whose place in an export is a guess. If it is wrong, they arrive as comments on the page. | Compare a page with such comments after the import. I7 tries a real export. |
+| S1 | Labels can't be searched, because pages don't have any yet. | E7 adds labels. |
+| S1 | Only the beginning of a word is found, not its middle, and not its other forms: "brake" finds "brakes", but "brakes" doesn't find "brake". | Search for the shorter word. |
+| S1 | In languages without spaces, a longer text is found wherever all its pairs of characters are, also apart from each other. | The words that match are marked in the result. |
+| S1 | The filters for dates count days in UTC. | Choose a day more. |
+| S1 | Comments can't be searched. | They are on their page. |
