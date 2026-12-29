@@ -35,3 +35,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E4 | Older texts of a comment aren't kept, and a deleted comment can't come back. | It says "edited". The dialog asks before deleting. |
 | E4 | Selecting text to comment on needs a mouse, a touch screen or the browser's caret browsing. | Comment on the page. All comments on the text are also in the list under it. |
 | E4 | A copied page keeps the marks of the comments in its text, but not the comments. | Nobody sees them. They only show in storage format. |
+| I3 | Comments on a text are found by properties whose place in an export is a guess. If it is wrong, they arrive as comments on the page. | Compare a page with such comments after the import. I7 tries a real export. |

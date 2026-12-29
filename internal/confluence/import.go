@@ -38,7 +38,7 @@ type ImportOptions struct {
 
 var errImported = errors.New("it was imported before")
 
-// Import copies the spaces with their pages. A space arrives whole or not at
+// Import copies the spaces with their pages, files and comments. A space arrives whole or not at
 // all, and one that was imported before is left alone. So after a failure the
 // same import can run again. It says on w what it did.
 func (e *Export) Import(ctx context.Context, db *pgxpool.Pool, o ImportOptions, w io.Writer) error {
@@ -47,13 +47,14 @@ func (e *Export) Import(ctx context.Context, db *pgxpool.Pool, o ImportOptions, 
 	e.Notes = nil
 	defer func() { e.Notes = before }()
 	for _, s := range e.Spaces {
-		n, notes := 0, e.Notes
+		var done *importer
+		notes := e.Notes
 		err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) (err error) {
-			n, err = e.importSpace(ctx, tx, s, o, w)
+			done, err = e.importSpace(ctx, tx, s, o, w)
 			return err
 		})
 		if err == nil {
-			_, err = fmt.Fprintf(w, "%q (%q): %d pages and %d versions were imported.\n", s.Name, s.Key, len(s.Pages), n)
+			_, err = fmt.Fprintf(w, "%q (%q): %d pages with %d versions, %d files and %d comments were imported.\n", s.Name, s.Key, len(s.Pages), done.written, done.filesWritten, done.commentsWritten)
 			if err != nil {
 				return err
 			}
@@ -87,38 +88,39 @@ func (e *Export) Import(ctx context.Context, db *pgxpool.Pool, o ImportOptions, 
 // importer writes one space.
 type importer struct {
 	*Export
-	tx      pgx.Tx
-	options ImportOptions
-	now     time.Time
-	space   int64
-	people  map[string]string // the accounts of people, by their key
-	groups  map[string]int64  // by their name in lower case
-	titles  map[string]bool   // those that pages here have already
-	wanted  map[string]bool   // those that pages have in the export
-	ids     map[string]int64  // of pages, by their id in the export
-	last    map[string]int64  // the last place below a page
-	texts   <-chan chan converted
-	batch   pgx.Batch
-	size    int
-	written int
+	tx                            pgx.Tx
+	options                       ImportOptions
+	now                           time.Time
+	space                         int64
+	people                        map[string]string // the accounts of people, by their key
+	groups                        map[string]int64  // by their name in lower case
+	titles                        map[string]bool   // those that pages here have already
+	wanted                        map[string]bool   // those that pages have in the export
+	ids                           map[string]int64  // of pages, by their id in the export
+	last                          map[string]int64  // the last place below a page
+	texts                         <-chan chan converted
+	batch                         pgx.Batch
+	size                          int
+	written                       int
+	filesWritten, commentsWritten int
 }
 
-// importSpace returns how many versions it wrote.
-func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportOptions, w io.Writer) (int, error) {
+// importSpace returns the importer, which has counted what it wrote.
+func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportOptions, w io.Writer) (*importer, error) {
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", importLock); err != nil {
-		return 0, err
+		return nil, err
 	}
 	var there bool
 	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM imported_spaces WHERE source_id = $1 AND source_key = $2)", s.ID, s.Key).Scan(&there); err != nil {
-		return 0, err
+		return nil, err
 	}
 	if there {
-		return 0, errImported
+		return nil, errImported
 	}
 	im := &importer{Export: e, tx: tx, options: o, now: time.Now(), people: map[string]string{}, groups: map[string]int64{}, titles: map[string]bool{}, wanted: map[string]bool{}, ids: map[string]int64{}, last: map[string]int64{}}
 	author, err := im.account(ctx, s.Creator)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	kind, status := "global", "current"
 	if s.Personal {
@@ -129,7 +131,7 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	}
 	about, err := im.description(s)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	name := cut(strings.TrimSpace(s.Name), maxName)
 	if name == "" {
@@ -138,14 +140,14 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	err = tx.QueryRow(ctx, `INSERT INTO spaces (key, name, description, type, status, author_id, owner_id, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, s.Key, name, about, kind, status, author, o.Owner, im.date(s.Created, im.now)).Scan(&im.space)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if _, err := tx.Exec(ctx, "INSERT INTO imported_spaces (space_id, source_id, source_key) VALUES ($1, $2, $3)", im.space, s.ID, s.Key); err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	if err := im.permissions(ctx, s); err != nil {
-		return 0, err
+		return nil, err
 	}
 	for _, p := range s.Pages {
 		im.wanted[strings.TrimSpace(p.Title)] = true
@@ -155,11 +157,11 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	im.texts = im.convert(ctx, s)
 	for i, p := range s.Pages {
 		if err := im.page(ctx, p); err != nil {
-			return 0, fmt.Errorf("page %q: %w", p.Title, err)
+			return nil, fmt.Errorf("page %q: %w", p.Title, err)
 		}
 		if n := i + 1; n%1000 == 0 {
 			if _, err := fmt.Fprintf(w, "%q: %d of %d pages\n", s.Key, n, len(s.Pages)); err != nil {
-				return 0, err
+				return nil, err
 			}
 		}
 	}
@@ -167,14 +169,14 @@ func (e *Export) importSpace(ctx context.Context, tx pgx.Tx, s *Space, o ImportO
 	if !ok {
 		// Every space here starts with a page.
 		if home, err = im.emptyHome(ctx, name); err != nil {
-			return 0, err
+			return nil, err
 		}
 	}
 	if err := im.flush(ctx); err != nil {
-		return 0, err
+		return nil, err
 	}
 	_, err = tx.Exec(ctx, "UPDATE spaces SET homepage_id = $2 WHERE id = $1", im.space, home)
-	return im.written, err
+	return im, err
 }
 
 func (im *importer) page(ctx context.Context, p *Page) error {
@@ -228,6 +230,10 @@ func (im *importer) page(ctx context.Context, p *Page) error {
 	if err := im.restrict(ctx, id, p, who); err != nil {
 		return err
 	}
+	if err := im.files(ctx, id, p); err != nil {
+		return err
+	}
+	var marked map[string]bool
 	for i := im.first(p); i <= end; i++ {
 		v := versions[i]
 		author, err := im.account(ctx, v.Author)
@@ -249,13 +255,14 @@ func (im *importer) page(ctx context.Context, p *Page) error {
 		im.batch.Queue(`INSERT INTO page_versions (page_id, number, title, document, author_id, created_at, message) VALUES ($1, $2, $3, $4::text::jsonb, $5, $6, $7)`,
 			id, numbers[i], was, doc.json, author, dates[i], cut(v.Message, maxMessage))
 		im.written++
+		marked = doc.marked
 		if im.size += len(doc.json); im.size > batchSize {
 			if err := im.flush(ctx); err != nil {
 				return err
 			}
 		}
 	}
-	return nil
+	return im.comments(ctx, id, p, marked)
 }
 
 // first is the index of the oldest version to bring.
@@ -268,7 +275,14 @@ func (im *importer) first(p *Page) int {
 
 type converted struct {
 	json string
-	err  error
+	// marked has the comments whose text is in it.
+	marked map[string]bool
+	err    error
+}
+
+func inJSON(doc *storageformat.Node) (string, error) {
+	data, err := json.Marshal(doc)
+	return string(data), err
 }
 
 // convert turns the texts of a space into documents, in the order in which page
@@ -292,8 +306,8 @@ func (im *importer) convert(ctx context.Context, s *Space) <-chan chan converted
 						done <- converted{err: err}
 						return
 					}
-					data, err := json.Marshal(doc)
-					done <- converted{string(data), err}
+					text, err := inJSON(doc)
+					done <- converted{text, storageformat.Marked(doc), err}
 				}()
 			}
 		}

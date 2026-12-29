@@ -68,7 +68,7 @@ func TestImport(t *testing.T) {
 	db, owner := owned(t)
 	e := read(t, brakes()...)
 	out := importAll(t, e, db, ImportOptions{Owner: owner})
-	equal(t, "says", out, "\"Bicycles\" (\"BIKE\"): 3 pages and 5 versions were imported.\n")
+	equal(t, "says", out, "\"Bicycles\" (\"BIKE\"): 3 pages with 5 versions, 0 files and 0 comments were imported.\n")
 	equal(t, "tree", rows(t, db, "SELECT coalesce(o.title, '') || '>' || p.title FROM pages p LEFT JOIN pages o ON o.id = p.parent_id ORDER BY p.parent_id NULLS FIRST, p.place"), ">Home\nHome>Brakes\nHome>Wheels")
 	equal(t, "space", rows(t, db, "SELECT concat_ws(' ', s.key, s.name, s.type, s.status, u.name, p.title) FROM spaces s JOIN users u ON u.id = s.owner_id JOIN pages p ON p.id = s.homepage_id"), "BIKE Bicycles global current Ada Home")
 	// Berlin is two hours ahead in July. Numbers stay as they were, and a missing date is the one before.
