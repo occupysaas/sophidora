@@ -17,8 +17,10 @@ type record struct {
 	position                                      string
 	number                                        int
 	size                                          int64
-	created                                       time.Time
+	created, begun                                time.Time
+	creator                                       string
 	children, old, comments, files, texts         []string
+	properties                                    []string
 }
 
 type restriction struct {
@@ -36,14 +38,20 @@ type raw struct {
 	restrictions                  []restriction
 	sets                          map[string]string // the page of a set of restrictions
 	permissions                   map[string][]Permission
-	keyOf                         map[string]string // of a person, by name
+	keyOf                         map[string]string            // of a person, by name
+	property                      map[string][2]string         // name and value, by its id
+	properties                    map[string]map[string]string // the same by whose they are
 }
 
 func newRaw() *raw {
 	return &raw{spaces: map[string]*Space{}, descriptions: map[string]string{}, pages: map[string]*record{}, posts: map[string]*record{}, comments: map[string]*record{},
 		files: map[string]*record{}, texts: map[string]*Text{}, textOf: map[string]*Text{}, about: map[string]*record{}, sets: map[string]string{},
-		permissions: map[string][]Permission{}, keyOf: map[string]string{}}
+		permissions: map[string][]Permission{}, keyOf: map[string]string{},
+		property: map[string][2]string{}, properties: map[string]map[string]string{}}
 }
+
+// commentProperties are named in the public documentation of Confluence's Java API.
+var commentProperties = map[string]bool{"inline-comment": true, "inline-marker-ref": true, "inline-original-selection": true, "status": true, "status-lastmodifier": true}
 
 // inText undoes what Confluence does to the end of CDATA in a text, which is in
 // CDATA itself: it writes "]] >". Code can have these characters too, so only
@@ -75,7 +83,8 @@ func (e *Export) keep(o *object, texts io.Writer) error {
 			original: first("originalVersion", "originalVersionId"), status: strings.ToLower(first("contentStatus")), author: first("lastModifier", "lastModifierName", "creator", "creatorName"),
 			message: first("versionComment", "comment"), mediaType: first("contentType"), position: first("position"), number: number(first("version", "attachmentVersion")), size: size,
 			created: e.time(first("lastModificationDate", "creationDate")), children: append(o.lists["children"], o.lists["childrens"]...), old: o.lists["historicalVersions"],
-			comments: o.lists["comments"], files: o.lists["attachments"], texts: o.lists["bodyContents"]}
+			comments: o.lists["comments"], files: o.lists["attachments"], texts: o.lists["bodyContents"],
+			begun: e.time(first("creationDate")), creator: first("creator", "creatorName"), properties: o.lists["contentProperties"]}
 		into := map[string]map[string]*record{"Page": e.raw.pages, "BlogPost": e.raw.posts, "Comment": e.raw.comments, "Attachment": e.raw.files, "SpaceDescription": e.raw.about}[o.class]
 		into[o.id] = r
 	case "BodyContent":
@@ -89,6 +98,20 @@ func (e *Export) keep(o *object, texts io.Writer) error {
 		e.raw.texts[o.id] = text
 		if owner := first("content"); owner != "" {
 			e.raw.textOf[owner] = text
+		}
+	case "ContentProperty":
+		// Other programs keep all kinds of things in these. Only what says where a comment is matters.
+		name := first("name")
+		if !commentProperties[name] {
+			e.Others[o.class]++
+			break
+		}
+		e.raw.property[o.id] = [2]string{name, v["stringValue"]}
+		if owner := first("contentEntity", "content"); owner != "" {
+			if e.raw.properties[owner] == nil {
+				e.raw.properties[owner] = map[string]string{}
+			}
+			e.raw.properties[owner][name] = v["stringValue"]
 		}
 	case "ConfluenceUserImpl":
 		p := e.person(o.id)
@@ -440,14 +463,22 @@ func (e *Export) connectComments(pages map[string]*Page) {
 			e.left("Comments", r)
 			continue
 		}
-		c := &Comment{ID: id}
-		if parent := newest(raw.comments, r.parent); parent != nil && parent != r {
+		c := &Comment{ID: id, ParentID: r.parent, Created: r.begun}
+		if parent := newest(raw.comments, r.parent); parent != nil {
 			c.ParentID = parent.id
 		}
+		e.about(c, r)
 		for _, old := range found[id] {
 			c.Versions = append(c.Versions, e.version(old))
 		}
+		c.Author = cmp.Or(e.who(r.creator), c.Versions[0].Author)
+		if c.Created.IsZero() {
+			c.Created = c.Versions[0].Created
+		}
 		pages[at.id].Comments = append(pages[at.id].Comments, c)
+	}
+	for _, id := range slices.SortedFunc(keys(pages), byID) {
+		e.connectReplies(pages[id])
 	}
 }
 

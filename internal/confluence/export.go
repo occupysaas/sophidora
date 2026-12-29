@@ -107,8 +107,18 @@ type Version struct {
 
 type Comment struct {
 	ID, ParentID string
+	Author       string // who began it
+	Created      time.Time
 	Versions     []Version
+	// Inline says that it is about a text on the page. The text has Marker as its
+	// ref there, and Selection is what it was. A reply doesn't always have these.
+	Inline            bool
+	Marker, Selection string
+	// Status is open, resolved, reopened, dangling or empty.
+	Status, Resolver string
 }
+
+func (c *Comment) Newest() Version { return c.Versions[len(c.Versions)-1] }
 
 type File struct {
 	ID       string

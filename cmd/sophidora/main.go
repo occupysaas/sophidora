@@ -456,7 +456,7 @@ func importExport(ctx context.Context, args []string, out io.Writer) error {
 	if err := export.Import(ctx, db, confluence.ImportOptions{Owner: id, Versions: *versions}, out); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(out, "\nNext: an administrator can say on the page \"Imported people\" who is who, and fill the new groups.\nUntil then, these people and groups have no access. Files and comments can't be imported yet.")
+	_, err = fmt.Fprintln(out, "\nNext: an administrator can say on the page \"Imported people\" who is who, and fill the new groups.\nUntil then, these people and groups have no access.")
 	return err
 }
 

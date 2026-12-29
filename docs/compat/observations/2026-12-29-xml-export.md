@@ -32,3 +32,15 @@ Version numbers that are there twice, other spaces than the exported one, contro
 
 - What a comment looks like. We expect the same properties as a page has, with `containerContent` and `parent`.
 - Whether a newer `ContentPermission` has the key of a person instead of the name. We read both.
+
+## Comments on a text, from Atlassian's Java API documentation
+
+Read on 2026-12-29, in our own words, from the public documentation of self-hosted Confluence 6.6:
+[Comment](https://docs.atlassian.com/atlassian-confluence/6.6.0/com/atlassian/confluence/pages/Comment.html),
+[ContentProperty](https://docs.atlassian.com/atlassian-confluence/6.6.0/com/atlassian/confluence/content/ContentProperty.html) and
+[the constants](https://docs.atlassian.com/atlassian-confluence/6.6.0/constant-values.html).
+
+- A property of some content has a name, a text value and the content that it belongs to.
+- A comment on a text has the properties `inline-comment`, `inline-marker-ref` and `inline-original-selection`. `status` says whether it is open or reopened, and `status-lastmodifier` who changed that.
+- Not said there: how these look in `entities.xml`. We expect objects of the class `ContentProperty` with `name`, `stringValue`, and `contentEntity` or `content`,
+  or a collection `contentProperties` on the comment. We also expect the value `resolved`, which the REST API has.

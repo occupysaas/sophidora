@@ -27,9 +27,9 @@ file. This changes nothing:
 docker compose run --rm --no-deps -v ./export.zip:/export.zip:ro sophidora check-export -file /export.zip
 ```
 
-To copy its spaces and pages with their history, name the account that gets them.
+To copy its spaces with their pages, history, files and comments, name the account that gets them.
 Groups of the same name here get access at once. People get it when an administrator
-matches them on the page "Imported people". Files and comments can't be imported yet:
+matches them on the page "Imported people":
 
 ```bash
 docker compose run --rm -v ./export.zip:/export.zip:ro sophidora import -file /export.zip -owner you@example.com
