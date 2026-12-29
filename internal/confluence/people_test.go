@@ -80,8 +80,9 @@ func TestMatchingKnowsEveryColumn(t *testing.T) {
 		"imported_people.user_id",                              // in become
 		"known_browsers.user_id",                               // only accounts
 		"notifications.actor_id", "notifications.recipient_id", // imports tell nobody
-		"oidc_links.user_id",  // only accounts
-		"page_drafts.user_id", // drafts aren't imported
+		"oidc_links.user_id",        // only accounts
+		"page_drafts.user_id",       // drafts aren't imported
+		"page_properties.author_id", // in become
 		"page_restrictions.user_id", "page_versions.author_id",
 		"page_watches.user_id",              // only accounts
 		"pages.author_id", "pages.owner_id", // in become

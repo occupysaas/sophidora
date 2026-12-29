@@ -57,6 +57,8 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("DELETE /wiki/api/v2/pages/{id}", accounts.Require(s.delete))
 	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/direct-children", accounts.Require(s.children))
 	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/ancestors", accounts.Require(s.ancestors))
+	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/descendants", accounts.Require(s.descendants))
+	mux.HandleFunc("GET /wiki/api/v2/labels/{id}/pages", accounts.Require(s.withLabel))
 	mux.HandleFunc("GET "+auth.Path+"/spaces/{id}/tree", accounts.Require(s.tree))
 	mux.HandleFunc("GET "+auth.Path+"/pages/{id}/document", accounts.Require(s.getDocument))
 	mux.HandleFunc("PUT "+auth.Path+"/pages/{id}/document", accounts.Require(s.saveDocument))
@@ -239,7 +241,26 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, u auth.User) error
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
-	return s.listed(w, r, u, q, q.IDs("id", 250), q.IDs("space-id", 100), false)
+	return s.listed(w, r, u, q, q.IDs("id", 250), q.IDs("space-id", 100), false, nil)
+}
+
+// withLabel lists the current pages with a label. One that is only on pages that
+// the person can't see doesn't exist for them.
+func (s *Service) withLabel(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	var found bool
+	err = s.DB.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM page_labels l JOIN pages p ON p.id = l.page_id WHERE l.id = $2 AND p.status = 'current' AND"+visible+")", u.ID, id).Scan(&found)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return httpapi.Fail(http.StatusNotFound, "The label was not found.")
+	}
+	q := httpapi.ReadQuery(r)
+	return s.listed(w, r, u, q, nil, q.IDs("space-id", 100), false, &id)
 }
 
 func (s *Service) listInSpace(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -248,7 +269,7 @@ func (s *Service) listInSpace(w http.ResponseWriter, r *http.Request, u auth.Use
 		return err
 	}
 	q := httpapi.ReadQuery(r)
-	return s.listed(w, r, u, q, nil, []int64{id}, q.OneOf("depth", "all", "root") == "root")
+	return s.listed(w, r, u, q, nil, []int64{id}, q.OneOf("depth", "all", "root") == "root", nil)
 }
 
 // space reads the space in the path, which the person must be able to see.
@@ -272,13 +293,15 @@ var sorts = map[string]struct {
 	"modified-date": {"p.modified_at", "timestamptz", func(p *page) string { return p.modified.Format(time.RFC3339Nano) }},
 }
 
-func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q *httpapi.Query, ids, spaces []int64, top bool) error {
-	statuses := q.Several("status", "current", "archived", "trashed", "draft")
-	if statuses == nil {
+func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q *httpapi.Query, ids, spaces []int64, top bool, label *int64) error {
+	statuses := []string{"current"}
+	if label != nil {
+		// It has no parameters for the status and the title.
+	} else if statuses = q.Several("status", "current", "archived", "trashed", "draft"); statuses == nil {
 		statuses = []string{"current", "archived"}
 	}
 	var title *string
-	if q.Has("title") {
+	if label == nil && q.Has("title") {
 		t := q.Text("title")
 		title = &t
 	}
@@ -298,18 +321,19 @@ func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q 
 	if err := q.Err(); err != nil {
 		return err
 	}
-	args := []any{u.ID, ids, spaces, statuses, title, top, limit + 1}
+	args := []any{u.ID, ids, spaces, statuses, title, top, limit + 1, label}
 	compare, way, start := ">", "ASC", ""
 	if down {
 		compare, way = "<", "DESC"
 	}
 	if after != nil {
-		start = " AND (" + by.column + ", p.id) " + compare + " ($8::" + by.kind + ", $9::bigint)"
+		start = " AND (" + by.column + ", p.id) " + compare + " ($9::" + by.kind + ", $10::bigint)"
 		args = append(args, after.Value, after.ID)
 	}
 	rows, err := s.DB.Query(r.Context(), picked(body)+from+`p.version
 		WHERE`+visible+` AND ($2::bigint[] IS NULL OR p.id = ANY($2)) AND ($3::bigint[] IS NULL OR p.space_id = ANY($3)) AND p.status = ANY($4)
-		AND ($5::text IS NULL OR p.title = $5) AND (NOT $6 OR p.parent_id IS NULL)`+start+
+		AND ($5::text IS NULL OR p.title = $5) AND (NOT $6 OR p.parent_id IS NULL)
+		AND ($8::bigint IS NULL OR p.id IN (SELECT page_id FROM page_labels WHERE id = $8))`+start+
 		" ORDER BY "+by.column+" "+way+", p.id "+way+" LIMIT $7", args...)
 	if err != nil {
 		return err

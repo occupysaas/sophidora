@@ -13,6 +13,7 @@ export const pointer = (...parts: string[]) => 'contract#' + parts.map((p) => '/
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 const failure = (status: number, message: string, fields?: Record<string, string>) => json(status, { error: { message, ...(fields && { fields }) } })
+const forms = new Set<OperationId>(['uploadAttachment', 'uploadExport', 'putPageFile', 'addPageFile', 'updatePageFile'])
 const open = new Set<OperationId>(['health', 'getSession', 'signIn', 'signOut', 'getSignIn', 'startSingleSignOn', 'finishSingleSignOn', 'signedOut'])
 
 /** What the contract says about a request, checked before any handler runs. */
@@ -40,7 +41,14 @@ function check(operation: Operation, query: URLSearchParams, params: Record<stri
 /** A mock of the whole API contract, with its own copy of the made-up data. */
 export function createMockServer() {
   const state = seed()
+  // Version 1 of Confluence's API has errors of its own.
   return async function handle(request: Request): Promise<Response> {
+    const response = await answer(request)
+    if (response.status < 400 || !new URL(request.url).pathname.startsWith('/wiki/rest/')) return response
+    const { error } = await response.json() as { error: { message: string; fields?: Record<string, string> } }
+    return json(response.status, { statusCode: response.status, message: [error.message, ...Object.entries(error.fields ?? {}).map(([name, text]) => `${name}: ${text}`)].join(' '), data: error.fields ?? null })
+  }
+  async function answer(request: Request): Promise<Response> {
     const url = new URL(request.url)
     const matching = operationList.filter((o) => o.pattern.test(url.pathname))
     const operation = matching.find((o) => o.method === request.method)
@@ -51,7 +59,7 @@ export function createMockServer() {
     try {
       let body: unknown
       let form: FormData | undefined
-      if (operation.id === 'uploadAttachment' || operation.id === 'uploadExport') {
+      if (forms.has(operation.id)) {
         form = await request.formData().catch(() => undefined)
         const file = form?.get('file')
         if (file instanceof File) uploaded.set(file, new Uint8Array(await file.arrayBuffer()))

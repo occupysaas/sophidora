@@ -1939,7 +1939,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Id"
+              "$ref": "#/components/schemas/AttachmentId"
             }
           },
           {
@@ -2004,7 +2004,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Id"
+              "$ref": "#/components/schemas/AttachmentId"
             }
           },
           {
@@ -7869,6 +7869,1911 @@
           }
         }
       }
+    },
+    "/wiki/api/v2/pages/{id}/labels": {
+      "get": {
+        "operationId": "getPageLabels",
+        "summary": "List the labels of a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-label/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "prefix",
+            "in": "query",
+            "description": "All labels here are global.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "my",
+                "team",
+                "global",
+                "system"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentLabels"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/labels": {
+      "get": {
+        "operationId": "getContentLabels",
+        "summary": "List the labels of all current pages",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-label/",
+        "parameters": [
+          {
+            "name": "label-id",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "maxItems": 250
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "prefix",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "my",
+                  "team",
+                  "global",
+                  "system"
+                ]
+              },
+              "maxItems": 4
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentLabels"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/labels/{id}/pages": {
+      "get": {
+        "operationId": "getLabelPages",
+        "summary": "List the current pages with a label",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "space-id",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "maxItems": 100
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "body-format",
+            "in": "query",
+            "description": "Other formats get 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "storage"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "-id",
+                "created-date",
+                "-created-date",
+                "modified-date",
+                "-modified-date",
+                "title",
+                "-title"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pages"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/pages/{id}/descendants": {
+      "get": {
+        "operationId": "getPageDescendants",
+        "summary": "List what is below a page, one level after the other",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-descendants/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 2
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Descendants"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/pages/{id}/properties": {
+      "get": {
+        "operationId": "getPageProperties",
+        "summary": "List what programs remember about a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-content-properties/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "key",
+                "-key"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentProperties"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPageProperty",
+        "summary": "Remember something about a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-content-properties/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPropertyCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentProperty"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/pages/{id}/properties/{property}": {
+      "get": {
+        "operationId": "getPageProperty",
+        "summary": "Get a property of a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-content-properties/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "property",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentProperty"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePageProperty",
+        "summary": "Change a property of a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-content-properties/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "property",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentPropertyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentProperty"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone else changed it first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePageProperty",
+        "summary": "Forget a property of a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-content-properties/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "property",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/attachments": {
+      "get": {
+        "operationId": "getAttachments",
+        "summary": "List the files of all pages",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-attachment/",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created-date",
+                "-created-date",
+                "modified-date",
+                "-modified-date"
+              ]
+            }
+          },
+          {
+            "name": "mediaType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "current",
+                  "trashed"
+                ]
+              },
+              "maxItems": 2
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachments"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/attachments/{id}/versions": {
+      "get": {
+        "operationId": "getCompatibleAttachmentVersions",
+        "summary": "List the versions of a file",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-version/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttachmentId"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "modified-date",
+                "-modified-date"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentVersions"
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "The address of the next part, with rel=\"next\".",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/api/v2/attachments/{id}/versions/{number}": {
+      "get": {
+        "operationId": "getCompatibleAttachmentVersion",
+        "summary": "Get a version of a file, without its contents",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-version/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttachmentId"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/content/{id}/child/attachment": {
+      "put": {
+        "operationId": "putPageFile",
+        "summary": "Add a file. One with the same name becomes a new version",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content---attachments/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RestUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestContents"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "It is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addPageFile",
+        "summary": "Add a file with a new name",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content---attachments/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RestUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestContents"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "It is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/content/{id}/child/attachment/{attachment}/data": {
+      "post": {
+        "operationId": "updatePageFile",
+        "summary": "Send a new version of a file. It keeps its name",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content---attachments/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttachmentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RestUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestContents"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "It is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/content/{id}/child/attachment/{attachment}/download": {
+      "get": {
+        "operationId": "downloadPageFile",
+        "summary": "Go to the contents of a file",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content---attachments/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttachmentId"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "The address of the contents.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/content/{id}/label": {
+      "post": {
+        "operationId": "addPageLabels",
+        "summary": "Add one label to a page, or several",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content-labels/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestLabelsCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestLabels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePageLabel",
+        "summary": "Remove a label from a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content-labels/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/content/{id}/label/{label}": {
+      "delete": {
+        "operationId": "removePageLabelByPath",
+        "summary": "Remove a label without a slash from a page",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-content-labels/",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "label",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person can see it but not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the person can't see it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/search": {
+      "get": {
+        "operationId": "searchContent",
+        "summary": "Search with a query, as docs/search-queries.md describes it",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-search/",
+        "parameters": [
+          {
+            "name": "cql",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 10000
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "From `next` in the answer before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "next",
+            "in": "query",
+            "description": "Changes nothing.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "prev",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                false
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "An answer has at most 100 results.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 25
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "includeArchivedSpaces",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "excludeCurrentSpaces",
+            "in": "query",
+            "description": "Search only archived spaces.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "excerpt",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "highlight",
+                "indexed",
+                "none",
+                "highlight_unescaped",
+                "indexed_unescaped"
+              ],
+              "default": "highlight"
+            }
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "description": "These are always there.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "content",
+                  "content.space",
+                  "content.version",
+                  "space",
+                  "version"
+                ]
+              }
+            },
+            "style": "form",
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wiki/rest/api/user/current": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "summary": "Say who is asking",
+        "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-users/",
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10806,6 +12711,691 @@
           "document": {
             "$ref": "#/components/schemas/Document"
           }
+        }
+      },
+      "AttachmentId": {
+        "type": "string",
+        "description": "The number of a file. Programs can write `att` before it.",
+        "pattern": "^(att)?[1-9][0-9]*$"
+      },
+      "ContentLabel": {
+        "type": "object",
+        "required": [
+          "id",
+          "prefix",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "prefix": {
+            "type": "string",
+            "enum": [
+              "global"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ContentLabels": {
+        "type": "object",
+        "required": [
+          "results",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentLabel"
+            }
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ListLinks"
+          }
+        }
+      },
+      "ContentProperty": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "value",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "description": "Any JSON.",
+            "x-go-type": "json.RawMessage",
+            "x-go-type-import": {
+              "path": "encoding/json"
+            }
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "ContentProperties": {
+        "type": "object",
+        "required": [
+          "results",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentProperty"
+            }
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ListLinks"
+          }
+        }
+      },
+      "ContentPropertyCreate": {
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "value": {
+            "description": "Any JSON.",
+            "x-go-type": "json.RawMessage",
+            "x-go-type-import": {
+              "path": "encoding/json"
+            }
+          }
+        }
+      },
+      "ContentPropertyUpdate": {
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "version"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The same as before."
+          },
+          "value": {
+            "description": "Any JSON.",
+            "x-go-type": "json.RawMessage",
+            "x-go-type-import": {
+              "path": "encoding/json"
+            }
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionWrite"
+          }
+        }
+      },
+      "Descendant": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "title",
+          "type",
+          "parentId",
+          "depth",
+          "childPosition"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PageStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "page"
+            ]
+          },
+          "parentId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "childPosition": {
+            "type": "integer"
+          }
+        }
+      },
+      "Descendants": {
+        "type": "object",
+        "required": [
+          "results",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Descendant"
+            }
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ListLinks"
+          }
+        }
+      },
+      "AttachmentVersion": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Version"
+          },
+          {
+            "type": "object",
+            "required": [
+              "attachment"
+            ],
+            "properties": {
+              "attachment": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AttachmentVersions": {
+        "type": "object",
+        "required": [
+          "results",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentVersion"
+            }
+          },
+          "_links": {
+            "$ref": "#/components/schemas/ListLinks"
+          }
+        }
+      },
+      "RestError": {
+        "type": "object",
+        "required": [
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What is wrong with each field."
+          }
+        }
+      },
+      "RestLinks": {
+        "type": "object",
+        "description": "Addresses below `base`.",
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "webui": {
+            "type": "string"
+          },
+          "download": {
+            "type": "string"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      },
+      "RestVersion": {
+        "type": "object",
+        "required": [
+          "number",
+          "when",
+          "minorEdit"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "when": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string"
+          },
+          "minorEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RestSpace": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "type",
+          "status",
+          "_links"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/RestLinks"
+          }
+        }
+      },
+      "RestFile": {
+        "type": "object",
+        "required": [
+          "mediaType",
+          "fileSize",
+          "comment"
+        ],
+        "properties": {
+          "mediaType": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comment": {
+            "type": "string"
+          }
+        }
+      },
+      "RestContent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "status",
+          "title",
+          "_links"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "type": {
+            "type": "string",
+            "description": "page or attachment."
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "space": {
+            "$ref": "#/components/schemas/RestSpace"
+          },
+          "version": {
+            "$ref": "#/components/schemas/RestVersion"
+          },
+          "extensions": {
+            "$ref": "#/components/schemas/RestFile"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/RestLinks"
+          }
+        }
+      },
+      "RestContents": {
+        "type": "object",
+        "required": [
+          "results",
+          "start",
+          "limit",
+          "size",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestContent"
+            }
+          },
+          "start": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/RestLinks"
+          }
+        }
+      },
+      "RestLabel": {
+        "type": "object",
+        "required": [
+          "id",
+          "prefix",
+          "name",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "RestLabelCreate": {
+        "type": "object",
+        "required": [
+          "prefix",
+          "name"
+        ],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "Only `global`."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RestLabels": {
+        "type": "object",
+        "required": [
+          "results",
+          "start",
+          "limit",
+          "size",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestLabel"
+            }
+          },
+          "start": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/RestLinks"
+          }
+        }
+      },
+      "RestContainer": {
+        "type": "object",
+        "required": [
+          "title",
+          "displayUrl"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "displayUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "RestSearchResult": {
+        "type": "object",
+        "required": [
+          "content",
+          "title",
+          "excerpt",
+          "url",
+          "resultGlobalContainer",
+          "breadcrumbs",
+          "entityType",
+          "iconCssClass",
+          "lastModified",
+          "friendlyLastModified",
+          "score"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/RestContent"
+          },
+          "title": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "resultParentContainer": {
+            "$ref": "#/components/schemas/RestContainer"
+          },
+          "resultGlobalContainer": {
+            "$ref": "#/components/schemas/RestContainer"
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "description": "Always empty.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "iconCssClass": {
+            "type": "string"
+          },
+          "lastModified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "friendlyLastModified": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      },
+      "RestSearch": {
+        "type": "object",
+        "required": [
+          "results",
+          "start",
+          "limit",
+          "size",
+          "totalSize",
+          "cqlQuery",
+          "searchDuration",
+          "_links"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestSearchResult"
+            }
+          },
+          "start": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalSize": {
+            "type": "integer"
+          },
+          "cqlQuery": {
+            "type": "string"
+          },
+          "searchDuration": {
+            "type": "integer",
+            "description": "In milliseconds."
+          },
+          "_links": {
+            "$ref": "#/components/schemas/RestLinks"
+          }
+        }
+      },
+      "RestUser": {
+        "type": "object",
+        "required": [
+          "type",
+          "accountId",
+          "accountType",
+          "email",
+          "publicName",
+          "displayName",
+          "_links"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "accountType": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "publicName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "_links": {
+            "$ref": "#/components/schemas/RestLinks"
+          }
+        }
+      },
+      "RestUpload": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "x-go-type": "[]byte"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "minorEdit": {
+            "type": "string",
+            "description": "Changes nothing. Nobody is told about files."
+          }
+        }
+      },
+      "RestLabelsCreate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RestLabelCreate"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestLabelCreate"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        ],
+        "x-go-type": "json.RawMessage",
+        "x-go-type-import": {
+          "path": "encoding/json"
         }
       }
     }

@@ -52,6 +52,13 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/attachments", accounts.Require(s.list))
 	mux.HandleFunc("GET /wiki/api/v2/attachments/{id}", accounts.Require(s.get))
 	mux.HandleFunc("DELETE /wiki/api/v2/attachments/{id}", accounts.Require(s.delete))
+	mux.HandleFunc("GET /wiki/api/v2/attachments", accounts.Require(s.everywhere))
+	mux.HandleFunc("GET /wiki/api/v2/attachments/{id}/versions", accounts.Require(s.compatibleVersions))
+	mux.HandleFunc("GET /wiki/api/v2/attachments/{id}/versions/{number}", accounts.Require(s.compatibleVersion))
+	mux.HandleFunc("PUT /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restUpload(false)))
+	mux.HandleFunc("POST /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restUpload(true)))
+	mux.HandleFunc("POST /wiki/rest/api/content/{id}/child/attachment/{attachment}/data", accounts.Require(s.restUpdate))
+	mux.HandleFunc("GET /wiki/rest/api/content/{id}/child/attachment/{attachment}/download", accounts.Require(s.restDownload))
 	mux.HandleFunc("GET "+auth.Path+"/attachments/{id}/versions", accounts.Require(s.versions))
 	mux.HandleFunc("GET "+auth.Path+"/attachments/{id}/download", accounts.Require(s.download))
 	mux.HandleFunc("POST "+auth.Path+"/pages/{id}/attachments", accounts.Require(s.upload))
@@ -97,10 +104,23 @@ func one(row pgx.Row) (attachment, error) {
 
 // find reads the file in the path with a version, or its newest one for 0.
 func (s *Service) find(r *http.Request, u auth.User, number int) (attachment, error) {
-	id, err := httpapi.PathID(r)
+	id, err := pathID(r, "id")
 	if err != nil {
 		return attachment{}, err
 	}
+	return s.byID(r, u, id, number)
+}
+
+// pathID reads the id of a file. Programs for Confluence can write att before it.
+func pathID(r *http.Request, name string) (int64, error) {
+	id, ok := httpapi.ParseID(strings.TrimPrefix(r.PathValue(name), "att"))
+	if !ok {
+		return 0, httpapi.Invalid(map[string]string{name: "It must be a number."})
+	}
+	return id, nil
+}
+
+func (s *Service) byID(r *http.Request, u auth.User, id int64, number int) (attachment, error) {
 	return one(s.DB.QueryRow(r.Context(), columns+from+" AND a.id = $2 AND v.number = CASE WHEN $3 = 0 THEN a.version ELSE $3 END", u.ID, id, number))
 }
 
@@ -133,6 +153,11 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	if err != nil {
 		return err
 	}
+	return s.search(w, r, u, &id)
+}
+
+// search lists the files of a page, or of all pages that aren't in the trash.
+func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User, page *int64) error {
 	q := httpapi.ReadQuery(r)
 	statuses := q.Several("status", "current", "trashed")
 	if statuses == nil {
@@ -161,8 +186,10 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	if err := q.Err(); err != nil {
 		return err
 	}
-	if err := pages.CanSee(r.Context(), s.DB, u.ID, id); err != nil {
-		return err
+	if page != nil {
+		if err := pages.CanSee(r.Context(), s.DB, u.ID, *page); err != nil {
+			return err
+		}
 	}
 	by, down := strings.CutPrefix(sort, "-")
 	column, compare, way := "a.created_at", ">", "ASC"
@@ -178,9 +205,9 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) erro
 			value = a.modified
 		}
 		return httpapi.Cursor{Sort: sort, Value: value.Format(time.RFC3339Nano), ID: a.id}
-	}, columns+from+` AND a.page_id = $2 AND v.number = a.version AND a.status = ANY($3) AND ($4::text IS NULL OR f.media_type = $4) AND ($5::text IS NULL OR a.title = $5)
+	}, columns+from+` AND (a.page_id = $2 OR $2::bigint IS NULL AND p.status <> 'trashed') AND v.number = a.version AND a.status = ANY($3) AND ($4::text IS NULL OR f.media_type = $4) AND ($5::text IS NULL OR a.title = $5)
 		AND (NOT $6 OR (`+column+`, a.id) `+compare+` ($7::timestamptz, $8::bigint)) ORDER BY `+column+" "+way+", a.id "+way+" LIMIT $9",
-		u.ID, id, statuses, kind, name, after != nil, start.Value, start.ID, limit+1)
+		u.ID, page, statuses, kind, name, after != nil, start.Value, start.ID, limit+1)
 }
 
 func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -201,22 +228,32 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 		columns+from+" AND a.id = $2 AND v.number < $3::bigint ORDER BY v.number DESC LIMIT $4", u.ID, a.id, start, limit+1)
 }
 
-func (s *Service) listed(w http.ResponseWriter, r *http.Request, q *httpapi.Query, limit int, cursor func(attachment) httpapi.Cursor, sql string, args ...any) error {
+// part reads a part of a list. The query must ask for one more than the limit.
+func (s *Service) part(w http.ResponseWriter, r *http.Request, q *httpapi.Query, limit int, cursor func(attachment) httpapi.Cursor, sql string, args ...any) ([]attachment, api.ListLinks, error) {
+	base := s.Origin(r)
+	links := api.ListLinks{Base: &base}
 	rows, err := s.DB.Query(r.Context(), sql, args...)
 	if err != nil {
-		return err
+		return nil, links, err
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (attachment, error) { return scan(row) })
 	if err != nil {
-		return err
+		return nil, links, err
 	}
-	base := s.Origin(r)
-	answer := api.Attachments{Results: []api.Attachment{}, UnderscoreLinks: api.ListLinks{Base: &base}}
 	if len(found) > limit {
 		found = found[:limit]
 		next := q.Next(w, r, cursor(found[limit-1]))
-		answer.UnderscoreLinks.Next = &next
+		links.Next = &next
 	}
+	return found, links, nil
+}
+
+func (s *Service) listed(w http.ResponseWriter, r *http.Request, q *httpapi.Query, limit int, cursor func(attachment) httpapi.Cursor, sql string, args ...any) error {
+	found, links, err := s.part(w, r, q, limit, cursor, sql, args...)
+	if err != nil {
+		return err
+	}
+	answer := api.Attachments{Results: []api.Attachment{}, UnderscoreLinks: links}
 	for _, a := range found {
 		answer.Results = append(answer.Results, a.show())
 	}
@@ -338,18 +375,38 @@ func (s *Service) stored(ctx context.Context, file int64, large bool) (kind stri
 	return kind, data, err
 }
 
-// upload adds the file in the form to a page. Nobody sees it before it is complete.
 func (s *Service) upload(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	id, err := httpapi.PathID(r)
+	a, err := s.add(r, u, how{})
 	if err != nil {
 		return err
 	}
+	httpapi.JSON(w, http.StatusCreated, a.show())
+	return nil
+}
+
+// how says what a file that arrives may do.
+type how struct {
+	// compatible forms have a field more.
+	compatible bool
+	// fresh refuses a name that the page has already.
+	fresh bool
+	// file is the one that gets a new version, whatever the name of what is sent.
+	file int64
+}
+
+// add puts the file in the form on the page in the path. Nobody sees it before
+// it is complete.
+func (s *Service) add(r *http.Request, u auth.User, how how) (a attachment, err error) {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return a, err
+	}
 	// Refuse people without the right before their file arrives.
 	if _, err := pages.MayChange(r.Context(), s.DB, u.ID, id, access.Edit); err != nil {
-		return err
+		return a, err
 	}
 	if s.Limit <= 0 {
-		return httpapi.Fail(http.StatusForbidden, "Adding files is turned off on this server.")
+		return a, httpapi.Fail(http.StatusForbidden, "Adding files is turned off on this server.")
 	}
 	var up received
 	defer func() {
@@ -357,15 +414,32 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, u auth.User) er
 			_ = Discard(r.Context(), s.DB, up.file)
 		}
 	}()
-	if err := s.receive(r, &up); err != nil {
-		return err
+	if err := s.receive(r, &up, how.compatible); err != nil {
+		return a, err
 	}
-	var a attachment
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		// The person may have lost the right since then. This also locks the page,
 		// so that two files with one name become two versions.
 		if _, err := pages.MayChange(r.Context(), tx, u.ID, id, access.Edit); err != nil {
 			return err
+		}
+		if how.file != 0 {
+			err := tx.QueryRow(r.Context(), "SELECT title FROM attachments WHERE id = $1 AND page_id = $2 AND status = 'current'", how.file, id).Scan(&up.name)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errMissing
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if how.fresh {
+			var taken bool
+			if err := tx.QueryRow(r.Context(), "SELECT EXISTS (SELECT FROM attachments WHERE page_id = $1 AND title = $2 AND status = 'current')", id, up.name).Scan(&taken); err != nil {
+				return err
+			}
+			if taken {
+				return httpapi.Invalid(map[string]string{"file": "The page has a file with this name."})
+			}
 		}
 		added, err := Add(r.Context(), tx, id, up.name, up.file, u.ID, up.comment)
 		if err != nil {
@@ -374,12 +448,8 @@ func (s *Service) upload(w http.ResponseWriter, r *http.Request, u auth.User) er
 		a, err = one(tx.QueryRow(r.Context(), columns+from+" AND a.id = $2 AND v.number = a.version", u.ID, added))
 		return err
 	})
-	if err != nil {
-		return err
-	}
-	up.used = true
-	httpapi.JSON(w, http.StatusCreated, a.show())
-	return nil
+	up.used = err == nil
+	return a, err
 }
 
 // Add gives a page a stored file. If it has one with this name, that gets a new version.
@@ -404,7 +474,7 @@ type received struct {
 	used          bool
 }
 
-func (s *Service) receive(r *http.Request, up *received) error {
+func (s *Service) receive(r *http.Request, up *received, compatible bool) error {
 	form, err := r.MultipartReader()
 	if err != nil {
 		return httpapi.Fail(http.StatusBadRequest, "Send the file as multipart/form-data.")
@@ -440,6 +510,11 @@ func (s *Service) receive(r *http.Request, up *received) error {
 			}
 			if up.comment = string(data); !utf8.Valid(data) || strings.ContainsRune(up.comment, 0) || utf8.RuneCount(data) > maxComment {
 				return httpapi.Invalid(map[string]string{"comment": "It can have at most 1000 characters."})
+			}
+		case "minorEdit":
+			// It would keep others from being told, and nobody is told about files.
+			if !compatible {
+				return httpapi.Invalid(map[string]string{"minorEdit": "This field isn't supported here."})
 			}
 		default:
 			return httpapi.Fail(http.StatusBadRequest, "The form can have the fields file and comment.")

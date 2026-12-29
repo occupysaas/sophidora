@@ -4,6 +4,7 @@
 package api
 
 import (
+	"encoding/json"
 	"time"
 )
 
@@ -163,6 +164,36 @@ const (
 func (e CommentStatus) Valid() bool {
 	switch e {
 	case CommentStatusCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContentLabelPrefix.
+const (
+	ContentLabelPrefixGlobal ContentLabelPrefix = "global"
+)
+
+// Valid indicates whether the value is a known member of the ContentLabelPrefix enum.
+func (e ContentLabelPrefix) Valid() bool {
+	switch e {
+	case ContentLabelPrefixGlobal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DescendantType.
+const (
+	DescendantTypePage DescendantType = "page"
+)
+
+// Valid indicates whether the value is a known member of the DescendantType enum.
+func (e DescendantType) Valid() bool {
+	switch e {
+	case DescendantTypePage:
 		return true
 	default:
 		return false
@@ -709,6 +740,66 @@ func (e GetRemovedPagesParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for GetAttachmentsParamsSort.
+const (
+	GetAttachmentsParamsSortCreatedDate       GetAttachmentsParamsSort = "created-date"
+	GetAttachmentsParamsSortMinusCreatedDate  GetAttachmentsParamsSort = "-created-date"
+	GetAttachmentsParamsSortMinusModifiedDate GetAttachmentsParamsSort = "-modified-date"
+	GetAttachmentsParamsSortModifiedDate      GetAttachmentsParamsSort = "modified-date"
+)
+
+// Valid indicates whether the value is a known member of the GetAttachmentsParamsSort enum.
+func (e GetAttachmentsParamsSort) Valid() bool {
+	switch e {
+	case GetAttachmentsParamsSortCreatedDate:
+		return true
+	case GetAttachmentsParamsSortMinusCreatedDate:
+		return true
+	case GetAttachmentsParamsSortMinusModifiedDate:
+		return true
+	case GetAttachmentsParamsSortModifiedDate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAttachmentsParamsStatus.
+const (
+	GetAttachmentsParamsStatusCurrent GetAttachmentsParamsStatus = "current"
+	GetAttachmentsParamsStatusTrashed GetAttachmentsParamsStatus = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the GetAttachmentsParamsStatus enum.
+func (e GetAttachmentsParamsStatus) Valid() bool {
+	switch e {
+	case GetAttachmentsParamsStatusCurrent:
+		return true
+	case GetAttachmentsParamsStatusTrashed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetCompatibleAttachmentVersionsParamsSort.
+const (
+	GetCompatibleAttachmentVersionsParamsSortMinusModifiedDate GetCompatibleAttachmentVersionsParamsSort = "-modified-date"
+	GetCompatibleAttachmentVersionsParamsSortModifiedDate      GetCompatibleAttachmentVersionsParamsSort = "modified-date"
+)
+
+// Valid indicates whether the value is a known member of the GetCompatibleAttachmentVersionsParamsSort enum.
+func (e GetCompatibleAttachmentVersionsParamsSort) Valid() bool {
+	switch e {
+	case GetCompatibleAttachmentVersionsParamsSortMinusModifiedDate:
+		return true
+	case GetCompatibleAttachmentVersionsParamsSortModifiedDate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetFooterCommentParamsBodyFormat.
 const (
 	GetFooterCommentParamsBodyFormatStorage GetFooterCommentParamsBodyFormat = "storage"
@@ -811,6 +902,99 @@ func (e GetInlineCommentRepliesParamsSort) Valid() bool {
 	case GetInlineCommentRepliesParamsSortMinusModifiedDate:
 		return true
 	case GetInlineCommentRepliesParamsSortModifiedDate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetContentLabelsParamsPrefix.
+const (
+	GetContentLabelsParamsPrefixGlobal GetContentLabelsParamsPrefix = "global"
+	GetContentLabelsParamsPrefixMy     GetContentLabelsParamsPrefix = "my"
+	GetContentLabelsParamsPrefixSystem GetContentLabelsParamsPrefix = "system"
+	GetContentLabelsParamsPrefixTeam   GetContentLabelsParamsPrefix = "team"
+)
+
+// Valid indicates whether the value is a known member of the GetContentLabelsParamsPrefix enum.
+func (e GetContentLabelsParamsPrefix) Valid() bool {
+	switch e {
+	case GetContentLabelsParamsPrefixGlobal:
+		return true
+	case GetContentLabelsParamsPrefixMy:
+		return true
+	case GetContentLabelsParamsPrefixSystem:
+		return true
+	case GetContentLabelsParamsPrefixTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetContentLabelsParamsSort.
+const (
+	GetContentLabelsParamsSortMinusName GetContentLabelsParamsSort = "-name"
+	GetContentLabelsParamsSortName      GetContentLabelsParamsSort = "name"
+)
+
+// Valid indicates whether the value is a known member of the GetContentLabelsParamsSort enum.
+func (e GetContentLabelsParamsSort) Valid() bool {
+	switch e {
+	case GetContentLabelsParamsSortMinusName:
+		return true
+	case GetContentLabelsParamsSortName:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetLabelPagesParamsBodyFormat.
+const (
+	GetLabelPagesParamsBodyFormatStorage GetLabelPagesParamsBodyFormat = "storage"
+)
+
+// Valid indicates whether the value is a known member of the GetLabelPagesParamsBodyFormat enum.
+func (e GetLabelPagesParamsBodyFormat) Valid() bool {
+	switch e {
+	case GetLabelPagesParamsBodyFormatStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetLabelPagesParamsSort.
+const (
+	GetLabelPagesParamsSortCreatedDate       GetLabelPagesParamsSort = "created-date"
+	GetLabelPagesParamsSortId                GetLabelPagesParamsSort = "id"
+	GetLabelPagesParamsSortMinusCreatedDate  GetLabelPagesParamsSort = "-created-date"
+	GetLabelPagesParamsSortMinusId           GetLabelPagesParamsSort = "-id"
+	GetLabelPagesParamsSortMinusModifiedDate GetLabelPagesParamsSort = "-modified-date"
+	GetLabelPagesParamsSortMinusTitle        GetLabelPagesParamsSort = "-title"
+	GetLabelPagesParamsSortModifiedDate      GetLabelPagesParamsSort = "modified-date"
+	GetLabelPagesParamsSortTitle             GetLabelPagesParamsSort = "title"
+)
+
+// Valid indicates whether the value is a known member of the GetLabelPagesParamsSort enum.
+func (e GetLabelPagesParamsSort) Valid() bool {
+	switch e {
+	case GetLabelPagesParamsSortCreatedDate:
+		return true
+	case GetLabelPagesParamsSortId:
+		return true
+	case GetLabelPagesParamsSortMinusCreatedDate:
+		return true
+	case GetLabelPagesParamsSortMinusId:
+		return true
+	case GetLabelPagesParamsSortMinusModifiedDate:
+		return true
+	case GetLabelPagesParamsSortMinusTitle:
+		return true
+	case GetLabelPagesParamsSortModifiedDate:
+		return true
+	case GetLabelPagesParamsSortTitle:
 		return true
 	default:
 		return false
@@ -1027,6 +1211,66 @@ func (e GetPageInlineCommentsParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for GetPageLabelsParamsPrefix.
+const (
+	GetPageLabelsParamsPrefixGlobal GetPageLabelsParamsPrefix = "global"
+	GetPageLabelsParamsPrefixMy     GetPageLabelsParamsPrefix = "my"
+	GetPageLabelsParamsPrefixSystem GetPageLabelsParamsPrefix = "system"
+	GetPageLabelsParamsPrefixTeam   GetPageLabelsParamsPrefix = "team"
+)
+
+// Valid indicates whether the value is a known member of the GetPageLabelsParamsPrefix enum.
+func (e GetPageLabelsParamsPrefix) Valid() bool {
+	switch e {
+	case GetPageLabelsParamsPrefixGlobal:
+		return true
+	case GetPageLabelsParamsPrefixMy:
+		return true
+	case GetPageLabelsParamsPrefixSystem:
+		return true
+	case GetPageLabelsParamsPrefixTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetPageLabelsParamsSort.
+const (
+	GetPageLabelsParamsSortMinusName GetPageLabelsParamsSort = "-name"
+	GetPageLabelsParamsSortName      GetPageLabelsParamsSort = "name"
+)
+
+// Valid indicates whether the value is a known member of the GetPageLabelsParamsSort enum.
+func (e GetPageLabelsParamsSort) Valid() bool {
+	switch e {
+	case GetPageLabelsParamsSortMinusName:
+		return true
+	case GetPageLabelsParamsSortName:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetPagePropertiesParamsSort.
+const (
+	GetPagePropertiesParamsSortKey      GetPagePropertiesParamsSort = "key"
+	GetPagePropertiesParamsSortMinusKey GetPagePropertiesParamsSort = "-key"
+)
+
+// Valid indicates whether the value is a known member of the GetPagePropertiesParamsSort enum.
+func (e GetPagePropertiesParamsSort) Valid() bool {
+	switch e {
+	case GetPagePropertiesParamsSortKey:
+		return true
+	case GetPagePropertiesParamsSortMinusKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetPageVersionsParamsBodyFormat.
 const (
 	GetPageVersionsParamsBodyFormatStorage GetPageVersionsParamsBodyFormat = "storage"
@@ -1207,6 +1451,120 @@ func (e GetSpacePagesParamsBodyFormat) Valid() bool {
 	}
 }
 
+// Defines values for AddPageFileParamsStatus.
+const (
+	AddPageFileParamsStatusCurrent AddPageFileParamsStatus = "current"
+)
+
+// Valid indicates whether the value is a known member of the AddPageFileParamsStatus enum.
+func (e AddPageFileParamsStatus) Valid() bool {
+	switch e {
+	case AddPageFileParamsStatusCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutPageFileParamsStatus.
+const (
+	PutPageFileParamsStatusCurrent PutPageFileParamsStatus = "current"
+)
+
+// Valid indicates whether the value is a known member of the PutPageFileParamsStatus enum.
+func (e PutPageFileParamsStatus) Valid() bool {
+	switch e {
+	case PutPageFileParamsStatusCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DownloadPageFileParamsStatus.
+const (
+	DownloadPageFileParamsStatusCurrent DownloadPageFileParamsStatus = "current"
+)
+
+// Valid indicates whether the value is a known member of the DownloadPageFileParamsStatus enum.
+func (e DownloadPageFileParamsStatus) Valid() bool {
+	switch e {
+	case DownloadPageFileParamsStatusCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchContentParamsPrev.
+const (
+	False SearchContentParamsPrev = false
+)
+
+// Valid indicates whether the value is a known member of the SearchContentParamsPrev enum.
+func (e SearchContentParamsPrev) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchContentParamsExcerpt.
+const (
+	SearchContentParamsExcerptHighlight          SearchContentParamsExcerpt = "highlight"
+	SearchContentParamsExcerptHighlightUnescaped SearchContentParamsExcerpt = "highlight_unescaped"
+	SearchContentParamsExcerptIndexed            SearchContentParamsExcerpt = "indexed"
+	SearchContentParamsExcerptIndexedUnescaped   SearchContentParamsExcerpt = "indexed_unescaped"
+	SearchContentParamsExcerptNone               SearchContentParamsExcerpt = "none"
+)
+
+// Valid indicates whether the value is a known member of the SearchContentParamsExcerpt enum.
+func (e SearchContentParamsExcerpt) Valid() bool {
+	switch e {
+	case SearchContentParamsExcerptHighlight:
+		return true
+	case SearchContentParamsExcerptHighlightUnescaped:
+		return true
+	case SearchContentParamsExcerptIndexed:
+		return true
+	case SearchContentParamsExcerptIndexedUnescaped:
+		return true
+	case SearchContentParamsExcerptNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchContentParamsExpand.
+const (
+	SearchContentParamsExpandContent        SearchContentParamsExpand = "content"
+	SearchContentParamsExpandContentSpace   SearchContentParamsExpand = "content.space"
+	SearchContentParamsExpandContentVersion SearchContentParamsExpand = "content.version"
+	SearchContentParamsExpandSpace          SearchContentParamsExpand = "space"
+	SearchContentParamsExpandVersion        SearchContentParamsExpand = "version"
+)
+
+// Valid indicates whether the value is a known member of the SearchContentParamsExpand enum.
+func (e SearchContentParamsExpand) Valid() bool {
+	switch e {
+	case SearchContentParamsExpandContent:
+		return true
+	case SearchContentParamsExpandContentSpace:
+		return true
+	case SearchContentParamsExpandContentVersion:
+		return true
+	case SearchContentParamsExpandSpace:
+		return true
+	case SearchContentParamsExpandVersion:
+		return true
+	default:
+		return false
+	}
+}
+
 // Account defines model for Account.
 type Account struct {
 	AccountId     string               `json:"accountId"`
@@ -1276,6 +1634,29 @@ type Attachment struct {
 
 // AttachmentStatus defines model for Attachment.Status.
 type AttachmentStatus string
+
+// AttachmentId The number of a file. Programs can write `att` before it.
+type AttachmentId = string
+
+// AttachmentVersion defines model for AttachmentVersion.
+type AttachmentVersion struct {
+	Attachment struct {
+		// Id A number, written as text.
+		Id    Id     `json:"id"`
+		Title string `json:"title"`
+	} `json:"attachment"`
+	AuthorId  string    `json:"authorId"`
+	CreatedAt time.Time `json:"createdAt"`
+	Message   string    `json:"message"`
+	MinorEdit bool      `json:"minorEdit"`
+	Number    int       `json:"number"`
+}
+
+// AttachmentVersions defines model for AttachmentVersions.
+type AttachmentVersions struct {
+	UnderscoreLinks ListLinks           `json:"_links"`
+	Results         []AttachmentVersion `json:"results"`
+}
 
 // Attachments defines model for Attachments.
 type Attachments struct {
@@ -1430,10 +1811,86 @@ type CommentUpdate struct {
 	Document Document `json:"document"`
 }
 
+// ContentLabel defines model for ContentLabel.
+type ContentLabel struct {
+	// Id A number, written as text.
+	Id     Id                 `json:"id"`
+	Name   string             `json:"name"`
+	Prefix ContentLabelPrefix `json:"prefix"`
+}
+
+// ContentLabelPrefix defines model for ContentLabel.Prefix.
+type ContentLabelPrefix string
+
+// ContentLabels defines model for ContentLabels.
+type ContentLabels struct {
+	UnderscoreLinks ListLinks      `json:"_links"`
+	Results         []ContentLabel `json:"results"`
+}
+
+// ContentProperties defines model for ContentProperties.
+type ContentProperties struct {
+	UnderscoreLinks ListLinks         `json:"_links"`
+	Results         []ContentProperty `json:"results"`
+}
+
+// ContentProperty defines model for ContentProperty.
+type ContentProperty struct {
+	// Id A number, written as text.
+	Id  Id     `json:"id"`
+	Key string `json:"key"`
+
+	// Value Any JSON.
+	Value   json.RawMessage `json:"value"`
+	Version Version         `json:"version"`
+}
+
+// ContentPropertyCreate defines model for ContentPropertyCreate.
+type ContentPropertyCreate struct {
+	Key string `json:"key"`
+
+	// Value Any JSON.
+	Value json.RawMessage `json:"value"`
+}
+
+// ContentPropertyUpdate defines model for ContentPropertyUpdate.
+type ContentPropertyUpdate struct {
+	// Key The same as before.
+	Key string `json:"key"`
+
+	// Value Any JSON.
+	Value   json.RawMessage `json:"value"`
+	Version VersionWrite    `json:"version"`
+}
+
 // Credentials defines model for Credentials.
 type Credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+// Descendant defines model for Descendant.
+type Descendant struct {
+	ChildPosition int `json:"childPosition"`
+	Depth         int `json:"depth"`
+
+	// Id A number, written as text.
+	Id Id `json:"id"`
+
+	// ParentId A number, written as text.
+	ParentId Id             `json:"parentId"`
+	Status   PageStatus     `json:"status"`
+	Title    string         `json:"title"`
+	Type     DescendantType `json:"type"`
+}
+
+// DescendantType defines model for Descendant.Type.
+type DescendantType string
+
+// Descendants defines model for Descendants.
+type Descendants struct {
+	UnderscoreLinks ListLinks    `json:"_links"`
+	Results         []Descendant `json:"results"`
 }
 
 // Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
@@ -2111,6 +2568,164 @@ type RemovedPages struct {
 	Results   []RemovedPage `json:"results"`
 }
 
+// RestContainer defines model for RestContainer.
+type RestContainer struct {
+	DisplayUrl string `json:"displayUrl"`
+	Title      string `json:"title"`
+}
+
+// RestContent defines model for RestContent.
+type RestContent struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks `json:"_links"`
+	Extensions      *RestFile `json:"extensions,omitempty"`
+
+	// Id A number, written as text.
+	Id     Id         `json:"id"`
+	Space  *RestSpace `json:"space,omitempty"`
+	Status string     `json:"status"`
+	Title  string     `json:"title"`
+
+	// Type page or attachment.
+	Type    string       `json:"type"`
+	Version *RestVersion `json:"version,omitempty"`
+}
+
+// RestContents defines model for RestContents.
+type RestContents struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks     `json:"_links"`
+	Limit           int           `json:"limit"`
+	Results         []RestContent `json:"results"`
+	Size            int           `json:"size"`
+	Start           int           `json:"start"`
+}
+
+// RestError defines model for RestError.
+type RestError struct {
+	// Data What is wrong with each field.
+	Data       *map[string]string `json:"data"`
+	Message    string             `json:"message"`
+	StatusCode int                `json:"statusCode"`
+}
+
+// RestFile defines model for RestFile.
+type RestFile struct {
+	Comment   string `json:"comment"`
+	FileSize  int64  `json:"fileSize"`
+	MediaType string `json:"mediaType"`
+}
+
+// RestLabel defines model for RestLabel.
+type RestLabel struct {
+	// Id A number, written as text.
+	Id     Id     `json:"id"`
+	Label  string `json:"label"`
+	Name   string `json:"name"`
+	Prefix string `json:"prefix"`
+}
+
+// RestLabelCreate defines model for RestLabelCreate.
+type RestLabelCreate struct {
+	Name string `json:"name"`
+
+	// Prefix Only `global`.
+	Prefix string `json:"prefix"`
+}
+
+// RestLabels defines model for RestLabels.
+type RestLabels struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks   `json:"_links"`
+	Limit           int         `json:"limit"`
+	Results         []RestLabel `json:"results"`
+	Size            int         `json:"size"`
+	Start           int         `json:"start"`
+}
+
+// RestLabelsCreate defines model for RestLabelsCreate.
+type RestLabelsCreate = json.RawMessage
+
+// RestLinks Addresses below `base`.
+type RestLinks struct {
+	Base     *string `json:"base,omitempty"`
+	Context  *string `json:"context,omitempty"`
+	Download *string `json:"download,omitempty"`
+	Next     *string `json:"next,omitempty"`
+	Webui    *string `json:"webui,omitempty"`
+}
+
+// RestSearch defines model for RestSearch.
+type RestSearch struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks          `json:"_links"`
+	CqlQuery        string             `json:"cqlQuery"`
+	Limit           int                `json:"limit"`
+	Results         []RestSearchResult `json:"results"`
+
+	// SearchDuration In milliseconds.
+	SearchDuration int `json:"searchDuration"`
+	Size           int `json:"size"`
+	Start          int `json:"start"`
+	TotalSize      int `json:"totalSize"`
+}
+
+// RestSearchResult defines model for RestSearchResult.
+type RestSearchResult struct {
+	// Breadcrumbs Always empty.
+	Breadcrumbs           []map[string]any `json:"breadcrumbs"`
+	Content               RestContent      `json:"content"`
+	EntityType            string           `json:"entityType"`
+	Excerpt               string           `json:"excerpt"`
+	FriendlyLastModified  string           `json:"friendlyLastModified"`
+	IconCssClass          string           `json:"iconCssClass"`
+	LastModified          time.Time        `json:"lastModified"`
+	ResultGlobalContainer RestContainer    `json:"resultGlobalContainer"`
+	ResultParentContainer *RestContainer   `json:"resultParentContainer,omitempty"`
+	Score                 float32          `json:"score"`
+	Title                 string           `json:"title"`
+	Url                   string           `json:"url"`
+}
+
+// RestSpace defines model for RestSpace.
+type RestSpace struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks `json:"_links"`
+	Key             string    `json:"key"`
+	Name            string    `json:"name"`
+	Status          string    `json:"status"`
+	Type            string    `json:"type"`
+}
+
+// RestUpload defines model for RestUpload.
+type RestUpload struct {
+	Comment *string `json:"comment,omitempty"`
+	File    []byte  `json:"file"`
+
+	// MinorEdit Changes nothing. Nobody is told about files.
+	MinorEdit *string `json:"minorEdit,omitempty"`
+}
+
+// RestUser defines model for RestUser.
+type RestUser struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks `json:"_links"`
+	AccountId       string    `json:"accountId"`
+	AccountType     string    `json:"accountType"`
+	DisplayName     string    `json:"displayName"`
+	Email           string    `json:"email"`
+	PublicName      string    `json:"publicName"`
+	Type            string    `json:"type"`
+}
+
+// RestVersion defines model for RestVersion.
+type RestVersion struct {
+	Message   *string   `json:"message,omitempty"`
+	MinorEdit bool      `json:"minorEdit"`
+	Number    int       `json:"number"`
+	When      time.Time `json:"when"`
+}
+
 // RestrictionLevel none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
 type RestrictionLevel string
 
@@ -2673,6 +3288,24 @@ type GetTemplatesParams struct {
 	SpaceId *Id `form:"spaceId,omitempty" json:"spaceId,omitempty"`
 }
 
+// GetAttachmentsParams defines parameters for GetAttachments.
+type GetAttachmentsParams struct {
+	Sort      *GetAttachmentsParamsSort     `form:"sort,omitempty" json:"sort,omitempty"`
+	MediaType *string                       `form:"mediaType,omitempty" json:"mediaType,omitempty"`
+	Filename  *string                       `form:"filename,omitempty" json:"filename,omitempty"`
+	Status    *[]GetAttachmentsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetAttachmentsParamsSort defines parameters for GetAttachments.
+type GetAttachmentsParamsSort string
+
+// GetAttachmentsParamsStatus defines parameters for GetAttachments.
+type GetAttachmentsParamsStatus string
+
 // DeleteAttachmentParams defines parameters for DeleteAttachment.
 type DeleteAttachmentParams struct {
 	Purge *bool `form:"purge,omitempty" json:"purge,omitempty"`
@@ -2682,6 +3315,18 @@ type DeleteAttachmentParams struct {
 type GetAttachmentParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
+
+// GetCompatibleAttachmentVersionsParams defines parameters for GetCompatibleAttachmentVersions.
+type GetCompatibleAttachmentVersionsParams struct {
+	Sort *GetCompatibleAttachmentVersionsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetCompatibleAttachmentVersionsParamsSort defines parameters for GetCompatibleAttachmentVersions.
+type GetCompatibleAttachmentVersionsParamsSort string
 
 // GetFooterCommentParams defines parameters for GetFooterComment.
 type GetFooterCommentParams struct {
@@ -2734,6 +3379,42 @@ type GetInlineCommentRepliesParamsBodyFormat string
 
 // GetInlineCommentRepliesParamsSort defines parameters for GetInlineCommentReplies.
 type GetInlineCommentRepliesParamsSort string
+
+// GetContentLabelsParams defines parameters for GetContentLabels.
+type GetContentLabelsParams struct {
+	LabelId *[]Id                           `form:"label-id,omitempty" json:"label-id,omitempty"`
+	Prefix  *[]GetContentLabelsParamsPrefix `form:"prefix,omitempty" json:"prefix,omitempty"`
+	Sort    *GetContentLabelsParamsSort     `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetContentLabelsParamsPrefix defines parameters for GetContentLabels.
+type GetContentLabelsParamsPrefix string
+
+// GetContentLabelsParamsSort defines parameters for GetContentLabels.
+type GetContentLabelsParamsSort string
+
+// GetLabelPagesParams defines parameters for GetLabelPages.
+type GetLabelPagesParams struct {
+	SpaceId *[]Id `form:"space-id,omitempty" json:"space-id,omitempty"`
+
+	// BodyFormat Other formats get 400.
+	BodyFormat *GetLabelPagesParamsBodyFormat `form:"body-format,omitempty" json:"body-format,omitempty"`
+	Sort       *GetLabelPagesParamsSort       `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetLabelPagesParamsBodyFormat defines parameters for GetLabelPages.
+type GetLabelPagesParamsBodyFormat string
+
+// GetLabelPagesParamsSort defines parameters for GetLabelPages.
+type GetLabelPagesParamsSort string
 
 // GetPagesParams defines parameters for GetPages.
 type GetPagesParams struct {
@@ -2815,6 +3496,15 @@ type GetPageAttachmentsParamsSort string
 // GetPageAttachmentsParamsStatus defines parameters for GetPageAttachments.
 type GetPageAttachmentsParamsStatus string
 
+// GetPageDescendantsParams defines parameters for GetPageDescendants.
+type GetPageDescendantsParams struct {
+	Depth *int `form:"depth,omitempty" json:"depth,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetPageChildrenParams defines parameters for GetPageChildren.
 type GetPageChildrenParams struct {
 	// Cursor From `next` in the answer before.
@@ -2859,6 +3549,36 @@ type GetPageInlineCommentsParamsResolutionStatus string
 
 // GetPageInlineCommentsParamsSort defines parameters for GetPageInlineComments.
 type GetPageInlineCommentsParamsSort string
+
+// GetPageLabelsParams defines parameters for GetPageLabels.
+type GetPageLabelsParams struct {
+	// Prefix All labels here are global.
+	Prefix *GetPageLabelsParamsPrefix `form:"prefix,omitempty" json:"prefix,omitempty"`
+	Sort   *GetPageLabelsParamsSort   `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetPageLabelsParamsPrefix defines parameters for GetPageLabels.
+type GetPageLabelsParamsPrefix string
+
+// GetPageLabelsParamsSort defines parameters for GetPageLabels.
+type GetPageLabelsParamsSort string
+
+// GetPagePropertiesParams defines parameters for GetPageProperties.
+type GetPagePropertiesParams struct {
+	Key  *string                      `form:"key,omitempty" json:"key,omitempty"`
+	Sort *GetPagePropertiesParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetPagePropertiesParamsSort defines parameters for GetPageProperties.
+type GetPagePropertiesParamsSort string
 
 // GetPageVersionsParams defines parameters for GetPageVersions.
 type GetPageVersionsParams struct {
@@ -2933,6 +3653,69 @@ type GetSpacePagesParamsSort string
 
 // GetSpacePagesParamsBodyFormat defines parameters for GetSpacePages.
 type GetSpacePagesParamsBodyFormat string
+
+// AddPageFileParams defines parameters for AddPageFile.
+type AddPageFileParams struct {
+	Status *AddPageFileParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// AddPageFileParamsStatus defines parameters for AddPageFile.
+type AddPageFileParamsStatus string
+
+// PutPageFileParams defines parameters for PutPageFile.
+type PutPageFileParams struct {
+	Status *PutPageFileParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// PutPageFileParamsStatus defines parameters for PutPageFile.
+type PutPageFileParamsStatus string
+
+// DownloadPageFileParams defines parameters for DownloadPageFile.
+type DownloadPageFileParams struct {
+	Version *int                          `form:"version,omitempty" json:"version,omitempty"`
+	Status  *DownloadPageFileParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// DownloadPageFileParamsStatus defines parameters for DownloadPageFile.
+type DownloadPageFileParamsStatus string
+
+// RemovePageLabelParams defines parameters for RemovePageLabel.
+type RemovePageLabelParams struct {
+	Name string `form:"name" json:"name"`
+}
+
+// SearchContentParams defines parameters for SearchContent.
+type SearchContentParams struct {
+	Cql string `form:"cql" json:"cql"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Next Changes nothing.
+	Next *bool                    `form:"next,omitempty" json:"next,omitempty"`
+	Prev *SearchContentParamsPrev `form:"prev,omitempty" json:"prev,omitempty"`
+
+	// Limit An answer has at most 100 results.
+	Limit                 *int  `form:"limit,omitempty" json:"limit,omitempty"`
+	Start                 *int  `form:"start,omitempty" json:"start,omitempty"`
+	IncludeArchivedSpaces *bool `form:"includeArchivedSpaces,omitempty" json:"includeArchivedSpaces,omitempty"`
+
+	// ExcludeCurrentSpaces Search only archived spaces.
+	ExcludeCurrentSpaces *bool                       `form:"excludeCurrentSpaces,omitempty" json:"excludeCurrentSpaces,omitempty"`
+	Excerpt              *SearchContentParamsExcerpt `form:"excerpt,omitempty" json:"excerpt,omitempty"`
+
+	// Expand These are always there.
+	Expand *[]SearchContentParamsExpand `form:"expand,omitempty" json:"expand,omitempty"`
+}
+
+// SearchContentParamsPrev defines parameters for SearchContent.
+type SearchContentParamsPrev bool
+
+// SearchContentParamsExcerpt defines parameters for SearchContent.
+type SearchContentParamsExcerpt string
+
+// SearchContentParamsExpand defines parameters for SearchContent.
+type SearchContentParamsExpand string
 
 // UpdateCommentJSONRequestBody defines body for UpdateComment for application/json ContentType.
 type UpdateCommentJSONRequestBody = CommentUpdate
@@ -3033,6 +3816,12 @@ type CreatePageJSONRequestBody = PageCreate
 // UpdatePageJSONRequestBody defines body for UpdatePage for application/json ContentType.
 type UpdatePageJSONRequestBody = PageUpdate
 
+// CreatePagePropertyJSONRequestBody defines body for CreatePageProperty for application/json ContentType.
+type CreatePagePropertyJSONRequestBody = ContentPropertyCreate
+
+// UpdatePagePropertyJSONRequestBody defines body for UpdatePageProperty for application/json ContentType.
+type UpdatePagePropertyJSONRequestBody = ContentPropertyUpdate
+
 // UpdatePageTitleJSONRequestBody defines body for UpdatePageTitle for application/json ContentType.
 type UpdatePageTitleJSONRequestBody = PageTitle
 
@@ -3041,3 +3830,15 @@ type CreateSpaceJSONRequestBody = SpaceCreate
 
 // GetAccountsJSONRequestBody defines body for GetAccounts for application/json ContentType.
 type GetAccountsJSONRequestBody = AccountIds
+
+// AddPageFileMultipartRequestBody defines body for AddPageFile for multipart/form-data ContentType.
+type AddPageFileMultipartRequestBody = RestUpload
+
+// PutPageFileMultipartRequestBody defines body for PutPageFile for multipart/form-data ContentType.
+type PutPageFileMultipartRequestBody = RestUpload
+
+// UpdatePageFileMultipartRequestBody defines body for UpdatePageFile for multipart/form-data ContentType.
+type UpdatePageFileMultipartRequestBody = RestUpload
+
+// AddPageLabelsJSONRequestBody defines body for AddPageLabels for application/json ContentType.
+type AddPageLabelsJSONRequestBody = RestLabelsCreate

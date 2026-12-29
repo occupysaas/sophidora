@@ -236,6 +236,60 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request, u auth.User) 
 	return nil
 }
 
+// descendants lists what is below a page, one level after the other.
+func (s *Service) descendants(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	q := httpapi.ReadQuery(r)
+	limit, depth, after := q.Int("limit", 25, 1, 250), q.Int("depth", 2, 1, 10), q.Cursor("depth")
+	var level, place, last int64
+	if after != nil {
+		if _, err := fmt.Sscanf(after.Value, "%d:%d", &level, &place); err != nil {
+			q.Wrong("cursor", "Use the one from the answer before.")
+		}
+		last = after.ID
+	}
+	if err := q.Err(); err != nil {
+		return err
+	}
+	p, err := find(r.Context(), s.DB, u.ID, id, false, "")
+	if err != nil {
+		return err
+	}
+	rows, err := s.DB.Query(r.Context(), `WITH RECURSIVE down AS (
+			SELECT id, 1 AS depth FROM pages WHERE space_id = $2 AND parent_id = $3 AND status = 'current'
+			UNION ALL SELECT o.id, depth + 1 FROM pages o JOIN down ON o.parent_id = down.id WHERE o.space_id = $2 AND o.status = 'current' AND depth < $4)
+		SELECT p.id, p.parent_id, p.title, p.place, down.depth FROM down JOIN pages p ON p.id = down.id
+		WHERE`+visible+` AND (NOT $5 OR (down.depth, p.place, p.id) > ($6, $7, $8)) ORDER BY down.depth, p.place, p.id LIMIT $9`,
+		u.ID, p.space, id, depth, after != nil, level, place, last, limit+1)
+	if err != nil {
+		return err
+	}
+	base := s.Origin(r)
+	answer := api.Descendants{Results: []api.Descendant{}, UnderscoreLinks: api.ListLinks{Base: &base}}
+	var page, parent, at int64
+	var title string
+	var below int
+	_, err = pgx.ForEachRow(rows, []any{&page, &parent, &title, &at, &below}, func() error {
+		if n := len(answer.Results); n == limit {
+			before := answer.Results[n-1]
+			next := q.Next(w, r, httpapi.Cursor{Sort: "depth", Value: fmt.Sprintf("%d:%d", before.Depth, before.ChildPosition), ID: last})
+			answer.UnderscoreLinks.Next = &next
+			return nil
+		}
+		last = page
+		answer.Results = append(answer.Results, api.Descendant{Id: text(page), ParentId: text(parent), Title: title, Status: "current", Type: "page", Depth: below, ChildPosition: int(at)})
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, answer)
+	return nil
+}
+
 // ancestors gives the nearest ones, the highest first. Whoever wants more asks
 // again for the first of them.
 func (s *Service) ancestors(w http.ResponseWriter, r *http.Request, u auth.User) error {

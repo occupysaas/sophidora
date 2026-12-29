@@ -17,6 +17,7 @@ async function call(method: string, path: string, body?: unknown) {
 
 const own = '/api/sophidora/1'
 const v2 = '/wiki/api/v2'
+const rest = '/wiki/rest/api'
 const storage = { representation: 'storage', value: '<p>Hello</p>' }
 const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] }
 const form = () => {
@@ -30,6 +31,7 @@ const zipForm = () => {
   return f
 }
 type Example = [path: string, body?: unknown, before?: [method: string, path: string, body?: unknown]]
+const property: Example[2] = ['POST', `${v2}/pages/102/properties`, { key: 'sync', value: 1 }]
 /** One working request for each operation. A new operation needs one here. */
 const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleSignOn' | 'signedOut'>, Example> = {
   health: ['/healthz'],
@@ -111,6 +113,27 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   saveDraft: [`${own}/pages/102/draft`, { basedOn: 2, title: '', document: doc }],
   deleteDraft: [`${own}/pages/102/draft`],
   getPageAttachments: [`${v2}/pages/102/attachments`],
+  getAttachments: [`${v2}/attachments`],
+  getCompatibleAttachmentVersions: [`${v2}/attachments/att300/versions`],
+  getCompatibleAttachmentVersion: [`${v2}/attachments/300/versions/1`],
+  putPageFile: [`${rest}/content/102/child/attachment`, form()],
+  addPageFile: [`${rest}/content/102/child/attachment`, form()],
+  updatePageFile: [`${rest}/content/102/child/attachment/att300/data`, form()],
+  downloadPageFile: [`${rest}/content/102/child/attachment/300/download`],
+  getPageLabels: [`${v2}/pages/102/labels`, undefined, ['POST', `${own}/pages/102/labels`, { add: ['how-to'] }]],
+  getContentLabels: [`${v2}/labels?prefix=global`, undefined, ['POST', `${own}/pages/102/labels`, { add: ['how-to'] }]],
+  getLabelPages: [`${v2}/labels/314/pages`, undefined, ['POST', `${own}/pages/102/labels`, { add: ['a'] }]],
+  addPageLabels: [`${rest}/content/102/label`, [{ prefix: 'global', name: 'how-to' }]],
+  removePageLabel: [`${rest}/content/102/label?name=how-to`],
+  removePageLabelByPath: [`${rest}/content/102/label/how-to`],
+  getPageProperties: [`${v2}/pages/102/properties`, undefined, property],
+  createPageProperty: [`${v2}/pages/102/properties`, { key: 'sync', value: [1] }],
+  getPageProperty: [`${v2}/pages/102/properties/1000`, undefined, property],
+  updatePageProperty: [`${v2}/pages/102/properties/1000`, { key: 'sync', value: null, version: { number: 2 } }, property],
+  deletePageProperty: [`${v2}/pages/102/properties/1000`, undefined, property],
+  getPageDescendants: [`${v2}/pages/100/descendants?depth=1`],
+  searchContent: [`${rest}/search?cql=type%3Dpage`],
+  getCurrentUser: [`${rest}/user/current`],
   getAttachment: [`${v2}/attachments/300`],
   deleteAttachment: [`${v2}/attachments/300`],
   uploadAttachment: [`${own}/pages/102/attachments`, form()],
@@ -199,6 +222,11 @@ it('refuses what the contract does not allow', async () => {
     expect([method, path, reply.status]).toEqual([method, path, status])
     expect(reply.body.error.message).toBeTruthy()
   }
+})
+
+it('has the errors of version 1 of Confluence’s API', async () => {
+  const { status, body } = await call('GET', `${rest}/search`)
+  expect([status, body]).toEqual([400, { statusCode: 400, message: 'Some fields need another value. cql: It is missing.', data: { cql: 'It is missing.' } }])
 })
 
 it('needs someone who is signed in', async () => {

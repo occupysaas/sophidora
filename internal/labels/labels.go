@@ -2,6 +2,7 @@
 package labels
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"unicode"
@@ -23,6 +24,8 @@ const (
 	maxOnPage = 100
 )
 
+const errName = "A label has up to 255 characters, without spaces, commas and colons."
+
 // Service adds labels to pages and lists them.
 type Service struct {
 	DB *pgxpool.Pool
@@ -33,6 +36,11 @@ type Service struct {
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET "+auth.Path+"/labels", accounts.Require(s.list))
 	mux.HandleFunc("POST "+auth.Path+"/pages/{id}/labels", accounts.Require(s.change))
+	mux.HandleFunc("GET /wiki/api/v2/labels", accounts.Require(s.all))
+	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/labels", accounts.Require(s.ofPage))
+	mux.HandleFunc("POST /wiki/rest/api/content/{id}/label", accounts.Require(s.add))
+	mux.HandleFunc("DELETE /wiki/rest/api/content/{id}/label", accounts.Require(s.remove))
+	mux.HandleFunc("DELETE /wiki/rest/api/content/{id}/label/{label}", accounts.Require(s.remove))
 }
 
 // refused are characters that separate labels, or a label from its kind.
@@ -78,7 +86,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User) er
 		for _, name := range *names {
 			name, ok := Clean(name)
 			if !ok {
-				problems[field] = "A label has up to 255 characters, without spaces, commas and colons."
+				problems[field] = errName
 			}
 			all = append(all, name)
 		}
@@ -88,19 +96,28 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	var now []string
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+	now, err := s.apply(r.Context(), u.ID, id, add, remove)
+	if err != nil {
+		return err
+	}
+	httpapi.JSON(w, http.StatusOK, api.PageLabels{Labels: now})
+	return nil
+}
+
+// apply changes the labels of a page and returns those it has now.
+func (s *Service) apply(ctx context.Context, person string, id int64, add, remove []string) (now []string, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		// The page stays locked, so that two changes can't add too many together.
-		if _, err := pages.MayChange(r.Context(), tx, u.ID, id, access.Edit); err != nil {
+		if _, err := pages.MayChange(ctx, tx, person, id, access.Edit); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(r.Context(), "DELETE FROM page_labels WHERE page_id = $1 AND name = ANY($2)", id, remove); err != nil {
+		if _, err := tx.Exec(ctx, "DELETE FROM page_labels WHERE page_id = $1 AND name = ANY($2)", id, remove); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(r.Context(), "INSERT INTO page_labels (page_id, name) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING", id, add); err != nil {
+		if _, err := tx.Exec(ctx, "INSERT INTO page_labels (page_id, name) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING", id, add); err != nil {
 			return err
 		}
-		rows, err := tx.Query(r.Context(), "SELECT name FROM page_labels WHERE page_id = $1 ORDER BY name", id)
+		rows, err := tx.Query(ctx, "SELECT name FROM page_labels WHERE page_id = $1 ORDER BY name", id)
 		if err != nil {
 			return err
 		}
@@ -112,11 +129,7 @@ func (s *Service) change(w http.ResponseWriter, r *http.Request, u auth.User) er
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	httpapi.JSON(w, http.StatusOK, api.PageLabels{Labels: now})
-	return nil
+	return now, err
 }
 
 // list has the labels of the pages that the person can see. Those in the trash
