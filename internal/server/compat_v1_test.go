@@ -282,3 +282,45 @@ func TestRestBearerAndAccess(t *testing.T) {
 	meiBearer.want(204, "DELETE", restPage+childID, "")
 	meiBearer.want(204, "DELETE", restPage+topID, "")
 }
+
+// TestRestExpandedChildren follows the links of children that came with a page.
+func TestRestExpandedChildren(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	mei := s.signIn("mei@example.com")
+	work := mei.addSpace("WORK", "Workshop")
+	parent := mei.addPage(work, "", "Parent")
+	for i := range 26 {
+		mei.addPage(work, parent, fmt.Sprintf("Child %02d", i))
+		mei.upload(201, parent, fmt.Sprintf("f%02d.txt", i), "x", "")
+	}
+	got := mei.want(200, "GET", restPage+parent+"?expand=children.page,children.attachment", "")
+	for _, kind := range []string{"page", "attachment"} {
+		equal(t, kind+": first part", fmt.Sprint(got.at("children", kind, "size")), "25")
+		rest := mei.want(200, "GET", got.at("children", kind, "_links", "next").(string), "")
+		equal(t, kind+": the rest", fmt.Sprint(rest.at("size"), rest.at("_links", "next")), "1 <nil>")
+	}
+	kids := mei.want(200, "GET", restPage+parent+"/child/page?limit=25&expand=version", "")
+	last := mei.want(200, "GET", kids.at("_links", "next").(string), "")
+	equal(t, "the next part is expanded too", fmt.Sprint(last.at("results", 0, "version", "number")), "1")
+}
+
+// TestRestRefusedProperties makes sure that a refused request changes nothing.
+func TestRestRefusedProperties(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	mei := s.signIn("mei@example.com")
+	page := mei.addPage(mei.addSpace("WORK", "Workshop"), "", "Page")
+	var all []string
+	for i := range 100 {
+		all = append(all, fmt.Sprintf(`"k%d":{"value":1}`, i))
+	}
+	put := func(status, number int, text, properties string) {
+		mei.want(status, "PUT", restPage+page, fmt.Sprintf(`{"type":"page","title":"Page","body":{"storage":{"value":"<p>%s</p>","representation":"storage"}},"version":{"number":%d},"metadata":{"properties":{%s}}}`, text, number, properties))
+	}
+	put(200, 2, "two", strings.Join(all, ","))
+	put(400, 3, "three", `"extra":{"value":1}`)
+	now := mei.want(200, "GET", restPage+page+"?expand=version,body.storage", "")
+	equal(t, "still the old one", fmt.Sprint(now.at("version", "number"), now.at("body", "storage", "value")), "2<p>two</p>")
+	put(200, 3, "three", `"k0":{"value":2}`)
+}

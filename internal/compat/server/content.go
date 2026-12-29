@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -264,13 +265,20 @@ func (s *Service) loadChildAttachments(ctx context.Context, r *http.Request, u a
 		JOIN attachment_versions v ON v.attachment_id = a.id AND v.number = a.version
 		JOIN stored_files f ON f.id = v.file_id
 		WHERE`+access.VisiblePage+` AND a.page_id = $2 AND a.status = 'current'
-		ORDER BY a.created_at, a.id LIMIT $3 OFFSET $4`, u.ID, pageID, limit, start)
+		ORDER BY a.created_at, a.id LIMIT $3 OFFSET $4`, u.ID, pageID, limit+1, start)
 	if err != nil {
 		return api.RestContents{}, err
 	}
 	defer rows.Close()
 	results := []api.RestContent{}
+	path := "/wiki/rest/api/content/" + text(pageID) + "/child/attachment"
+	var next *string
 	for rows.Next() {
+		if len(results) == limit {
+			n := childrenFrom(r, path, start+limit, limit)
+			next = &n
+			break
+		}
 		var id, size int64
 		var title, status, comment, mediaType string
 		var num int
@@ -294,6 +302,7 @@ func (s *Service) loadChildAttachments(ctx context.Context, r *http.Request, u a
 			},
 		})
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return api.RestContents{}, err
 	}
@@ -302,7 +311,7 @@ func (s *Service) loadChildAttachments(ctx context.Context, r *http.Request, u a
 		Start:           start,
 		Limit:           limit,
 		Size:            len(results),
-		UnderscoreLinks: s.listLinks(r, "/wiki/rest/api/content/"+text(pageID)+"/child/attachment", nil),
+		UnderscoreLinks: s.listLinks(r, path, next),
 	}, nil
 }
 
@@ -445,28 +454,28 @@ func checkProperties(meta *api.RestContentMetadataWrite, problems map[string]str
 	return out
 }
 
-func (s *Service) saveProperties(ctx context.Context, pageID int64, userID string, props map[string]string) error {
+// saveProperties runs in the transaction that writes the page, so that a program
+// that is refused has changed nothing.
+func saveProperties(ctx context.Context, tx pgx.Tx, pageID int64, userID string, props map[string]string) error {
 	if len(props) == 0 {
 		return nil
 	}
-	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		for k, v := range props {
-			if _, err := tx.Exec(ctx, `INSERT INTO page_properties (page_id, key, value, author_id)
-				VALUES ($1, $2, $3::json, $4)
-				ON CONFLICT (page_id, attachment_id, key) DO UPDATE SET value = excluded.value, version = page_properties.version + 1, author_id = excluded.author_id, created_at = now()`,
-				pageID, k, v, userID); err != nil {
-				return err
-			}
-		}
-		var count int
-		if err := tx.QueryRow(ctx, "SELECT count(*) FROM page_properties WHERE page_id = $1 AND attachment_id IS NULL", pageID).Scan(&count); err != nil {
+	for k, v := range props {
+		if _, err := tx.Exec(ctx, `INSERT INTO page_properties (page_id, key, value, author_id)
+			VALUES ($1, $2, $3::json, $4)
+			ON CONFLICT (page_id, attachment_id, key) DO UPDATE SET value = excluded.value, version = page_properties.version + 1, author_id = excluded.author_id, created_at = now()`,
+			pageID, k, v, userID); err != nil {
 			return err
 		}
-		if count > maxProps {
-			return httpapi.Invalid(map[string]string{"metadata": "A page can have at most 100 properties."})
-		}
-		return nil
-	})
+	}
+	var count int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM page_properties WHERE page_id = $1 AND attachment_id IS NULL", pageID).Scan(&count); err != nil {
+		return err
+	}
+	if count > maxProps {
+		return httpapi.Invalid(map[string]string{"metadata": "A page can have at most 100 properties."})
+	}
+	return nil
 }
 
 func (s *Service) createContent(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -501,11 +510,10 @@ func (s *Service) createContent(w http.ResponseWriter, r *http.Request, u auth.U
 	if err != nil {
 		return err
 	}
-	id, err := pages.Create(r.Context(), s.DB, u, sp.id, parent, false, title, doc)
+	id, err := pages.Create(r.Context(), s.DB, u, sp.id, parent, false, title, doc, func(tx pgx.Tx, id int64) error {
+		return saveProperties(r.Context(), tx, id, u.ID, props)
+	})
 	if err != nil {
-		return err
-	}
-	if err := s.saveProperties(r.Context(), id, u.ID, props); err != nil {
 		return err
 	}
 	p, err := s.findPage(r.Context(), u.ID, id, 0, true)
@@ -586,10 +594,9 @@ func (s *Service) updateContent(w http.ResponseWriter, r *http.Request, u auth.U
 		spaceKey = body.Space.Key
 	}
 	minor := body.Version.MinorEdit != nil && *body.Version.MinorEdit
-	if err := pages.Update(r.Context(), s.DB, u, id, body.Version.Number, title, doc, message, minor, spaceKey, parent); err != nil {
-		return err
-	}
-	if err := s.saveProperties(r.Context(), id, u.ID, props); err != nil {
+	if err := pages.Update(r.Context(), s.DB, u, id, body.Version.Number, title, doc, message, minor, spaceKey, parent, func(tx pgx.Tx) error {
+		return saveProperties(r.Context(), tx, id, u.ID, props)
+	}); err != nil {
 		return err
 	}
 	p, err := s.findPage(r.Context(), u.ID, id, 0, true)
@@ -629,7 +636,32 @@ func (s *Service) loadChildPages(ctx context.Context, r *http.Request, u auth.Us
 	if err != nil {
 		return api.RestContents{}, err
 	}
-	return s.collectPages(ctx, r, u, rows, wantDoc, start, limit, exp)
+	found, err := s.collectPages(ctx, r, u, rows, wantDoc, start, limit, exp)
+	if err != nil {
+		return found, err
+	}
+	// The request may be for the parent, with these expanded. Their links are to
+	// the list of children all the same.
+	path := "/wiki/rest/api/content/" + text(parentID) + "/child/page"
+	var next *string
+	if found.UnderscoreLinks.Next != nil {
+		n := childrenFrom(r, path, start+found.Size, limit)
+		next = &n
+	}
+	found.UnderscoreLinks = s.listLinks(r, path, next)
+	return found, nil
+}
+
+// childrenFrom is the address of the next part of a list of children. Only a
+// request for that list has parameters that are about it.
+func childrenFrom(r *http.Request, path string, start, limit int) string {
+	values := url.Values{}
+	if r.URL.Path == path && r.URL.Query().Has("expand") {
+		values["expand"] = r.URL.Query()["expand"]
+	}
+	values.Set("start", strconv.Itoa(start))
+	values.Set("limit", strconv.Itoa(limit))
+	return path + "?" + values.Encode()
 }
 
 func (s *Service) listChildren(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -650,12 +682,6 @@ func (s *Service) listChildren(w http.ResponseWriter, r *http.Request, u auth.Us
 	if err != nil {
 		return err
 	}
-	// Preserve spaceKey-independent self link on direct calls.
-	base, none := s.Origin(r), ""
-	self := base + "/wiki/rest/api/content/" + url.PathEscape(text(id)) + "/child/page"
-	answer.UnderscoreLinks.Base = &base
-	answer.UnderscoreLinks.Context = &none
-	answer.UnderscoreLinks.Self = &self
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
 }

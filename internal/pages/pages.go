@@ -521,8 +521,9 @@ func (s *Service) createDocument(w http.ResponseWriter, r *http.Request, u auth.
 }
 
 // Create makes a page in space and returns its id. Without a parent it is below
-// the home page, or at the top if top is true.
-func Create(ctx context.Context, db *pgxpool.Pool, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node) (int64, error) {
+// the home page, or at the top if top is true. If also isn't nil, it runs with the
+// new page before anyone sees it, and there is no page if it fails.
+func Create(ctx context.Context, db *pgxpool.Pool, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node, also func(tx pgx.Tx, id int64) error) (int64, error) {
 	var id int64
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		home, err := lockSpace(ctx, tx, space)
@@ -538,15 +539,17 @@ func Create(ctx context.Context, db *pgxpool.Pool, u auth.User, space int64, par
 		if err := checkParent(ctx, tx, u.ID, space, 0, parent); err != nil {
 			return err
 		}
-		id, err = add(ctx, tx, space, parent, title, doc, u.ID)
-		return err
+		if id, err = add(ctx, tx, space, parent, title, doc, u.ID); err != nil || also == nil {
+			return err
+		}
+		return also(tx, id)
 	})
 	return id, titleTaken(err)
 }
 
 // insert makes a page. Without a parent it is below the home page, or at the top.
 func (s *Service) insert(r *http.Request, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node) (*page, error) {
-	id, err := Create(r.Context(), s.DB, u, space, parent, top, title, doc)
+	id, err := Create(r.Context(), s.DB, u, space, parent, top, title, doc, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -734,8 +737,9 @@ func (s *Service) change(r *http.Request, u auth.User, right access.Right, do fu
 }
 
 // Update publishes a new version of page id, enforcing edit rights, restrictions,
-// and version conflict checks.
-func Update(ctx context.Context, db *pgxpool.Pool, u auth.User, id int64, expectedVersion int, title string, doc *storageformat.Node, message string, minor bool, spaceKey *string, parent *int64) error {
+// and version conflict checks. If also isn't nil, it runs in the same transaction,
+// and nothing changes if it fails.
+func Update(ctx context.Context, db *pgxpool.Pool, u auth.User, id int64, expectedVersion int, title string, doc *storageformat.Node, message string, minor bool, spaceKey *string, parent *int64, also func(tx pgx.Tx) error) error {
 	_, err := changeByID(ctx, db, u, id, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
 		if err := inUse(p); err != nil {
 			return err
@@ -764,7 +768,10 @@ func Update(ctx context.Context, db *pgxpool.Pool, u auth.User, id int64, expect
 				return err
 			}
 		}
-		return publishFrom(ctx, tx, p, p.latest, title, doc, message, minor, u.ID)
+		if err := publishFrom(ctx, tx, p, p.latest, title, doc, message, minor, u.ID); err != nil || also == nil {
+			return err
+		}
+		return also(tx)
 	})
 	return err
 }
