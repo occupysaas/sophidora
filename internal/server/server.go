@@ -22,6 +22,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/pages"
 	"github.com/occupysaas/sophidora/internal/search"
 	"github.com/occupysaas/sophidora/internal/spaces"
+	"github.com/occupysaas/sophidora/internal/templates"
 )
 
 // Config is what the server needs.
@@ -88,6 +89,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&comments.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&notifications.Service{DB: c.DB, Origin: accounts.Origin, Email: c.Email}).Routes(mux, accounts)
 	(&labels.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	(&templates.Service{DB: c.DB}).Routes(mux, accounts)
 	(&links.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&search.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	c.Imports.DB, c.Imports.Origin = c.DB, accounts.Origin

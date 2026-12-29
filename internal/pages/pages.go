@@ -50,6 +50,7 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET /wiki/api/v2/pages", accounts.Require(s.list))
 	mux.HandleFunc("GET /wiki/api/v2/spaces/{id}/pages", accounts.Require(s.listInSpace))
 	mux.HandleFunc("POST /wiki/api/v2/pages", accounts.Require(s.create))
+	mux.HandleFunc("POST "+auth.Path+"/pages", accounts.Require(s.createDocument))
 	mux.HandleFunc("GET /wiki/api/v2/pages/{id}", accounts.Require(s.get))
 	mux.HandleFunc("PUT /wiki/api/v2/pages/{id}", accounts.Require(s.update))
 	mux.HandleFunc("PUT /wiki/api/v2/pages/{id}/title", accounts.Require(s.rename))
@@ -436,7 +437,47 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	var p *page
+	p, err := s.insert(r, u, space, parent, top, title, doc)
+	if err != nil {
+		return err
+	}
+	return s.answer(w, r, u, http.StatusOK, p)
+}
+
+// createDocument makes a page with a text from the editor, such as a template's.
+func (s *Service) createDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	body, err := httpapi.ReadUpTo[struct {
+		SpaceID  string
+		ParentID *string
+		Title    string
+		Document *storageformat.Node
+	}](w, r, maxBody)
+	if err != nil {
+		return err
+	}
+	problems := map[string]string{}
+	title := checkTitle(body.Title, problems)
+	space, ok := httpapi.ParseID(body.SpaceID)
+	if !ok {
+		problems["spaceId"] = "It must be a number."
+	}
+	parent, err := optionalID("parentId", body.ParentID, problems)
+	if err != nil {
+		return err
+	}
+	CheckDocument(body.Document, problems)
+	if len(problems) > 0 {
+		return httpapi.Invalid(problems)
+	}
+	p, err := s.insert(r, u, space, parent, parent == nil, title, body.Document)
+	if err != nil {
+		return err
+	}
+	return s.answer(w, r, u, http.StatusCreated, p)
+}
+
+// insert makes a page. Without a parent it is below the home page, or at the top.
+func (s *Service) insert(r *http.Request, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node) (p *page, err error) {
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		home, err := lockSpace(r.Context(), tx, space)
 		if err != nil {
@@ -458,10 +499,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 		p, err = find(r.Context(), tx, u.ID, id, false, "")
 		return err
 	})
-	if err != nil {
-		return titleTaken(err)
-	}
-	return s.answer(w, r, u, http.StatusOK, p)
+	return p, titleTaken(err)
 }
 
 func optionalID(field string, value *string, problems map[string]string) (*int64, error) {
@@ -863,7 +901,9 @@ func WithContent(ctx context.Context, db *pgxpool.Pool, person string, page int6
 	return json.Marshal(doc)
 }
 
-func checkDocument(doc *storageformat.Node, problems map[string]string) {
+// CheckDocument says what is wrong with a text from the editor, and removes what only
+// the server says in it.
+func CheckDocument(doc *storageformat.Node, problems map[string]string) {
 	if err := storageformat.Check(doc); err != nil {
 		problems["document"] = "The document can't be stored: " + err.Error() + "."
 	} else if len(storageformat.ToStorage(doc)) > maxStorage {
@@ -900,7 +940,7 @@ func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.Us
 	}
 	problems := map[string]string{}
 	title, message := checkTitle(body.Title, problems), checkMessage(body.Message, problems)
-	checkDocument(body.Document, problems)
+	CheckDocument(body.Document, problems)
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}

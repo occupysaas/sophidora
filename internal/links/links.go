@@ -118,7 +118,8 @@ func Clean(doc *storageformat.Node) {
 var accountID = regexp.MustCompile(`^[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}$`)
 
 // Fill gives the links in a stored document the titles that their pages have now,
-// and says where they lead. The document belongs to page, and person reads it.
+// and says where they lead. The document belongs to page, or to none if it is 0,
+// and person reads it.
 // What they can't see stays as it is, just like what isn't there.
 //
 // A title leads to the page that the published text led to, else to the one that
@@ -132,9 +133,12 @@ func Fill(ctx context.Context, db querier, person string, page int64, document [
 	if err := json.Unmarshal(document, doc); err != nil {
 		return nil, err
 	}
-	own, err := spaceKey(ctx, db, page)
-	if err != nil {
-		return nil, err
+	own := ""
+	if page != 0 {
+		var err error
+		if own, err = spaceKey(ctx, db, page); err != nil {
+			return nil, err
+		}
 	}
 	to := map[name][]storageformat.Link{}
 	people := map[string][]storageformat.Link{}

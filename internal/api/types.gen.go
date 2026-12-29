@@ -1896,6 +1896,19 @@ type PageDocument struct {
 // PageDocumentRestriction view if only some people may see it, also because of a page above it.
 type PageDocumentRestriction string
 
+// PageDocumentCreate defines model for PageDocumentCreate.
+type PageDocumentCreate struct {
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document `json:"document"`
+
+	// ParentId Null or left out for a page at the top of the space.
+	ParentId *Id `json:"parentId"`
+
+	// SpaceId A number, written as text.
+	SpaceId Id     `json:"spaceId"`
+	Title   string `json:"title"`
+}
+
 // PageDocumentUpdate defines model for PageDocumentUpdate.
 type PageDocumentUpdate struct {
 	// BasedOn The version that was edited. If a newer one exists the answer is 409.
@@ -2281,6 +2294,55 @@ type Spaces struct {
 	Results         []Space   `json:"results"`
 }
 
+// Template defines model for Template.
+type Template struct {
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document `json:"document"`
+
+	// Id A number, written as text.
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+
+	// Version One more after each change.
+	Version int `json:"version"`
+}
+
+// TemplateCreate defines model for TemplateCreate.
+type TemplateCreate struct {
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document `json:"document"`
+	Name     string   `json:"name"`
+
+	// SpaceId A number, written as text.
+	SpaceId *Id `json:"spaceId,omitempty"`
+}
+
+// TemplateList defines model for TemplateList.
+type TemplateList struct {
+	// CanChange Whether the person who asks can add, change and delete them.
+	CanChange bool `json:"canChange"`
+
+	// Results All of them: there can be at most 100.
+	Results []TemplateName `json:"results"`
+}
+
+// TemplateName defines model for TemplateName.
+type TemplateName struct {
+	// Id A number, written as text.
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+}
+
+// TemplateUpdate defines model for TemplateUpdate.
+type TemplateUpdate struct {
+	// BasedOn The version that was changed. A newer one isn't overwritten.
+	BasedOn int `json:"basedOn"`
+
+	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
+	Document Document `json:"document"`
+	Name     string   `json:"name"`
+}
+
 // TextSelection A text within one paragraph or heading of the page. It is there `count` times, and this is number `index`, from 0. A line break is `\n`, and what has no text of its own is U+FFFC.
 type TextSelection struct {
 	Count int    `json:"count"`
@@ -2602,6 +2664,12 @@ type GetTreeParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetTemplatesParams defines parameters for GetTemplates.
+type GetTemplatesParams struct {
+	// SpaceId Without it, those of the server.
+	SpaceId *Id `form:"spaceId,omitempty" json:"spaceId,omitempty"`
+}
+
 // DeleteAttachmentParams defines parameters for DeleteAttachment.
 type DeleteAttachmentParams struct {
 	Purge *bool `form:"purge,omitempty" json:"purge,omitempty"`
@@ -2890,6 +2958,9 @@ type SetNotificationSettingsJSONRequestBody SetNotificationSettingsJSONBody
 // ReadNotificationsJSONRequestBody defines body for ReadNotifications for application/json ContentType.
 type ReadNotificationsJSONRequestBody ReadNotificationsJSONBody
 
+// CreatePageDocumentJSONRequestBody defines body for CreatePageDocument for application/json ContentType.
+type CreatePageDocumentJSONRequestBody = PageDocumentCreate
+
 // UploadAttachmentMultipartRequestBody defines body for UploadAttachment for multipart/form-data ContentType.
 type UploadAttachmentMultipartRequestBody = Upload
 
@@ -2931,6 +3002,12 @@ type SetSpacePermissionJSONRequestBody = SpacePermissionUpdate
 
 // SetSpaceWatchJSONRequestBody defines body for SetSpaceWatch for application/json ContentType.
 type SetSpaceWatchJSONRequestBody = Watch
+
+// CreateTemplateJSONRequestBody defines body for CreateTemplate for application/json ContentType.
+type CreateTemplateJSONRequestBody = TemplateCreate
+
+// UpdateTemplateJSONRequestBody defines body for UpdateTemplate for application/json ContentType.
+type UpdateTemplateJSONRequestBody = TemplateUpdate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

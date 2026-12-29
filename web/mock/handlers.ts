@@ -76,6 +76,11 @@ function freeGroupName(state: State, name: string, except?: string) {
   if (state.groups.some((g) => g.id !== except && g.name.toLowerCase() === name.trim().toLowerCase())) throw invalid('name', 'Another group has this name.')
   return name.trim()
 }
+const templateIn = (state: State, id: string | undefined) => state.templates.find((o) => o.id === id) ?? fail()
+const template = ({ id, name, version, document }: State['templates'][number]): Schemas['Template'] => ({ id, name, version, document })
+function freeTemplateName(state: State, name: string, spaceId?: string, except?: string) {
+  if (state.templates.some((o) => o.id !== except && o.spaceId === spaceId && o.name.toLowerCase() === name.trim().toLowerCase())) throw invalid('name', 'Another template has this name.')
+}
 function watch(state: State, id: string, watching: boolean) {
   state.watched = state.watched.filter((w) => w !== id)
   if (watching) state.watched.push(id)
@@ -422,6 +427,32 @@ export const handlers: Handlers = {
   getSpacePages: (c) => {
     const s = spaceIn(c.state, c.params.id)
     return pages(c, `${v2}/spaces/${s.id}/pages`, c.state.pages.filter((p) => p.spaceId === s.id && (c.query.get('depth') !== 'root' || p.parentId === null)))
+  },
+  createPageDocument: (c) => {
+    const { state, body } = c
+    const s = spaceIn(state, body.spaceId)
+    if (body.parentId && pageIn(state, body.parentId).spaceId !== s.id) throw invalid('parentId', 'Choose a page in the same space.')
+    return page(c, create(state, s.id, body.parentId ?? null, body.title, body.document))
+  },
+  getTemplates: ({ state, query }) => ({ canChange: true, results: state.templates.filter((o) => o.spaceId === (query.get('spaceId') ?? undefined)).map(({ id, name }) => ({ id, name })) }),
+  createTemplate: ({ state, body }) => {
+    if (body.spaceId) spaceIn(state, body.spaceId)
+    freeTemplateName(state, body.name, body.spaceId)
+    const made = { id: newId(state), name: body.name.trim(), version: 1, document: body.document, spaceId: body.spaceId }
+    state.templates.push(made)
+    return template(made)
+  },
+  getTemplate: ({ state, params }) => template(templateIn(state, params.id)),
+  updateTemplate: ({ state, params, body }) => {
+    const o = templateIn(state, params.id)
+    if (o.version !== body.basedOn) throw new ApiError(409, 'Someone else changed the template first.')
+    freeTemplateName(state, body.name, o.spaceId, o.id)
+    return template(Object.assign(o, { name: body.name.trim(), document: body.document, version: o.version + 1 }))
+  },
+  deleteTemplate: ({ state, params }) => {
+    const gone = templateIn(state, params.id)
+    state.templates = state.templates.filter((o) => o !== gone)
+    return undefined
   },
   createPage: (c) => {
     const { state, body, query } = c

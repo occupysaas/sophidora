@@ -102,6 +102,7 @@ async function setStatus(status: Schemas['SpaceStatus']) {
     </dl>
     <div class="flex flex-wrap gap-2">
       <AppButton v-if="space!.homepageId" :to="`/pages/${space!.homepageId}`">{{ t('space.openHome') }}</AppButton>
+      <AppButton :to="`/spaces/${space!.key}/templates`">{{ t('templates.title') }}</AppButton>
       <AppButton :to="`/spaces/${space!.key}/removed`">{{ t('removed.title') }}</AppButton>
     </div>
     <SpaceDialog v-model:open="editing" :space="space" :owner="owner" @saved="load" />
