@@ -30,3 +30,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 24 | 2026-12-28 | E1 | Publishing over someone else's version is possible after seeing what they changed. | Their version stays in the history, so nothing is lost, and nobody is stuck. |
 | 25 | 2026-12-29 | I1 | Reading an export keeps its structure in memory and its texts in a temporary file. One value may have at most 100 MB. | A large export needs little memory and no database. [Design](../superpowers/specs/2026-12-29-i1-read-export-design.md) |
 | 26 | 2026-12-29 | I1 | Drafts, pages in the trash and other spaces than the exported one are left out. The report counts them. | Nobody expects them after a move, and what is missing can be seen before. |
+| 27 | 2026-12-29 | A1 | Everyone needs an account to read. Reading without one isn't in 0.1.0. | It would touch every operation, and showing too much is the worse mistake. |
+| 28 | 2026-12-29 | A1 | Rights only add up, and owners and administrators always have all of them. | One can see why someone has a right, and nobody can lock a space for good. [Design](../superpowers/specs/2026-12-29-a1-space-permissions-design.md) |
+| 29 | 2026-12-29 | A1 | A new space is open to everyone who is signed in. A box makes it private. | A wiki is for sharing, and it was so before. |

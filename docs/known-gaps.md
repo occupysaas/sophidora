@@ -13,7 +13,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F2 | Files and S3 storage weren't copied. | P4 copies them from Gidora, when there are pages to put them on. |
 | F2 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
 | F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference is a permitted source since 2026-12-28, but nobody has built it yet. | They ask for `storage`. Anything else gets 400. |
-| P1 | Everyone who is signed in sees every space. | A1 adds permissions. Don't put anything confidential in a space before that. |
 | P2 | Pages that were never published, private pages and Confluence's other values for `status` get 400. | A2 for private pages. Drafts of published pages have an operation of their own. |
 | P2 | Nobody can bring a page back from the trash. | P5. It isn't lost: only its owner, the owner of the space and administrators can delete it for good. |
 | P3 | Comparing shows words and says when only formatting changed, but not which formatting. | Later, if people miss it. The tab with the page shows how it looked. |
@@ -22,3 +21,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E1 | Nobody can choose the language of a code block, or change the settings of a macro. | E3. Both are kept. |
 | I1 | Reading an export was only tested with made-up files, not with a real one. How comments look in it is a guess. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
 | I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |
+| A1 | Everyone who is signed in can find the names of all people and groups. | They are needed to choose from. Don't put a secret in the name of a group. |

@@ -67,6 +67,12 @@ const commentIn = (state: State, kind: MockComment['kind'], id: string | undefin
 function fail(): never {
   throw notFound()
 }
+const groupIn = (state: State, id: string | undefined) => state.groups.find((g) => g.id === id) ?? fail()
+const allRights: Schemas['SpaceRight'][] = ['view', 'create', 'edit', 'delete', 'comment', 'administer']
+function freeGroupName(state: State, name: string, except?: string) {
+  if (state.groups.some((g) => g.id !== except && g.name.toLowerCase() === name.trim().toLowerCase())) throw invalid('name', 'Another group has this name.')
+  return name.trim()
+}
 const latest = <T>(versions: T[]) => versions[versions.length - 1]!
 const versionIn = (page: MockPage, number: string) => page.versions.find((v) => v.number === Number(number)) ?? fail()
 const childrenOf = (state: State, spaceId: string, parentId: string | null) => state.pages.filter((p) => p.spaceId === spaceId && p.parentId === parentId && p.status === 'current')
@@ -84,7 +90,7 @@ function page({ state, query }: Any, p: MockPage, version = latest(p.versions)):
     version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
   }
 }
-const document = (p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true })
+const document = (p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true, canCreate: true, canDelete: true })
 function pages(c: Any, path: string, all: MockPage[]) {
   const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
   const title = c.query.get('title')
@@ -192,7 +198,6 @@ export const handlers: Handlers = {
   },
   createSpace: (c) => {
     const { state, body } = c
-    if (body.createPrivateSpace) throw invalid('createPrivateSpace', 'Private spaces aren’t supported yet.')
     if (state.spaces.some((s) => s.key.toLowerCase() === body.key.toLowerCase())) throw invalid('key', 'Another space has this key.')
     const id = newId(state)
     const home = create(state, id, null, body.name, { type: 'doc', content: [] })
@@ -201,6 +206,7 @@ export const handlers: Handlers = {
       authorId: state.user!.id, spaceOwnerId: state.user!.id, createdAt: now(), description: {}, _links: { webui: `/spaces/${body.key}` },
     }
     state.spaces.push(made)
+    state.permissions[id] = body.createPrivateSpace ? [] : [{ kind: 'everyone', name: '', allows: ['view', 'create', 'edit', 'delete', 'comment'] }]
     return space(c, made)
   },
   getSpace: (c) => space(c, spaceIn(c.state, c.params.id)),
@@ -219,6 +225,60 @@ export const handlers: Handlers = {
   findPeople: ({ state, query }) => {
     const text = (query.get('query') ?? '').toLowerCase()
     return { results: state.people.filter((u) => u.name.toLowerCase().includes(text)).slice(0, Number(query.get('limit') ?? 25)).map(({ id, name }) => ({ id, name })) }
+  },
+
+  getSpaceRights: ({ state, params }) => {
+    spaceIn(state, params.id)
+    return { rights: allRights }
+  },
+  getSpacePermissions: (c) => {
+    const s = spaceIn(c.state, c.params.id)
+    return part(c, `/api/sophidora/1/spaces/${s.id}/permissions`, c.state.permissions[s.id] ?? [], 50)
+  },
+  setSpacePermission: ({ state, params, body }) => {
+    const s = spaceIn(state, params.id)
+    const name = body.kind === 'everyone' ? '' : (body.kind === 'person' ? state.people : state.groups).find((o) => o.id === body.id)?.name
+    if (name === undefined) throw invalid('id', 'Choose an active person or a group that exists.')
+    const list = (state.permissions[s.id] ??= [])
+    const at = list.findIndex((p) => p.kind === body.kind && p.id === body.id)
+    const allows = allRights.filter((r) => body.allows.includes(r) || (r === 'view' && body.allows.length > 0))
+    list.splice(at < 0 ? list.length : at, at < 0 ? 0 : 1, ...(allows.length ? [{ ...body, name, allows }] : []))
+    return undefined
+  },
+  getGroups: (c) => {
+    const text = (c.query.get('query') ?? '').toLowerCase()
+    return part(c, '/api/sophidora/1/groups', c.state.groups.filter((g) => g.name.toLowerCase().includes(text)).toSorted((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => ({ id, name })), 50)
+  },
+  createGroup: ({ state, body }) => {
+    const made = { id: newId(state), name: freeGroupName(state, body.name), members: [] }
+    state.groups.push(made)
+    return { id: made.id, name: made.name }
+  },
+  renameGroup: ({ state, params, body }) => {
+    const g = groupIn(state, params.id)
+    g.name = freeGroupName(state, body.name, g.id)
+    return { id: g.id, name: g.name }
+  },
+  deleteGroup: ({ state, params }) => {
+    const gone = groupIn(state, params.id)
+    state.groups = state.groups.filter((g) => g !== gone)
+    for (const id in state.permissions) state.permissions[id] = state.permissions[id]!.filter((p) => p.kind !== 'group' || p.id !== gone.id)
+    return undefined
+  },
+  getGroupMembers: (c) => {
+    const g = groupIn(c.state, c.params.id)
+    return part(c, `/api/sophidora/1/groups/${g.id}/members`, c.state.people.filter((u) => g.members.includes(u.id)).map(({ id, name }) => ({ id, name })), 50)
+  },
+  addGroupMember: ({ state, params }) => {
+    const g = groupIn(state, params.id)
+    if (!state.people.some((u) => u.id === params.person)) throw invalid('person', 'Choose someone with an active account.')
+    if (!g.members.includes(params.person!)) g.members.push(params.person!)
+    return undefined
+  },
+  removeGroupMember: ({ state, params }) => {
+    const g = groupIn(state, params.id)
+    g.members = g.members.filter((id) => id !== params.person)
+    return undefined
   },
 
   getTree: (c) => {

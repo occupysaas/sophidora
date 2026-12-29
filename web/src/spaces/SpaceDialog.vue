@@ -6,6 +6,7 @@ import { focusError } from '../app/focus'
 import { people } from '../app/people'
 import AppButton from '../ui/AppButton.vue'
 import AppDialog from '../ui/AppDialog.vue'
+import CheckBox from '../ui/CheckBox.vue'
 import FormField from '../ui/FormField.vue'
 import SearchInput from '../ui/SearchInput.vue'
 import TextArea from '../ui/TextArea.vue'
@@ -23,6 +24,7 @@ const start = () => ({
   key: '',
   description: props.space?.description.plain?.value ?? '',
   owner: props.space?.spaceOwnerId ?? '',
+  alone: false,
 })
 const form = ref(start())
 const before = ref(start())
@@ -53,8 +55,8 @@ const keyError = computed(() => {
 const owners = computed(() => (props.space ? [{ value: props.space.spaceOwnerId, label: props.owner ?? '' }] : []))
 
 function send() {
-  const { name, key, description, owner } = form.value
-  if (!props.space) return api.POST('/wiki/api/v2/spaces', { body: { key, name, description: { representation: 'plain', value: description } } })
+  const { name, key, description, owner, alone } = form.value
+  if (!props.space) return api.POST('/wiki/api/v2/spaces', { body: { key, name, description: { representation: 'plain', value: description }, createPrivateSpace: alone } })
   return api.PUT('/api/sophidora/1/spaces/{id}', {
     params: { path: { id: props.space.id } },
     // Only what changed, so that nobody else's change is undone.
@@ -89,6 +91,7 @@ async function save() {
       </FormField>
       <FormField :label="t('space.description')"><TextArea v-model="form.description" maxlength="5000" /></FormField>
       <FormField v-if="space" :label="t('space.owner')"><SearchInput v-model="form.owner" :options="owners" :search="people" people /></FormField>
+      <CheckBox v-if="!space" v-model="form.alone" :label="t('space.private')" :hint="t('space.privateHint')" />
       <div role="alert"><p v-if="failed" class="font-bold text-accent">{{ t('error.connection') }}</p></div>
     </form>
     <template #footer="{ close }">

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
@@ -17,13 +18,15 @@ import (
 // between before the pages there are numbered again.
 const gap = 1 << 20
 
+var errNoSpace = httpapi.Invalid(map[string]string{"spaceId": "There is no such space."})
+
 // lockSpace lets only one request at a time change the tree of a space. Two
 // moves at once could otherwise put two pages below each other. It returns the
 // space's home page.
 func lockSpace(ctx context.Context, tx pgx.Tx, space int64) (home *int64, err error) {
 	err = tx.QueryRow(ctx, "SELECT homepage_id FROM spaces WHERE id = $1 FOR NO KEY UPDATE", space).Scan(&home)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, httpapi.Invalid(map[string]string{"spaceId": "There is no such space."})
+		return nil, errNoSpace
 	}
 	return home, err
 }
@@ -126,7 +129,7 @@ func trash(ctx context.Context, tx pgx.Tx, p *page) error {
 	return number(ctx, tx, p.space, p.parent, p.id, p.place)
 }
 
-func (s *Service) move(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) move(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.Read[api.PageMove](w, r)
 	if err != nil {
 		return err
@@ -137,7 +140,7 @@ func (s *Service) move(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	_, err = s.change(r, func(tx pgx.Tx, p *page) error {
+	_, err = s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
 		if p.status != "current" {
 			return errTrashed
 		}
@@ -197,8 +200,8 @@ func parsePlace(text string) (place int64, ok bool) {
 	return place, err == nil
 }
 
-func (s *Service) tree(w http.ResponseWriter, r *http.Request, _ auth.User) error {
-	space, err := s.space(r)
+func (s *Service) tree(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	space, err := s.space(r, u)
 	if err != nil {
 		return err
 	}
@@ -223,7 +226,7 @@ func (s *Service) tree(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 	return nil
 }
 
-func (s *Service) children(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) children(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -233,7 +236,7 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request, _ auth.User) 
 	if err := q.Err(); err != nil {
 		return err
 	}
-	p, err := find(r.Context(), s.DB, id, false, "")
+	p, err := find(r.Context(), s.DB, u.ID, id, false, "")
 	if err != nil {
 		return err
 	}
@@ -251,7 +254,7 @@ func (s *Service) children(w http.ResponseWriter, r *http.Request, _ auth.User) 
 
 // ancestors gives the nearest ones, the highest first. Whoever wants more asks
 // again for the first of them.
-func (s *Service) ancestors(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) ancestors(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -262,9 +265,9 @@ func (s *Service) ancestors(w http.ResponseWriter, r *http.Request, _ auth.User)
 		return err
 	}
 	rows, err := s.DB.Query(r.Context(), `WITH RECURSIVE up AS (
-			SELECT id, parent_id, 0 AS n FROM pages WHERE id = $1
+			SELECT p.id, p.parent_id, 0 AS n FROM pages p WHERE p.id = $3 AND`+visible+`
 			UNION ALL SELECT p.id, p.parent_id, n + 1 FROM pages p JOIN up ON p.id = up.parent_id WHERE n < $2)
-		SELECT id FROM up ORDER BY n DESC`, id, limit)
+		SELECT id FROM up ORDER BY n DESC`, u.ID, limit, id)
 	if err != nil {
 		return err
 	}
@@ -295,7 +298,7 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 		return httpapi.Invalid(problems)
 	}
 	var made *page
-	_, err = s.change(r, func(tx pgx.Tx, p *page) error {
+	_, err = s.change(r, u, access.Create, func(tx pgx.Tx, p *page, _ access.Rights) error {
 		if p.status != "current" {
 			return errTrashed
 		}
@@ -338,7 +341,7 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 				return err
 			}
 		}
-		made, err = find(r.Context(), tx, id, false, "")
+		made, err = find(r.Context(), tx, u.ID, id, false, "")
 		return err
 	})
 	if err != nil {

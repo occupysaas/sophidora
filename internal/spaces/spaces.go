@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
@@ -32,8 +33,7 @@ type Service struct {
 	Origin func(*http.Request) string
 }
 
-// Routes adds the operations. Everyone who is signed in can see and create
-// spaces. A1 adds permissions.
+// Routes adds the operations. Everyone who is signed in can create spaces.
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET /wiki/api/v2/spaces", accounts.Require(s.list))
 	mux.HandleFunc("POST /wiki/api/v2/spaces", accounts.Require(s.create))
@@ -72,7 +72,7 @@ func (o *space) describe() {
 // sorts has the expression for each way to sort. Ids decide between equal ones.
 var sorts = map[string]string{"id": "''::text", "key": "lower(s.key)", "name": "lower(s.name)"}
 
-func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
 	ids, keys := q.IDs("ids", 250), q.List("keys", 250)
 	kind, status := q.OneOf("type", "global", "personal"), q.OneOf("status", "current", "archived")
@@ -101,8 +101,9 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 		AND ($2::text[] IS NULL OR lower(s.key) IN (SELECT lower(k) FROM unnest($2::text[]) k))
 		AND ($3 = '' OR s.type = $3) AND ($4 = '' OR s.status = $4)
 		AND (NOT $5 OR (`+by+`, s.id) `+compare+` ($6, $7::bigint))
+		AND s.id IN (SELECT spaces_allowing($9, 'view'))
 		ORDER BY `+by+` `+way+`, s.id `+way+` LIMIT $8`,
-		ids, keys, kind, status, after != nil, start.Value, start.ID, limit+1)
+		ids, keys, kind, status, after != nil, start.Value, start.ID, limit+1, u.ID)
 	if err != nil {
 		return err
 	}
@@ -134,7 +135,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) erro
 	return nil
 }
 
-func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) get(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -144,7 +145,7 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error
 	if err := q.Err(); err != nil {
 		return err
 	}
-	o, err := s.scan(r, s.DB.QueryRow(r.Context(), "SELECT "+columns+" FROM spaces s WHERE s.id = $1", id))
+	o, err := s.scan(r, s.DB.QueryRow(r.Context(), "SELECT "+columns+" FROM spaces s WHERE s.id = $1 AND s.id IN (SELECT spaces_allowing($2, 'view'))", id, u.ID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errMissing
 	}
@@ -178,10 +179,6 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 			problems["description"] = "Send it as plain text."
 		}
 	}
-	// Making a space that everyone sees would be worse than making none.
-	if body.CreatePrivateSpace != nil && *body.CreatePrivateSpace {
-		problems["createPrivateSpace"] = "Private spaces aren't supported yet."
-	}
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
@@ -192,6 +189,11 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 			body.Key, name, description, u.ID).Scan(&id)
 		if err != nil {
 			return err
+		}
+		if body.CreatePrivateSpace == nil || !*body.CreatePrivateSpace {
+			if err := access.Open(r.Context(), tx, id); err != nil {
+				return err
+			}
 		}
 		if err := pages.AddHome(r.Context(), tx, id, name, u.ID); err != nil {
 			return err
@@ -236,20 +238,16 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 	var o space
 	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
 		// The lock keeps the owner the same until the change is made.
-		var owner string
-		err := tx.QueryRow(r.Context(), "SELECT replace(owner_id::text, '-', '') FROM spaces WHERE id = $1 FOR UPDATE", id).Scan(&owner)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errMissing
-		}
-		if err != nil {
+		if _, err := tx.Exec(r.Context(), "SELECT FROM spaces WHERE id = $1 FOR UPDATE", id); err != nil {
 			return err
 		}
-		if owner != u.ID && !u.Administrator {
-			return httpapi.Fail(http.StatusForbidden, "Only the owner of the space or an administrator can change it.")
+		if _, err := access.Require(r.Context(), tx, u.ID, id, access.Administer, errMissing); err != nil {
+			return err
 		}
 		if err := checkUpdate(r.Context(), tx, id, &body); err != nil {
 			return err
 		}
+		var err error
 		o, err = s.scan(r, tx.QueryRow(r.Context(), `UPDATE spaces s SET name = coalesce($2, name), description = coalesce($3, description),
 			status = coalesce($4, status), owner_id = coalesce($5::uuid, owner_id),
 			homepage_id = coalesce($6::text::bigint, homepage_id) WHERE id = $1 RETURNING `+columns,
