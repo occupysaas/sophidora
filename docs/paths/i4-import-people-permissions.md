@@ -1,6 +1,6 @@
 # I4: Match people, and import permissions
 
-Issue: {{issue:I4}}
+Issue: [#27](https://github.com/occupysaas/sophidora/issues/27)
 
 - **Area:** Confluence import
 - **Size:** Large
@@ -35,4 +35,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-i4-import-people-permissions-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-i4-import-people-permissions.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `i4-import-people-permissions`. The pull request says `Closes {{ref:I4}}`.
+5. Branch: `i4-import-people-permissions`. The pull request says `Closes #27`.

@@ -1,6 +1,6 @@
 # G1: Gidora issues on pages
 
-Issue: {{issue:G1}}
+Issue: [#22](https://github.com/occupysaas/sophidora/issues/22)
 
 - **Area:** Gidora
 - **Size:** Medium
@@ -34,4 +34,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-g1-gidora-issues-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-g1-gidora-issues.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `g1-gidora-issues`. The pull request says `Closes {{ref:G1}}`.
+5. Branch: `g1-gidora-issues`. The pull request says `Closes #22`.

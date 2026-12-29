@@ -1,6 +1,6 @@
 # I2: Import spaces, pages and history
 
-Issue: {{issue:I2}}
+Issue: [#25](https://github.com/occupysaas/sophidora/issues/25)
 
 - **Area:** Confluence import
 - **Size:** Large
@@ -35,4 +35,4 @@ If this seems to need more, raise it on the issue rather than widening the item.
 2. Spec: run `superpowers:brainstorming` and settle the decisions above in `docs/superpowers/specs/YYYY-MM-DD-i2-import-pages-design.md`.
 3. Plan: run `superpowers:writing-plans` on the approved spec and save `docs/superpowers/plans/YYYY-MM-DD-i2-import-pages.md`.
 4. Build it as [Working with agents](../agents.md) describes.
-5. Branch: `i2-import-pages`. The pull request says `Closes {{ref:I2}}`.
+5. Branch: `i2-import-pages`. The pull request says `Closes #25`.
