@@ -261,7 +261,7 @@ func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request, u auth.User)
 	if utf8.RuneCountInString(body.Title) > 255 {
 		problems["title"] = "It can have at most 255 characters."
 	}
-	checkDocument(body.Document, problems)
+	CheckDocument(body.Document, problems)
 	p, err := find(r.Context(), s.DB, u.ID, id, false, "")
 	if err != nil {
 		return err

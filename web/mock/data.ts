@@ -100,6 +100,7 @@ export function seed() {
     pages,
     files,
     comments,
+    templates: [{ id: '600', name: 'Weekly report', version: 1, document: doc(h(2, 'Done'), p(t('Nothing yet'))) }] as (Schemas['Template'] & { spaceId?: string })[],
     groups: [{ id: '500', name: 'Mechanics', members: [mei.id] }, { id: '501', name: 'Sales', members: [] as string[] }],
     /** Who may do what in each space. The mock only lists it: Ada, who is signed in, may do everything. */
     permissions: {

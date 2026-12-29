@@ -20,6 +20,7 @@ export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/spaces', meta: { title: 'nav.spaces' }, component: () => import('./spaces/SpacesPage.vue') },
   { path: '/search', meta: { title: 'search.title' }, component: () => import('./search/SearchPage.vue') },
   { path: '/groups', meta: { title: 'nav.groups', administrators: true }, component: () => import('./groups/GroupsPage.vue') },
+  { path: '/templates', meta: { title: 'templates.title', administrators: true }, component: () => import('./templates/TemplatesPage.vue') },
   { path: '/imports', meta: { title: 'imports.title', administrators: true }, component: () => import('./import/ImportsPage.vue') },
   { path: '/imported-people', meta: { title: 'nav.importedPeople', administrators: true }, component: () => import('./import/PeoplePage.vue') },
 ]
@@ -30,6 +31,7 @@ export const router = createRouter({
     ...navigation,
     { path: '/spaces/:key', meta: { title: 'space.title' }, component: () => import('./spaces/SpacePage.vue') },
     { path: '/spaces/:key/removed', meta: { title: 'removed.title' }, component: () => import('./spaces/RemovedPage.vue') },
+    { path: '/spaces/:key/templates', meta: { title: 'templates.title' }, component: () => import('./templates/TemplatesPage.vue') },
     { path: '/pages/:id', meta: { title: 'page.page' }, component: () => import('./pages/PagePage.vue') },
     { path: '/notifications', meta: { title: 'notifications.title' }, component: () => import('./notifications/NotificationsPage.vue') },
     { path: '/email/stop/:token', meta: { title: 'email.stop', public: true }, component: () => import('./notifications/StopEmailsPage.vue') },
