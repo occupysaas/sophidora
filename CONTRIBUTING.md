@@ -90,6 +90,17 @@ Most of Sophidora is built with AI coding agents.
 building and reviewing. Whichever tools you use, the model that built a change
 shouldn't be the one that reviews it.
 
+## Changing the API
+
+`api/openapi.json` lists every operation. It is written by hand.
+
+1. **To build a planned operation,** add its route and remove its `x-planned`.
+2. **To add one,** describe it there in your own words. One under `/wiki/api/v2` needs an `x-source` with its public page.
+3. Run `cd api && npm ci && npm run generate` for the Go and TypeScript types.
+4. Add a handler in `web/mock/handlers.ts` and an example in `web/mock/server.test.ts`. Type checking fails until both exist.
+
+`npm run dev:mock` in `web/` runs the interface on made-up data, without a server.
+
 ## Licence and sign-off
 
 Sophidora is licensed under the

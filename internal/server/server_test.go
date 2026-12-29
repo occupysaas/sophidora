@@ -105,7 +105,8 @@ func TestHealth(t *testing.T) {
 	s.anonymous().want(503, "GET", "/healthz", "")
 }
 
-// Every operation in the contract has a route, and every route is in it.
+// Every operation in the contract has a route unless it is planned, and every
+// route is in it. What follows Confluence's API names its source.
 func TestContract(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("../../api/openapi.json")
@@ -113,15 +114,23 @@ func TestContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	var contract struct {
-		Paths map[string]map[string]any `json:"paths"`
+		Paths map[string]map[string]struct {
+			Planned string `json:"x-planned"`
+			Source  string `json:"x-source"`
+		} `json:"paths"`
 	}
 	if err := json.Unmarshal(data, &contract); err != nil {
 		t.Fatal(err)
 	}
 	var want []string
 	for path, operations := range contract.Paths {
-		for method := range operations {
-			want = append(want, strings.ToUpper(method)+" "+path)
+		for method, operation := range operations {
+			if strings.HasPrefix(path, "/wiki/") != (operation.Source != "") {
+				t.Errorf("%s %s: only operations under /wiki have an x-source, and all of them", method, path)
+			}
+			if operation.Planned == "" {
+				want = append(want, strings.ToUpper(method)+" "+path)
+			}
 		}
 	}
 	slices.Sort(want)

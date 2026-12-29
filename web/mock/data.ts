@@ -1,0 +1,96 @@
+// The made-up data that the mock server starts with: the wiki of a bicycle shop.
+import type { components } from '../src/api/schema'
+
+type Schemas = components['schemas']
+export type Doc = Schemas['Document']
+type Node = Schemas['DocumentNode']
+
+export interface MockVersion {
+  number: number
+  title: string
+  doc: Doc
+  authorId: string
+  createdAt: string
+  message: string
+}
+export interface MockPage {
+  id: string
+  spaceId: string
+  parentId: string | null
+  status: Schemas['PageStatus']
+  ownerId: string
+  versions: MockVersion[]
+  draft?: Schemas['Draft']
+}
+export interface MockFile {
+  id: string
+  pageId: string
+  status: 'current' | 'trashed'
+  versions: { name: string; type: string; data: Uint8Array<ArrayBuffer>; comment: string; authorId: string; createdAt: string }[]
+}
+export interface MockComment {
+  id: string
+  kind: 'footer' | 'inline'
+  pageId: string
+  parentId?: string
+  authorId: string
+  selection: string
+  resolution: Schemas['InlineComment']['resolutionStatus']
+  versions: { storage: string; createdAt: string; message: string }[]
+}
+
+export const ada = { id: '0197f0aa000070008000000000000001', email: 'ada@example.com', name: 'Ada Bello', administrator: true }
+export const mei = { id: '0197f0aa000070008000000000000002', email: 'mei@example.com', name: 'Mei Tanaka', administrator: false }
+
+const t = (text: string, ...marks: string[]): Node => ({ type: 'text', text, ...(marks.length > 0 && { marks: marks.map((type) => ({ type })) }) })
+const p = (...content: Node[]): Node => ({ type: 'paragraph', content })
+const h = (level: number, text: string): Node => ({ type: 'heading', attrs: { level }, content: [t(text)] })
+const list = (...items: string[]): Node => ({ type: 'bulletList', content: items.map((text) => ({ type: 'listItem', content: [p(t(text))] })) })
+const doc = (...content: Node[]): Doc => ({ type: 'doc', content })
+
+export function seed() {
+  const start = '2026-12-01T09:00:00Z'
+  const space = (id: string, key: string, name: string, homepageId: string, about: string): Schemas['Space'] & { about: string } => ({
+    id, key, name, about, homepageId, type: 'global', status: 'current', authorId: ada.id, spaceOwnerId: ada.id, createdAt: start, description: {}, _links: { webui: `/spaces/${key}` },
+  })
+  const page = (id: string, spaceId: string, parentId: string | null, title: string, ...content: Node[]): MockPage => ({
+    id, spaceId, parentId, status: 'current', ownerId: ada.id,
+    versions: [{ number: 1, title, doc: doc(...content), authorId: ada.id, createdAt: start, message: '' }],
+  })
+  const pages = [
+    page('100', '1', null, 'Workshop', p(t('Everything about '), t('repairs', 'strong'), t('.')), h(2, 'Open'), list('Monday to Friday, 9 to 18', 'Saturday, 10 to 14')),
+    page('101', '1', '100', 'Repairs', p(t('How we work on a bicycle.'))),
+    page('102', '1', '101', 'Brakes', h(2, 'Before you start'), p(t('Check the pads.')), { type: 'macro', attrs: { name: 'note', rich: true }, content: [p(t('Never oil a disc.'))] }),
+    page('103', '1', '101', 'Wheels', p(t('True the wheel, then check the tyre.')), { type: 'codeBlock', content: [t('32 spokes')] }),
+    page('104', '1', '100', 'Suppliers', p(t('Who sells us parts.')), { type: 'macro', attrs: { name: 'acme-map', body: 'Lisbon' } }),
+    page('105', '1', '100', 'מדריך', p(t('דף בעברית, מימין לשמאל.'))),
+    page('200', '2', null, 'Shop', p(t('For everyone who sells.'))),
+    page('201', '2', '200', 'Returns', p(t('Thirty days, with the receipt.'))),
+  ]
+  const brakes = pages[2]!
+  brakes.versions.push({ ...brakes.versions[0]!, number: 2, authorId: mei.id, createdAt: '2026-12-10T14:30:00Z', message: 'Mention the pads', doc: doc(...brakes.versions[0]!.doc.content, p(t('Order pads when four are left.'))) })
+  const files: MockFile[] = [
+    { id: '300', pageId: '102', status: 'current', versions: [{ name: 'pads.txt', type: 'text/plain', data: new TextEncoder().encode('Pads: 12'), comment: '', authorId: mei.id, createdAt: '2026-12-10T14:31:00Z' }] },
+  ]
+  const comment = (id: string, kind: MockComment['kind'], text: string, more: Partial<MockComment> = {}): MockComment => ({
+    id, kind, pageId: '102', authorId: mei.id, selection: '', resolution: 'open', versions: [{ storage: `<p>${text}</p>`, createdAt: '2026-12-11T08:00:00Z', message: '' }], ...more,
+  })
+  const comments = [
+    comment('400', 'footer', 'Which pads do we use?'),
+    comment('401', 'footer', 'The red ones.', { parentId: '400', authorId: ada.id }),
+    comment('402', 'inline', 'How often?', { selection: 'Check the pads' }),
+    comment('403', 'inline', 'Every month.', { parentId: '402', authorId: ada.id }),
+  ]
+  return {
+    user: ada as typeof ada | null,
+    people: [ada, mei],
+    tokens: [] as Schemas['Token'][],
+    spaces: [space('1', 'WORK', 'Workshop', '100', 'Repairs and parts'), space('2', 'SHOP', 'Shop', '200', '')],
+    /** The pages with one parent are in the order of this list. */
+    pages,
+    files,
+    comments,
+    nextId: 1000,
+  }
+}
+export type State = ReturnType<typeof seed>

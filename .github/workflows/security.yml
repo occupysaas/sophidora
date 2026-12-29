@@ -45,7 +45,7 @@ jobs:
         working-directory: web
         run: npm audit --omit=dev
       - name: What builds and tests it
-        run: npm --prefix web audit --audit-level=high
+        run: npm --prefix web audit --audit-level=high && npm --prefix api audit --audit-level=high
 
   workflows:
     runs-on: ubuntu-24.04
