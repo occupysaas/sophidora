@@ -134,3 +134,21 @@ func TestRemovedPagesStayHidden(t *testing.T) {
 	other.remove(top, "trashed", false)
 	other.want(404, "GET", pagesPath+"/"+hidden, "")
 }
+
+// Two pages with one title can go to the trash together, if one was archived before.
+func TestSameTitleBroughtBack(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	mei := s.signIn("mei@example.com")
+	space := mei.addSpace("WORK", "Workshop")
+	home := mei.home(space)
+	a := mei.addPage(space, "", "A")
+	mei.remove(mei.addPage(space, a, "X"), "archived", false)
+	mei.addPage(space, a, "X")
+	mei.remove(a, "archived", true)
+	mei.remove(a, "trashed", true)
+	mei.want(200, "POST", ownPages+a+"/bring-back", "")
+	equal(t, "archive", mei.gone(space, "archived"), "A+2")
+	mei.want(200, "POST", ownPages+a+"/bring-back", "")
+	equal(t, "tree", mei.outline(space, home), "A(X X (2))")
+}
