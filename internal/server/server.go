@@ -14,6 +14,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/attachments"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/comments"
+	compatserver "github.com/occupysaas/sophidora/internal/compat/server"
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/gidora"
 	"github.com/occupysaas/sophidora/internal/httpapi"
@@ -112,6 +113,7 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&templates.Service{DB: c.DB}).Routes(mux, accounts)
 	(&links.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&search.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	(&compatserver.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	c.Imports.DB, c.Imports.Origin = c.DB, accounts.Origin
 	c.Imports.Routes(mux, accounts)
 	files := c.Files

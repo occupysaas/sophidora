@@ -812,6 +812,167 @@ export const handlers: Handlers = {
     return { results, start, limit, size: results.length, totalSize: all.length, cqlQuery: cql, searchDuration: 0, _links: { base: c.origin, context: '', ...(limit > 0 && start + limit < all.length && { next: `/wiki/rest/api/search?${next}` }) } }
   },
   getCurrentUser: ({ state }) => ({ type: 'known', accountId: state.user!.id, accountType: 'atlassian', email: state.user!.email, publicName: state.user!.name, displayName: state.user!.name, _links: {} }),
+  getRestSpaces: (c) => {
+    const keys = values(c.query, 'spaceKey').map((k) => k.toLowerCase())
+    const all = c.state.spaces.filter((s) => (!keys.length || keys.includes(s.key.toLowerCase())) && (!c.query.has('type') || s.type === c.query.get('type')) && (!c.query.has('status') || s.status === c.query.get('status')))
+    const [start, limit] = [Number(c.query.get('start') ?? 0), Number(c.query.get('limit') ?? 25)]
+    const results: Schemas['RestSpace'][] = all.slice(start, start + limit).map((s) => ({
+      id: Number(s.id), key: s.key, name: s.name, type: s.type, status: s.status,
+      description: { plain: { representation: 'plain', value: s.about } },
+      _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/space/${s.key}`, webui: `/spaces/${s.key}` },
+    }))
+    return { results, start, limit, size: results.length, _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/space` } }
+  },
+  createRestSpace: ({ state, body, origin }) => {
+    if (!/^[A-Za-z0-9]{1,255}$/.test(body.key)) throw invalid('key', 'Use 1 to 255 letters from A to Z and digits.')
+    if (state.spaces.some((s) => s.key.toLowerCase() === body.key.toLowerCase())) throw invalid('key', 'Another space has this key.')
+    const id = newId(state)
+    const home = create(state, id, null, body.name, { type: 'doc', content: [] })
+    const about = body.description?.plain?.value ?? ''
+    const made = { id, key: body.key, name: body.name, about, homepageId: home.id, type: 'global' as const, status: 'current' as const, authorId: state.user!.id, spaceOwnerId: state.user!.id, createdAt: now(), description: {}, _links: { webui: `/spaces/${body.key}` } }
+    state.spaces.push(made)
+    return { id: Number(id), key: made.key, name: made.name, type: made.type, status: made.status, description: { plain: { representation: 'plain', value: about } }, _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/space/${made.key}`, webui: `/spaces/${made.key}` } }
+  },
+  getRestSpace: ({ state, params, origin }) => {
+    const s = state.spaces.find((o) => o.key.toLowerCase() === params.spaceKey?.toLowerCase()) ?? fail()
+    return { id: Number(s.id), key: s.key, name: s.name, type: s.type, status: s.status, description: { plain: { representation: 'plain', value: s.about } }, _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/space/${s.key}`, webui: `/spaces/${s.key}` } }
+  },
+  getRestSpaceContent: (c) => {
+    const s = c.state.spaces.find((o) => o.key.toLowerCase() === c.params.spaceKey?.toLowerCase()) ?? fail()
+    const [start, limit] = [Number(c.query.get('start') ?? 0), Number(c.query.get('limit') ?? 25)]
+    const all = c.state.pages.filter((p) => p.spaceId === s.id && p.status === 'current' && (c.query.get('depth') !== 'root' || p.parentId === null))
+    const results: Schemas['RestContent'][] = all.slice(start, start + limit).map((p) => ({
+      id: p.id, type: 'page', status: p.status, title: latest(p.versions).title,
+      _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/content/${p.id}`, webui: `/pages/${p.id}` },
+    }))
+    return { page: { results, start, limit, size: results.length, _links: { base: c.origin, context: '' } }, _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/space/${s.key}/content` } }
+  },
+  getRestContents: (c) => {
+    const spaceKey = c.query.get('spaceKey')?.toLowerCase()
+    const title = c.query.get('title')
+    const status = c.query.has('status') ? values(c.query, 'status') : ['current']
+    const [start, limit] = [Number(c.query.get('start') ?? 0), Number(c.query.get('limit') ?? 25)]
+    const all = c.state.pages.filter((p) => status.includes(p.status) && (!spaceKey || spaceIn(c.state, p.spaceId).key.toLowerCase() === spaceKey) && (title === null || latest(p.versions).title === title))
+    const results: Schemas['RestContent'][] = all.slice(start, start + limit).map((p) => {
+      const [v, s] = [latest(p.versions), spaceIn(c.state, p.spaceId)]
+      return {
+        id: p.id, type: 'page', status: p.status, title: v.title,
+        space: { id: Number(s.id), key: s.key, name: s.name, type: s.type, status: s.status, _links: { webui: `/spaces/${s.key}` } },
+        version: { number: v.number, when: v.createdAt, message: v.message, minorEdit: v.minor ?? false },
+        body: { storage: { representation: 'storage', value: toStorage(v.doc) } },
+        _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/content/${p.id}`, webui: `/pages/${p.id}` },
+      }
+    })
+    return { results, start, limit, size: results.length, _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/content` } }
+  },
+  createRestContent: ({ state, body, origin }) => {
+    if (body.type !== 'page') throw invalid('type', 'Only page content is supported here.')
+    const s = state.spaces.find((o) => o.key.toLowerCase() === body.space.key.toLowerCase()) ?? (() => { throw invalid('space', 'There is no such space.') })()
+    const parentId = body.ancestors?.length ? body.ancestors[body.ancestors.length - 1]!.id : s.homepageId
+    const p = create(state, s.id, parentId, body.title, fromStorage(written(body.body)))
+    const v = latest(p.versions)
+    return {
+      id: p.id, type: 'page', status: p.status, title: v.title,
+      space: { id: Number(s.id), key: s.key, name: s.name, type: s.type, status: s.status, _links: { webui: `/spaces/${s.key}` } },
+      version: { number: v.number, when: v.createdAt, message: v.message, minorEdit: false },
+      body: { storage: { representation: 'storage', value: toStorage(v.doc) } },
+      _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}`, webui: `/pages/${p.id}` },
+    }
+  },
+  getRestContent: ({ state, params, query, origin }) => {
+    const p = pageIn(state, params.id)
+    const v = query.has('version') ? versionIn(p, query.get('version')!) : latest(p.versions)
+    const s = spaceIn(state, p.spaceId)
+    return {
+      id: p.id, type: 'page', status: p.status, title: v.title,
+      space: { id: Number(s.id), key: s.key, name: s.name, type: s.type, status: s.status, _links: { webui: `/spaces/${s.key}` } },
+      version: { number: v.number, when: v.createdAt, message: v.message, minorEdit: v.minor ?? false },
+      body: { storage: { representation: 'storage', value: toStorage(v.doc) } },
+      _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}`, webui: `/pages/${p.id}` },
+    }
+  },
+  updateRestContent: ({ state, params, body, origin }) => {
+    if (body.type !== 'page') throw invalid('type', 'Only page content is supported here.')
+    const p = changeable(state, params.id)
+    if (body.version.number !== latest(p.versions).number + 1) throw conflict()
+    publish(state, p, body.title, fromStorage(written(body.body)), body.version.message ?? '', body.version.minorEdit ?? false)
+    const [v, s] = [latest(p.versions), spaceIn(state, p.spaceId)]
+    return {
+      id: p.id, type: 'page', status: p.status, title: v.title,
+      space: { id: Number(s.id), key: s.key, name: s.name, type: s.type, status: s.status, _links: { webui: `/spaces/${s.key}` } },
+      version: { number: v.number, when: v.createdAt, message: v.message, minorEdit: v.minor ?? false },
+      body: { storage: { representation: 'storage', value: toStorage(v.doc) } },
+      _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}`, webui: `/pages/${p.id}` },
+    }
+  },
+  deleteRestContent: ({ state, params, query }) => {
+    const p = pageIn(state, params.id)
+    if (query.get('status') === 'trashed') {
+      if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
+      state.pages = state.pages.filter((o) => o !== p)
+    } else {
+      takeAway(state, p, 'trashed', false)
+    }
+    return undefined
+  },
+  getRestContentChildren: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const [start, limit] = [Number(c.query.get('start') ?? 0), Number(c.query.get('limit') ?? 25)]
+    const all = childrenOf(c.state, p.spaceId, p.id)
+    const results: Schemas['RestContent'][] = all.slice(start, start + limit).map((o) => ({
+      id: o.id, type: 'page', status: o.status, title: latest(o.versions).title,
+      _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/content/${o.id}`, webui: `/pages/${o.id}` },
+    }))
+    return { results, start, limit, size: results.length, _links: { base: c.origin, context: '', self: `${c.origin}/wiki/rest/api/content/${p.id}/child/page` } }
+  },
+  getRestContentAttachments: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const [start, limit] = [Number(c.query.get('start') ?? 0), Number(c.query.get('limit') ?? 25)]
+    const filename = c.query.get('filename')
+    const mediaType = c.query.get('mediaType')
+    const all = c.state.files.filter((f) => f.pageId === p.id && f.status === 'current' && (!filename || latest(f.versions).name === filename) && (!mediaType || latest(f.versions).type === mediaType))
+    const results = all.slice(start, start + limit).map((f) => restFile(f))
+    return { results, start, limit, size: results.length, _links: { base: c.origin, context: '' } }
+  },
+  getRestContentLabels: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const [start, limit] = [Number(c.query.get('start') ?? 0), Number(c.query.get('limit') ?? 25)]
+    const all = (!c.query.has('prefix') || c.query.get('prefix') === 'global') ? (p.labels ?? []) : []
+    const results = all.slice(start, start + limit).map((name) => ({ id: labelId(name), prefix: 'global', name, label: name }))
+    return { results, start, limit, size: results.length, _links: { base: c.origin, context: '' } }
+  },
+  getRestContentHistory: ({ state, params, origin }) => {
+    const p = pageIn(state, params.id)
+    const first = p.versions[0]!
+    const last = latest(p.versions)
+    const u = state.people.find((o) => o.id === first.authorId) ?? state.user!
+    const createdBy: Schemas['RestUser'] = { type: 'known', accountId: u.id, accountType: 'atlassian', email: u.email, publicName: u.name, displayName: u.name, _links: {} }
+    return {
+      latest: true, createdBy, createdDate: first.createdAt,
+      lastUpdated: { number: last.number, when: last.createdAt, message: last.message, minorEdit: last.minor ?? false },
+      _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}/history` },
+    }
+  },
+  getRestContentVersions: ({ state, params, query, origin }) => {
+    const p = pageIn(state, params.id)
+    const [start, limit] = [Number(query.get('start') ?? 0), Number(query.get('limit') ?? 25)]
+    const all = p.versions.toReversed().map((v): Schemas['RestVersion'] => ({ number: v.number, when: v.createdAt, message: v.message, minorEdit: v.minor ?? false }))
+    const results = all.slice(start, start + limit)
+    return { results, start, limit, size: results.length, _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}/version` } }
+  },
+  getRestContentRestrictions: ({ state, params, query, origin }) => {
+    const p = pageIn(state, params.id)
+    const [start, limit] = [Number(query.get('start') ?? 0), Number(query.get('limit') ?? 25)]
+    const empty = { user: { results: [], start: 0, limit: 25, size: 0 }, group: { results: [], start: 0, limit: 25, size: 0 } }
+    const all: Schemas['RestRestriction'][] = [{ operation: 'read', restrictions: empty }, { operation: 'update', restrictions: empty }]
+    const results = all.slice(start, start + limit)
+    return { results, start, limit, size: results.length, _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}/restriction` } }
+  },
+  getRestContentRestrictionsByOperation: ({ state, params, origin }) => {
+    const p = pageIn(state, params.id)
+    const empty = { user: { results: [], start: 0, limit: 25, size: 0 }, group: { results: [], start: 0, limit: 25, size: 0 } }
+    return { read: { operation: 'read', restrictions: empty }, update: { operation: 'update', restrictions: empty }, _links: { base: origin, context: '', self: `${origin}/wiki/rest/api/content/${p.id}/restriction/byOperation` } }
+  },
   downloadAttachment: ({ state, params, query }) => sent(fileIn(state, params.id), query),
   getPageFile: ({ state, params, query }) => sent(state.files.find((f) => f.pageId === params.id && f.status === 'current' && latest(f.versions).name === query.get('name')) ?? fail(), query),
   getAttachmentVersions: (c) => {

@@ -1650,7 +1650,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List the files on a page */
+        get: operations["getRestContentAttachments"];
         /** Add a file. One with the same name becomes a new version */
         put: operations["putPageFile"];
         /** Add a file with a new name */
@@ -1702,7 +1703,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List the labels of a page */
+        get: operations["getRestContentLabels"];
         put?: never;
         /** Add one label to a page, or several */
         post: operations["addPageLabels"];
@@ -1774,6 +1776,180 @@ export interface paths {
         get?: never;
         /** Change the type or the comment of a file */
         put: operations["describePageFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List spaces */
+        get: operations["getRestSpaces"];
+        put?: never;
+        /** Create a space */
+        post: operations["createRestSpace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/space/{spaceKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one space by key */
+        get: operations["getRestSpace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/space/{spaceKey}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the pages of a space */
+        get: operations["getRestSpaceContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pages */
+        get: operations["getRestContents"];
+        put?: never;
+        /** Create a page */
+        post: operations["createRestContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one page */
+        get: operations["getRestContent"];
+        /** Publish a new version of a page */
+        put: operations["updateRestContent"];
+        post?: never;
+        /** Move a page to the trash, or delete a trashed page for good */
+        delete: operations["deleteRestContent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content/{id}/child/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the direct child pages of a page */
+        get: operations["getRestContentChildren"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the history summary of a page */
+        get: operations["getRestContentHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content/{id}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the versions of a page */
+        get: operations["getRestContentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content/{id}/restriction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the restrictions of a page */
+        get: operations["getRestContentRestrictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/rest/api/content/{id}/restriction/byOperation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the restrictions of a page grouped by operation */
+        get: operations["getRestContentRestrictionsByOperation"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2713,22 +2889,68 @@ export interface components {
         RestLinks: {
             base?: string;
             context?: string;
+            self?: string;
             webui?: string;
             download?: string;
             next?: string;
         };
         RestVersion: {
+            by?: components["schemas"]["RestUser"];
             number: number;
             /** Format: date-time */
             when: string;
             message?: string;
             minorEdit: boolean;
         };
+        RestVersions: {
+            results: components["schemas"]["RestVersion"][];
+            start: number;
+            limit: number;
+            size: number;
+            _links: components["schemas"]["RestLinks"];
+        };
+        RestSpaceDescription: {
+            plain?: {
+                value: string;
+                /** @enum {string} */
+                representation: "plain";
+            };
+        };
+        RestOperation: {
+            operation: string;
+            targetType: string;
+        };
         RestSpace: {
+            /** Format: int64 */
+            id?: number;
             key: string;
             name: string;
             type: string;
             status: string;
+            description?: components["schemas"]["RestSpaceDescription"];
+            homepage?: components["schemas"]["RestContent"];
+            operations?: components["schemas"]["RestOperation"][];
+            _links: components["schemas"]["RestLinks"];
+        };
+        RestSpaces: {
+            results: components["schemas"]["RestSpace"][];
+            start: number;
+            limit: number;
+            size: number;
+            _links: components["schemas"]["RestLinks"];
+        };
+        RestSpaceCreate: {
+            key: string;
+            name: string;
+            description?: {
+                plain?: {
+                    value?: string;
+                    representation?: string | null;
+                } | null;
+            } | null;
+        };
+        RestSpaceContent: {
+            page: components["schemas"]["RestContents"];
             _links: components["schemas"]["RestLinks"];
         };
         RestFile: {
@@ -2736,6 +2958,64 @@ export interface components {
             /** Format: int64 */
             fileSize: number;
             comment: string;
+        };
+        RestBody: {
+            storage?: components["schemas"]["BodyValue"];
+        };
+        RestContentChildren: {
+            page?: components["schemas"]["RestContents"];
+            attachment?: components["schemas"]["RestContents"];
+        };
+        RestContentMetadata: {
+            labels?: components["schemas"]["RestLabels"];
+        };
+        RestHistory: {
+            latest: boolean;
+            createdBy: components["schemas"]["RestUser"];
+            /** Format: date-time */
+            createdDate: string;
+            lastUpdated?: components["schemas"]["RestVersion"];
+            previousVersion?: components["schemas"]["RestVersion"];
+            nextVersion?: components["schemas"]["RestVersion"];
+            _links: components["schemas"]["RestLinks"];
+        };
+        RestGroup: {
+            type: string;
+            id: components["schemas"]["Id"];
+            name: string;
+        };
+        RestUsers: {
+            results: components["schemas"]["RestUser"][];
+            start: number;
+            limit: number;
+            size: number;
+        };
+        RestGroups: {
+            results: components["schemas"]["RestGroup"][];
+            start: number;
+            limit: number;
+            size: number;
+        };
+        RestRestriction: {
+            /** @enum {string} */
+            operation: "read" | "update";
+            restrictions: {
+                user?: components["schemas"]["RestUsers"];
+                group?: components["schemas"]["RestGroups"];
+            };
+            _links?: components["schemas"]["RestLinks"];
+        };
+        RestRestrictions: {
+            results: components["schemas"]["RestRestriction"][];
+            start: number;
+            limit: number;
+            size: number;
+            _links: components["schemas"]["RestLinks"];
+        };
+        RestRestrictionsByOperation: {
+            read: components["schemas"]["RestRestriction"];
+            update: components["schemas"]["RestRestriction"];
+            _links?: components["schemas"]["RestLinks"];
         };
         RestContent: {
             id: components["schemas"]["Id"];
@@ -2745,8 +3025,50 @@ export interface components {
             title: string;
             space?: components["schemas"]["RestSpace"];
             version?: components["schemas"]["RestVersion"];
+            body?: components["schemas"]["RestBody"];
+            ancestors?: components["schemas"]["RestContent"][];
+            history?: components["schemas"]["RestHistory"];
+            children?: components["schemas"]["RestContentChildren"];
+            metadata?: components["schemas"]["RestContentMetadata"];
+            restrictions?: components["schemas"]["RestRestrictionsByOperation"];
             extensions?: components["schemas"]["RestFile"];
             _links: components["schemas"]["RestLinks"];
+        };
+        RestAncestorRef: {
+            id: components["schemas"]["Id"];
+            type?: string | null;
+        };
+        RestPropertyWrite: {
+            value: unknown;
+        };
+        RestContentMetadataWrite: {
+            properties?: {
+                [key: string]: components["schemas"]["RestPropertyWrite"];
+            } | null;
+        };
+        RestContentCreate: {
+            type: string;
+            title: string;
+            status?: string | null;
+            space: {
+                key: string;
+            };
+            ancestors?: components["schemas"]["RestAncestorRef"][] | null;
+            body?: components["schemas"]["BodyWrite"];
+            metadata?: components["schemas"]["RestContentMetadataWrite"];
+        };
+        RestContentUpdate: {
+            id?: string | null;
+            type: string;
+            title: string;
+            status?: string | null;
+            space?: {
+                key?: string;
+            } | null;
+            ancestors?: components["schemas"]["RestAncestorRef"][] | null;
+            body?: components["schemas"]["BodyWrite"];
+            metadata?: components["schemas"]["RestContentMetadataWrite"];
+            version: components["schemas"]["PageVersionWrite"];
         };
         RestContents: {
             results: components["schemas"]["RestContent"][];
@@ -9734,6 +10056,61 @@ export interface operations {
             };
         };
     };
+    getRestContentAttachments: {
+        parameters: {
+            query?: {
+                filename?: string;
+                mediaType?: string;
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestContents"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
     putPageFile: {
         parameters: {
             query?: {
@@ -9974,6 +10351,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContentLabels: {
+        parameters: {
+            query?: {
+                prefix?: "my" | "team" | "global" | "system";
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestLabels"];
+                };
             };
             /** @description The request is not valid. */
             400: {
@@ -10345,6 +10775,738 @@ export interface operations {
             };
             /** @description Someone else changed it first. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestSpaces: {
+        parameters: {
+            query?: {
+                spaceKey?: string[];
+                type?: "global" | "personal";
+                status?: "current" | "archived";
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestSpaces"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    createRestSpace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestSpaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestSpace"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestSpace: {
+        parameters: {
+            query?: {
+                expand?: string;
+            };
+            header?: never;
+            path: {
+                spaceKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestSpace"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestSpaceContent: {
+        parameters: {
+            query?: {
+                depth?: "all" | "root";
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                spaceKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestSpaceContent"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContents: {
+        parameters: {
+            query?: {
+                type?: "page";
+                spaceKey?: string;
+                title?: string;
+                status?: ("current" | "archived" | "trashed")[];
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestContents"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    createRestContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestContentCreate"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestContent"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description The person can see the space but not create pages in it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContent: {
+        parameters: {
+            query?: {
+                status?: ("current" | "archived" | "trashed")[];
+                version?: number;
+                expand?: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestContent"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    updateRestContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestContentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestContent"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description The person can see it but not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Someone else published a newer version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    deleteRestContent: {
+        parameters: {
+            query?: {
+                status?: "trashed";
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description The person can see it but not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContentChildren: {
+        parameters: {
+            query?: {
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestContents"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContentHistory: {
+        parameters: {
+            query?: {
+                expand?: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestHistory"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContentVersions: {
+        parameters: {
+            query?: {
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestVersions"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContentRestrictions: {
+        parameters: {
+            query?: {
+                expand?: string;
+                start?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestRestrictions"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+        };
+    };
+    getRestContentRestrictionsByOperation: {
+        parameters: {
+            query?: {
+                expand?: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestRestrictionsByOperation"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description Nobody is signed in, or the details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestError"];
+                };
+            };
+            /** @description It doesn't exist, or the person can't see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

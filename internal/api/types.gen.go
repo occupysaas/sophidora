@@ -473,6 +473,39 @@ func (e PageUpdateStatus) Valid() bool {
 	}
 }
 
+// Defines values for RestRestrictionOperation.
+const (
+	Read   RestRestrictionOperation = "read"
+	Update RestRestrictionOperation = "update"
+)
+
+// Valid indicates whether the value is a known member of the RestRestrictionOperation enum.
+func (e RestRestrictionOperation) Valid() bool {
+	switch e {
+	case Read:
+		return true
+	case Update:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RestSpaceDescriptionPlainRepresentation.
+const (
+	RestSpaceDescriptionPlainRepresentationPlain RestSpaceDescriptionPlainRepresentation = "plain"
+)
+
+// Valid indicates whether the value is a known member of the RestSpaceDescriptionPlainRepresentation enum.
+func (e RestSpaceDescriptionPlainRepresentation) Valid() bool {
+	switch e {
+	case RestSpaceDescriptionPlainRepresentationPlain:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RestrictionLevel.
 const (
 	RestrictionLevelEdit RestrictionLevel = "edit"
@@ -1402,16 +1435,16 @@ func (e GetSpaceParamsDescriptionFormat) Valid() bool {
 
 // Defines values for GetSpacePagesParamsDepth.
 const (
-	All  GetSpacePagesParamsDepth = "all"
-	Root GetSpacePagesParamsDepth = "root"
+	GetSpacePagesParamsDepthAll  GetSpacePagesParamsDepth = "all"
+	GetSpacePagesParamsDepthRoot GetSpacePagesParamsDepth = "root"
 )
 
 // Valid indicates whether the value is a known member of the GetSpacePagesParamsDepth enum.
 func (e GetSpacePagesParamsDepth) Valid() bool {
 	switch e {
-	case All:
+	case GetSpacePagesParamsDepthAll:
 		return true
-	case Root:
+	case GetSpacePagesParamsDepthRoot:
 		return true
 	default:
 		return false
@@ -1469,6 +1502,78 @@ func (e GetSpacePagesParamsBodyFormat) Valid() bool {
 	}
 }
 
+// Defines values for GetRestContentsParamsType.
+const (
+	GetRestContentsParamsTypePage GetRestContentsParamsType = "page"
+)
+
+// Valid indicates whether the value is a known member of the GetRestContentsParamsType enum.
+func (e GetRestContentsParamsType) Valid() bool {
+	switch e {
+	case GetRestContentsParamsTypePage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRestContentsParamsStatus.
+const (
+	GetRestContentsParamsStatusArchived GetRestContentsParamsStatus = "archived"
+	GetRestContentsParamsStatusCurrent  GetRestContentsParamsStatus = "current"
+	GetRestContentsParamsStatusTrashed  GetRestContentsParamsStatus = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the GetRestContentsParamsStatus enum.
+func (e GetRestContentsParamsStatus) Valid() bool {
+	switch e {
+	case GetRestContentsParamsStatusArchived:
+		return true
+	case GetRestContentsParamsStatusCurrent:
+		return true
+	case GetRestContentsParamsStatusTrashed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeleteRestContentParamsStatus.
+const (
+	DeleteRestContentParamsStatusTrashed DeleteRestContentParamsStatus = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the DeleteRestContentParamsStatus enum.
+func (e DeleteRestContentParamsStatus) Valid() bool {
+	switch e {
+	case DeleteRestContentParamsStatusTrashed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRestContentParamsStatus.
+const (
+	GetRestContentParamsStatusArchived GetRestContentParamsStatus = "archived"
+	GetRestContentParamsStatusCurrent  GetRestContentParamsStatus = "current"
+	GetRestContentParamsStatusTrashed  GetRestContentParamsStatus = "trashed"
+)
+
+// Valid indicates whether the value is a known member of the GetRestContentParamsStatus enum.
+func (e GetRestContentParamsStatus) Valid() bool {
+	switch e {
+	case GetRestContentParamsStatusArchived:
+		return true
+	case GetRestContentParamsStatusCurrent:
+		return true
+	case GetRestContentParamsStatusTrashed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddPageFileParamsStatus.
 const (
 	AddPageFileParamsStatusCurrent AddPageFileParamsStatus = "current"
@@ -1508,6 +1613,30 @@ const (
 func (e DownloadPageFileParamsStatus) Valid() bool {
 	switch e {
 	case DownloadPageFileParamsStatusCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRestContentLabelsParamsPrefix.
+const (
+	GetRestContentLabelsParamsPrefixGlobal GetRestContentLabelsParamsPrefix = "global"
+	GetRestContentLabelsParamsPrefixMy     GetRestContentLabelsParamsPrefix = "my"
+	GetRestContentLabelsParamsPrefixSystem GetRestContentLabelsParamsPrefix = "system"
+	GetRestContentLabelsParamsPrefixTeam   GetRestContentLabelsParamsPrefix = "team"
+)
+
+// Valid indicates whether the value is a known member of the GetRestContentLabelsParamsPrefix enum.
+func (e GetRestContentLabelsParamsPrefix) Valid() bool {
+	switch e {
+	case GetRestContentLabelsParamsPrefixGlobal:
+		return true
+	case GetRestContentLabelsParamsPrefixMy:
+		return true
+	case GetRestContentLabelsParamsPrefixSystem:
+		return true
+	case GetRestContentLabelsParamsPrefixTeam:
 		return true
 	default:
 		return false
@@ -1577,6 +1706,60 @@ func (e SearchContentParamsExpand) Valid() bool {
 	case SearchContentParamsExpandSpace:
 		return true
 	case SearchContentParamsExpandVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRestSpacesParamsType.
+const (
+	GetRestSpacesParamsTypeGlobal   GetRestSpacesParamsType = "global"
+	GetRestSpacesParamsTypePersonal GetRestSpacesParamsType = "personal"
+)
+
+// Valid indicates whether the value is a known member of the GetRestSpacesParamsType enum.
+func (e GetRestSpacesParamsType) Valid() bool {
+	switch e {
+	case GetRestSpacesParamsTypeGlobal:
+		return true
+	case GetRestSpacesParamsTypePersonal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRestSpacesParamsStatus.
+const (
+	GetRestSpacesParamsStatusArchived GetRestSpacesParamsStatus = "archived"
+	GetRestSpacesParamsStatusCurrent  GetRestSpacesParamsStatus = "current"
+)
+
+// Valid indicates whether the value is a known member of the GetRestSpacesParamsStatus enum.
+func (e GetRestSpacesParamsStatus) Valid() bool {
+	switch e {
+	case GetRestSpacesParamsStatusArchived:
+		return true
+	case GetRestSpacesParamsStatusCurrent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRestSpaceContentParamsDepth.
+const (
+	GetRestSpaceContentParamsDepthAll  GetRestSpaceContentParamsDepth = "all"
+	GetRestSpaceContentParamsDepthRoot GetRestSpaceContentParamsDepth = "root"
+)
+
+// Valid indicates whether the value is a known member of the GetRestSpaceContentParamsDepth enum.
+func (e GetRestSpaceContentParamsDepth) Valid() bool {
+	switch e {
+	case GetRestSpaceContentParamsDepthAll:
+		return true
+	case GetRestSpaceContentParamsDepthRoot:
 		return true
 	default:
 		return false
@@ -2650,6 +2833,18 @@ type RemovedPages struct {
 	Results   []RemovedPage `json:"results"`
 }
 
+// RestAncestorRef defines model for RestAncestorRef.
+type RestAncestorRef struct {
+	// Id A number, written as text.
+	Id   Id      `json:"id"`
+	Type *string `json:"type"`
+}
+
+// RestBody defines model for RestBody.
+type RestBody struct {
+	Storage *BodyValue `json:"storage,omitempty"`
+}
+
 // RestContainer defines model for RestContainer.
 type RestContainer struct {
 	DisplayUrl string `json:"displayUrl"`
@@ -2659,18 +2854,72 @@ type RestContainer struct {
 // RestContent defines model for RestContent.
 type RestContent struct {
 	// UnderscoreLinks Addresses below `base`.
-	UnderscoreLinks RestLinks `json:"_links"`
-	Extensions      *RestFile `json:"extensions,omitempty"`
+	UnderscoreLinks RestLinks            `json:"_links"`
+	Ancestors       *[]RestContent       `json:"ancestors,omitempty"`
+	Body            *RestBody            `json:"body,omitempty"`
+	Children        *RestContentChildren `json:"children,omitempty"`
+	Extensions      *RestFile            `json:"extensions,omitempty"`
+	History         *RestHistory         `json:"history,omitempty"`
 
 	// Id A number, written as text.
-	Id     Id         `json:"id"`
-	Space  *RestSpace `json:"space,omitempty"`
-	Status string     `json:"status"`
-	Title  string     `json:"title"`
+	Id           Id                           `json:"id"`
+	Metadata     *RestContentMetadata         `json:"metadata,omitempty"`
+	Restrictions *RestRestrictionsByOperation `json:"restrictions,omitempty"`
+	Space        *RestSpace                   `json:"space,omitempty"`
+	Status       string                       `json:"status"`
+	Title        string                       `json:"title"`
 
 	// Type page or attachment.
 	Type    string       `json:"type"`
 	Version *RestVersion `json:"version,omitempty"`
+}
+
+// RestContentChildren defines model for RestContentChildren.
+type RestContentChildren struct {
+	Attachment *RestContents `json:"attachment,omitempty"`
+	Page       *RestContents `json:"page,omitempty"`
+}
+
+// RestContentCreate defines model for RestContentCreate.
+type RestContentCreate struct {
+	Ancestors *[]RestAncestorRef `json:"ancestors"`
+
+	// Body Either `representation` and `value`, or `storage`. Other formats get 400.
+	Body     *BodyWrite                `json:"body,omitempty"`
+	Metadata *RestContentMetadataWrite `json:"metadata,omitempty"`
+	Space    struct {
+		Key string `json:"key"`
+	} `json:"space"`
+	Status *string `json:"status"`
+	Title  string  `json:"title"`
+	Type   string  `json:"type"`
+}
+
+// RestContentMetadata defines model for RestContentMetadata.
+type RestContentMetadata struct {
+	Labels *RestLabels `json:"labels,omitempty"`
+}
+
+// RestContentMetadataWrite defines model for RestContentMetadataWrite.
+type RestContentMetadataWrite struct {
+	Properties *map[string]RestPropertyWrite `json:"properties"`
+}
+
+// RestContentUpdate defines model for RestContentUpdate.
+type RestContentUpdate struct {
+	Ancestors *[]RestAncestorRef `json:"ancestors"`
+
+	// Body Either `representation` and `value`, or `storage`. Other formats get 400.
+	Body     *BodyWrite                `json:"body,omitempty"`
+	Id       *string                   `json:"id"`
+	Metadata *RestContentMetadataWrite `json:"metadata,omitempty"`
+	Space    *struct {
+		Key *string `json:"key,omitempty"`
+	} `json:"space"`
+	Status  *string          `json:"status"`
+	Title   string           `json:"title"`
+	Type    string           `json:"type"`
+	Version PageVersionWrite `json:"version"`
 }
 
 // RestContents defines model for RestContents.
@@ -2722,6 +2971,34 @@ type RestFileUpdate struct {
 	} `json:"version"`
 }
 
+// RestGroup defines model for RestGroup.
+type RestGroup struct {
+	// Id A number, written as text.
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+// RestGroups defines model for RestGroups.
+type RestGroups struct {
+	Limit   int         `json:"limit"`
+	Results []RestGroup `json:"results"`
+	Size    int         `json:"size"`
+	Start   int         `json:"start"`
+}
+
+// RestHistory defines model for RestHistory.
+type RestHistory struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks    `json:"_links"`
+	CreatedBy       RestUser     `json:"createdBy"`
+	CreatedDate     time.Time    `json:"createdDate"`
+	LastUpdated     *RestVersion `json:"lastUpdated,omitempty"`
+	Latest          bool         `json:"latest"`
+	NextVersion     *RestVersion `json:"nextVersion,omitempty"`
+	PreviousVersion *RestVersion `json:"previousVersion,omitempty"`
+}
+
 // RestLabel defines model for RestLabel.
 type RestLabel struct {
 	// Id A number, written as text.
@@ -2758,7 +3035,51 @@ type RestLinks struct {
 	Context  *string `json:"context,omitempty"`
 	Download *string `json:"download,omitempty"`
 	Next     *string `json:"next,omitempty"`
+	Self     *string `json:"self,omitempty"`
 	Webui    *string `json:"webui,omitempty"`
+}
+
+// RestOperation defines model for RestOperation.
+type RestOperation struct {
+	Operation  string `json:"operation"`
+	TargetType string `json:"targetType"`
+}
+
+// RestPropertyWrite defines model for RestPropertyWrite.
+type RestPropertyWrite struct {
+	Value json.RawMessage `json:"value"`
+}
+
+// RestRestriction defines model for RestRestriction.
+type RestRestriction struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks *RestLinks               `json:"_links,omitempty"`
+	Operation       RestRestrictionOperation `json:"operation"`
+	Restrictions    struct {
+		Group *RestGroups `json:"group,omitempty"`
+		User  *RestUsers  `json:"user,omitempty"`
+	} `json:"restrictions"`
+}
+
+// RestRestrictionOperation defines model for RestRestriction.Operation.
+type RestRestrictionOperation string
+
+// RestRestrictions defines model for RestRestrictions.
+type RestRestrictions struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks         `json:"_links"`
+	Limit           int               `json:"limit"`
+	Results         []RestRestriction `json:"results"`
+	Size            int               `json:"size"`
+	Start           int               `json:"start"`
+}
+
+// RestRestrictionsByOperation defines model for RestRestrictionsByOperation.
+type RestRestrictionsByOperation struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks *RestLinks      `json:"_links,omitempty"`
+	Read            RestRestriction `json:"read"`
+	Update          RestRestriction `json:"update"`
 }
 
 // RestSearch defines model for RestSearch.
@@ -2796,11 +3117,55 @@ type RestSearchResult struct {
 // RestSpace defines model for RestSpace.
 type RestSpace struct {
 	// UnderscoreLinks Addresses below `base`.
-	UnderscoreLinks RestLinks `json:"_links"`
-	Key             string    `json:"key"`
-	Name            string    `json:"name"`
-	Status          string    `json:"status"`
-	Type            string    `json:"type"`
+	UnderscoreLinks RestLinks             `json:"_links"`
+	Description     *RestSpaceDescription `json:"description,omitempty"`
+	Homepage        *RestContent          `json:"homepage,omitempty"`
+	Id              *int64                `json:"id,omitempty"`
+	Key             string                `json:"key"`
+	Name            string                `json:"name"`
+	Operations      *[]RestOperation      `json:"operations,omitempty"`
+	Status          string                `json:"status"`
+	Type            string                `json:"type"`
+}
+
+// RestSpaceContent defines model for RestSpaceContent.
+type RestSpaceContent struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks    `json:"_links"`
+	Page            RestContents `json:"page"`
+}
+
+// RestSpaceCreate defines model for RestSpaceCreate.
+type RestSpaceCreate struct {
+	Description *struct {
+		Plain *struct {
+			Representation *string `json:"representation"`
+			Value          *string `json:"value,omitempty"`
+		} `json:"plain"`
+	} `json:"description"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// RestSpaceDescription defines model for RestSpaceDescription.
+type RestSpaceDescription struct {
+	Plain *struct {
+		Representation RestSpaceDescriptionPlainRepresentation `json:"representation"`
+		Value          string                                  `json:"value"`
+	} `json:"plain,omitempty"`
+}
+
+// RestSpaceDescriptionPlainRepresentation defines model for RestSpaceDescription.Plain.Representation.
+type RestSpaceDescriptionPlainRepresentation string
+
+// RestSpaces defines model for RestSpaces.
+type RestSpaces struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks   `json:"_links"`
+	Limit           int         `json:"limit"`
+	Results         []RestSpace `json:"results"`
+	Size            int         `json:"size"`
+	Start           int         `json:"start"`
 }
 
 // RestUpload defines model for RestUpload.
@@ -2824,12 +3189,31 @@ type RestUser struct {
 	Type            string    `json:"type"`
 }
 
+// RestUsers defines model for RestUsers.
+type RestUsers struct {
+	Limit   int        `json:"limit"`
+	Results []RestUser `json:"results"`
+	Size    int        `json:"size"`
+	Start   int        `json:"start"`
+}
+
 // RestVersion defines model for RestVersion.
 type RestVersion struct {
+	By        *RestUser `json:"by,omitempty"`
 	Message   *string   `json:"message,omitempty"`
 	MinorEdit bool      `json:"minorEdit"`
 	Number    int       `json:"number"`
 	When      time.Time `json:"when"`
+}
+
+// RestVersions defines model for RestVersions.
+type RestVersions struct {
+	// UnderscoreLinks Addresses below `base`.
+	UnderscoreLinks RestLinks     `json:"_links"`
+	Limit           int           `json:"limit"`
+	Results         []RestVersion `json:"results"`
+	Size            int           `json:"size"`
+	Start           int           `json:"start"`
 }
 
 // RestrictionLevel none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
@@ -3797,6 +4181,50 @@ type GetSpacePagesParamsSort string
 // GetSpacePagesParamsBodyFormat defines parameters for GetSpacePages.
 type GetSpacePagesParamsBodyFormat string
 
+// GetRestContentsParams defines parameters for GetRestContents.
+type GetRestContentsParams struct {
+	Type     *GetRestContentsParamsType     `form:"type,omitempty" json:"type,omitempty"`
+	SpaceKey *string                        `form:"spaceKey,omitempty" json:"spaceKey,omitempty"`
+	Title    *string                        `form:"title,omitempty" json:"title,omitempty"`
+	Status   *[]GetRestContentsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Expand   *string                        `form:"expand,omitempty" json:"expand,omitempty"`
+	Start    *int                           `form:"start,omitempty" json:"start,omitempty"`
+	Limit    *int                           `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRestContentsParamsType defines parameters for GetRestContents.
+type GetRestContentsParamsType string
+
+// GetRestContentsParamsStatus defines parameters for GetRestContents.
+type GetRestContentsParamsStatus string
+
+// DeleteRestContentParams defines parameters for DeleteRestContent.
+type DeleteRestContentParams struct {
+	Status *DeleteRestContentParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// DeleteRestContentParamsStatus defines parameters for DeleteRestContent.
+type DeleteRestContentParamsStatus string
+
+// GetRestContentParams defines parameters for GetRestContent.
+type GetRestContentParams struct {
+	Status  *[]GetRestContentParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Version *int                          `form:"version,omitempty" json:"version,omitempty"`
+	Expand  *string                       `form:"expand,omitempty" json:"expand,omitempty"`
+}
+
+// GetRestContentParamsStatus defines parameters for GetRestContent.
+type GetRestContentParamsStatus string
+
+// GetRestContentAttachmentsParams defines parameters for GetRestContentAttachments.
+type GetRestContentAttachmentsParams struct {
+	Filename  *string `form:"filename,omitempty" json:"filename,omitempty"`
+	MediaType *string `form:"mediaType,omitempty" json:"mediaType,omitempty"`
+	Expand    *string `form:"expand,omitempty" json:"expand,omitempty"`
+	Start     *int    `form:"start,omitempty" json:"start,omitempty"`
+	Limit     *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // AddPageFileParams defines parameters for AddPageFile.
 type AddPageFileParams struct {
 	Status *AddPageFileParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -3822,9 +4250,50 @@ type DownloadPageFileParams struct {
 // DownloadPageFileParamsStatus defines parameters for DownloadPageFile.
 type DownloadPageFileParamsStatus string
 
+// GetRestContentChildrenParams defines parameters for GetRestContentChildren.
+type GetRestContentChildrenParams struct {
+	Expand *string `form:"expand,omitempty" json:"expand,omitempty"`
+	Start  *int    `form:"start,omitempty" json:"start,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRestContentHistoryParams defines parameters for GetRestContentHistory.
+type GetRestContentHistoryParams struct {
+	Expand *string `form:"expand,omitempty" json:"expand,omitempty"`
+}
+
 // RemovePageLabelParams defines parameters for RemovePageLabel.
 type RemovePageLabelParams struct {
 	Name string `form:"name" json:"name"`
+}
+
+// GetRestContentLabelsParams defines parameters for GetRestContentLabels.
+type GetRestContentLabelsParams struct {
+	Prefix *GetRestContentLabelsParamsPrefix `form:"prefix,omitempty" json:"prefix,omitempty"`
+	Start  *int                              `form:"start,omitempty" json:"start,omitempty"`
+	Limit  *int                              `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRestContentLabelsParamsPrefix defines parameters for GetRestContentLabels.
+type GetRestContentLabelsParamsPrefix string
+
+// GetRestContentRestrictionsParams defines parameters for GetRestContentRestrictions.
+type GetRestContentRestrictionsParams struct {
+	Expand *string `form:"expand,omitempty" json:"expand,omitempty"`
+	Start  *int    `form:"start,omitempty" json:"start,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRestContentRestrictionsByOperationParams defines parameters for GetRestContentRestrictionsByOperation.
+type GetRestContentRestrictionsByOperationParams struct {
+	Expand *string `form:"expand,omitempty" json:"expand,omitempty"`
+}
+
+// GetRestContentVersionsParams defines parameters for GetRestContentVersions.
+type GetRestContentVersionsParams struct {
+	Expand *string `form:"expand,omitempty" json:"expand,omitempty"`
+	Start  *int    `form:"start,omitempty" json:"start,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SearchContentParams defines parameters for SearchContent.
@@ -3859,6 +4328,38 @@ type SearchContentParamsExcerpt string
 
 // SearchContentParamsExpand defines parameters for SearchContent.
 type SearchContentParamsExpand string
+
+// GetRestSpacesParams defines parameters for GetRestSpaces.
+type GetRestSpacesParams struct {
+	SpaceKey *[]string                  `form:"spaceKey,omitempty" json:"spaceKey,omitempty"`
+	Type     *GetRestSpacesParamsType   `form:"type,omitempty" json:"type,omitempty"`
+	Status   *GetRestSpacesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Expand   *string                    `form:"expand,omitempty" json:"expand,omitempty"`
+	Start    *int                       `form:"start,omitempty" json:"start,omitempty"`
+	Limit    *int                       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRestSpacesParamsType defines parameters for GetRestSpaces.
+type GetRestSpacesParamsType string
+
+// GetRestSpacesParamsStatus defines parameters for GetRestSpaces.
+type GetRestSpacesParamsStatus string
+
+// GetRestSpaceParams defines parameters for GetRestSpace.
+type GetRestSpaceParams struct {
+	Expand *string `form:"expand,omitempty" json:"expand,omitempty"`
+}
+
+// GetRestSpaceContentParams defines parameters for GetRestSpaceContent.
+type GetRestSpaceContentParams struct {
+	Depth  *GetRestSpaceContentParamsDepth `form:"depth,omitempty" json:"depth,omitempty"`
+	Expand *string                         `form:"expand,omitempty" json:"expand,omitempty"`
+	Start  *int                            `form:"start,omitempty" json:"start,omitempty"`
+	Limit  *int                            `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetRestSpaceContentParamsDepth defines parameters for GetRestSpaceContent.
+type GetRestSpaceContentParamsDepth string
 
 // UpdateCommentJSONRequestBody defines body for UpdateComment for application/json ContentType.
 type UpdateCommentJSONRequestBody = CommentUpdate
@@ -3986,6 +4487,12 @@ type CreateSpaceJSONRequestBody = SpaceCreate
 // GetAccountsJSONRequestBody defines body for GetAccounts for application/json ContentType.
 type GetAccountsJSONRequestBody = AccountIds
 
+// CreateRestContentJSONRequestBody defines body for CreateRestContent for application/json ContentType.
+type CreateRestContentJSONRequestBody = RestContentCreate
+
+// UpdateRestContentJSONRequestBody defines body for UpdateRestContent for application/json ContentType.
+type UpdateRestContentJSONRequestBody = RestContentUpdate
+
 // AddPageFileMultipartRequestBody defines body for AddPageFile for multipart/form-data ContentType.
 type AddPageFileMultipartRequestBody = RestUpload
 
@@ -4000,3 +4507,6 @@ type UpdatePageFileMultipartRequestBody = RestUpload
 
 // AddPageLabelsJSONRequestBody defines body for AddPageLabels for application/json ContentType.
 type AddPageLabelsJSONRequestBody = RestLabelsCreate
+
+// CreateRestSpaceJSONRequestBody defines body for CreateRestSpace for application/json ContentType.
+type CreateRestSpaceJSONRequestBody = RestSpaceCreate

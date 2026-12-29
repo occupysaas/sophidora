@@ -162,50 +162,55 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, u auth.User) error
 
 var newKey = regexp.MustCompile(`^[A-Za-z0-9]{1,255}$`)
 
+// Create validates and inserts a space with its home page, returning its id.
+func Create(ctx context.Context, db *pgxpool.Pool, u auth.User, key, name, description string, private bool) (int64, error) {
+	problems := map[string]string{}
+	if !newKey.MatchString(key) {
+		problems["key"] = "Use 1 to 255 letters from A to Z and digits."
+	}
+	name = checkName(name, problems)
+	checkDescription(description, problems)
+	if len(problems) > 0 {
+		return 0, httpapi.Invalid(problems)
+	}
+	var id int64
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, "INSERT INTO spaces (key, name, description, author_id, owner_id) VALUES ($1, $2, $3, $4, $4) RETURNING id",
+			key, name, description, u.ID).Scan(&id)
+		if err != nil {
+			return err
+		}
+		if !private {
+			if err := access.Open(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		return pages.AddHome(ctx, tx, id, name, u.ID)
+	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "spaces_key" {
+		return 0, httpapi.Invalid(map[string]string{"key": "Another space has this key."})
+	}
+	return id, err
+}
+
 func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	body, err := httpapi.ReadKnown[api.SpaceCreate](w, r)
 	if err != nil {
 		return err
 	}
-	problems := map[string]string{}
-	if !newKey.MatchString(body.Key) {
-		problems["key"] = "Use 1 to 255 letters from A to Z and digits."
-	}
-	name := checkName(body.Name, problems)
 	description := ""
 	if body.Description != nil {
 		description = body.Description.Value
-		checkDescription(description, problems)
 		if body.Description.Representation != "plain" {
-			problems["description"] = "Send it as plain text."
+			return httpapi.Invalid(map[string]string{"description": "Send it as plain text."})
 		}
 	}
-	if len(problems) > 0 {
-		return httpapi.Invalid(problems)
-	}
-	var o space
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		var id int64
-		err := tx.QueryRow(r.Context(), "INSERT INTO spaces (key, name, description, author_id, owner_id) VALUES ($1, $2, $3, $4, $4) RETURNING id",
-			body.Key, name, description, u.ID).Scan(&id)
-		if err != nil {
-			return err
-		}
-		if body.CreatePrivateSpace == nil || !*body.CreatePrivateSpace {
-			if err := access.Open(r.Context(), tx, id); err != nil {
-				return err
-			}
-		}
-		if err := pages.AddHome(r.Context(), tx, id, name, u.ID); err != nil {
-			return err
-		}
-		o, err = s.scan(r, tx.QueryRow(r.Context(), "SELECT "+columns+" FROM spaces s WHERE s.id = $1", id))
+	id, err := Create(r.Context(), s.DB, u, body.Key, body.Name, description, body.CreatePrivateSpace != nil && *body.CreatePrivateSpace)
+	if err != nil {
 		return err
-	})
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.ConstraintName == "spaces_key" {
-		return httpapi.Invalid(map[string]string{"key": "Another space has this key."})
 	}
+	o, err := s.scan(r, s.DB.QueryRow(r.Context(), "SELECT "+columns+" FROM spaces s WHERE s.id = $1", id))
 	if err != nil {
 		return err
 	}

@@ -1,8 +1,10 @@
 package attachments
 
 import (
+	"fmt"
 	"mime"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,6 +105,70 @@ func (a attachment) rest() api.RestContent {
 func (s *Service) sendOne(w http.ResponseWriter, r *http.Request, a attachment) {
 	base := s.Origin(r)
 	httpapi.JSON(w, http.StatusOK, api.RestContents{Results: []api.RestContent{a.rest()}, Limit: 1, Size: 1, UnderscoreLinks: api.RestLinks{Base: &base}})
+}
+
+// restExpandable are attachment fields already present on RestContent.
+var restExpandable = []string{"version", "version.by", "extensions", "metadata", "metadata.mediaType", "container", "space", "history"}
+
+func (s *Service) restList(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	page, err := httpapi.PathID(r)
+	if err != nil {
+		return err
+	}
+	q := httpapi.ReadQuery(r)
+	var filename, mediaType *string
+	if q.Has("filename") {
+		v := q.Text("filename")
+		filename = &v
+	}
+	if q.Has("mediaType") {
+		v := q.Text("mediaType")
+		mediaType = &v
+	}
+	for _, key := range q.List("expand", 20) {
+		if key != "" && !slices.Contains(restExpandable, key) {
+			q.Wrong("expand", "Unsupported expand value: "+key+".")
+		}
+	}
+	start, limit := q.Int("start", 0, 0, 1<<31-1), q.Int("limit", 25, 1, 250)
+	if err := q.Err(); err != nil {
+		return err
+	}
+	if err := pages.CanSee(r.Context(), s.DB, u.ID, page); err != nil {
+		return err
+	}
+	rows, err := s.DB.Query(r.Context(), columns+from+` AND a.page_id = $2 AND v.number = a.version AND a.status = 'current'
+		AND ($3::text IS NULL OR a.title = $3) AND ($4::text IS NULL OR f.media_type = $4)
+		ORDER BY a.created_at, a.id LIMIT $5 OFFSET $6`, u.ID, page, filename, mediaType, limit+1, start)
+	if err != nil {
+		return err
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (attachment, error) { return scan(row) })
+	if err != nil {
+		return err
+	}
+	base, none := s.Origin(r), ""
+	links := api.RestLinks{Base: &base, Context: &none}
+	if len(found) > limit {
+		found = found[:limit]
+		values := url.Values{}
+		if filename != nil {
+			values.Set("filename", *filename)
+		}
+		if mediaType != nil {
+			values.Set("mediaType", *mediaType)
+		}
+		values.Set("start", strconv.Itoa(start+limit))
+		values.Set("limit", strconv.Itoa(limit))
+		next := fmt.Sprintf("/wiki/rest/api/content/%d/child/attachment?%s", page, values.Encode())
+		links.Next = &next
+	}
+	results := make([]api.RestContent, 0, len(found))
+	for _, a := range found {
+		results = append(results, a.rest())
+	}
+	httpapi.JSON(w, http.StatusOK, api.RestContents{Results: results, Start: start, Limit: limit, Size: len(results), UnderscoreLinks: links})
+	return nil
 }
 
 func (s *Service) restUpload(fresh bool) func(http.ResponseWriter, *http.Request, auth.User) error {

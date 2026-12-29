@@ -148,7 +148,7 @@ func declared(t *testing.T) []string {
 		"callbackPath": "/api/sophidora/1/oidc/callback", "signedOutPath": "/api/sophidora/1/oidc/signed-out"}
 	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(?:auth\.)?(\w+))?(?:\+"([^"]*)")?`)
 	var all []string
-	for _, pattern := range []string{"*.go", "../access/*.go", "../attachments/*.go", "../auth/*.go", "../comments/*.go", "../confluence/*.go", "../gidora/*.go", "../labels/*.go", "../links/*.go", "../notifications/*.go", "../properties/*.go", "../search/*.go", "../spaces/*.go", "../templates/*.go", "../pages/*.go"} {
+	for _, pattern := range []string{"*.go", "../access/*.go", "../attachments/*.go", "../auth/*.go", "../comments/*.go", "../compat/server/*.go", "../confluence/*.go", "../gidora/*.go", "../labels/*.go", "../links/*.go", "../notifications/*.go", "../properties/*.go", "../search/*.go", "../spaces/*.go", "../templates/*.go", "../pages/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
