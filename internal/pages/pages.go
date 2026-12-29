@@ -19,6 +19,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
 	"github.com/occupysaas/sophidora/internal/links"
+	"github.com/occupysaas/sophidora/internal/notifications"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
 
@@ -489,7 +490,10 @@ func add(ctx context.Context, tx pgx.Tx, space int64, parent *int64, title strin
 	if err != nil {
 		return 0, err
 	}
-	return id, links.Index(ctx, tx, id)
+	if err := links.Index(ctx, tx, id); err != nil {
+		return 0, err
+	}
+	return id, notifications.Published(ctx, tx, user, id)
 }
 
 // AddHome gives a new space its first page.
@@ -532,9 +536,14 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 		return err
 	}
 	if doc == nil && number == p.latest {
-		return links.Same(ctx, tx, p.id)
+		err = links.Same(ctx, tx, p.id)
+	} else {
+		err = links.Index(ctx, tx, p.id)
 	}
-	return links.Index(ctx, tx, p.id)
+	if err != nil {
+		return err
+	}
+	return notifications.Published(ctx, tx, user, p.id)
 }
 
 // keepComments keeps the comments on their text when a page gets the document of

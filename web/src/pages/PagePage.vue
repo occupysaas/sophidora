@@ -11,6 +11,7 @@ import FilesDialog from '../files/FilesDialog.vue'
 import HistoryDialog from '../history/HistoryDialog.vue'
 import LinksHereDialog from '../links/LinksHereDialog.vue'
 import RestrictionsDialog from '../permissions/RestrictionsDialog.vue'
+import { useNewsStore } from '../stores/news'
 import { useTreeStore } from '../stores/tree'
 import AppButton from '../ui/AppButton.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
@@ -110,6 +111,7 @@ const actions = computed(() => [
   { value: 'history' as const, label: t('history.title') },
   { value: 'files' as const, label: t('files.title') },
   { value: 'links' as const, label: t('links.here') },
+  ...(watching.value === undefined ? [] : [{ value: 'watch' as const, label: t(watching.value ? 'watch.stopPage' : 'watch.page') }]),
   ...changes.value,
 ])
 const changes = computed(() => [
@@ -118,9 +120,33 @@ const changes = computed(() => [
   ...(document_.value?.canCreate ? [{ value: 'copy' as const, label: t('page.copy') }] : []),
   ...(isHome.value || !document_.value?.canDelete ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
 ])
-function ask(action: 'links' | 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
+const news = useNewsStore()
+const watching = ref<boolean>()
+const said = ref('')
+const watchFailed = ref(false)
+/** Without `to` it only asks. */
+async function watchPage(to?: boolean) {
+  const id = page.value!.id
+  const params = { path: { id } }
+  const { data } = await (to === undefined ? api.GET('/api/sophidora/1/pages/{id}/watch', { params }) : api.PUT('/api/sophidora/1/pages/{id}/watch', { params, body: { watching: to } })).catch(() => ({ data: undefined }))
+  if (id !== page.value?.id) return
+  if (data) watching.value = data.watching
+  if (to === undefined) return
+  watchFailed.value = !data
+  said.value = data ? t(data.watching ? 'watch.on' : 'watch.off') : ''
+}
+watch(() => page.value?.id, (id) => {
+  watching.value = undefined
+  said.value = ''
+  watchFailed.value = false
+  if (!id) return
+  void watchPage()
+  void news.read({ pageId: id })
+})
+function ask(action: 'watch' | 'links' | 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
   if (action === 'files') files.value = true
   else if (action === 'links') linksHere.value = true
+  else if (action === 'watch') void watchPage(!watching.value)
   else if (action === 'history') history.value = true
   else if (action === 'move') moving.value = true
   else if (action === 'restrict') restricting.value = true
@@ -163,6 +189,8 @@ function deleted() {
   <EmptyState v-else-if="state === 'missing'" :title="t('notFound.text')"><AppButton to="/spaces">{{ t('home.open') }}</AppButton></EmptyState>
   <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   <article v-else>
+    <div role="alert"><p v-if="watchFailed" class="mb-4 font-bold text-accent">{{ t('error.connection') }}</p></div>
+    <p role="status"><span v-if="said" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ said }}</span></p>
     <p v-if="page!.status === 'trashed'" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ t('page.trashed') }}</p>
     <p v-if="document_!.restriction !== 'none'" class="mb-4 w-fit rounded bg-tag px-3 py-1 text-sm font-bold">{{ t(document_!.restriction === 'view' ? 'restrict.pageView' : 'restrict.pageEdit') }}</p>
     <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ date(page!.version.createdAt) }}</bdi></template></i18n-t></p>

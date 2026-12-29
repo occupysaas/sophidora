@@ -30,10 +30,22 @@ type Message struct {
 	Link   string
 	Button Phrase
 	Note   Phrase
+	// Items are several things that one message is about. They come after Text.
+	Items []Item
+	// Stop is a page that turns these emails off. It also accepts a POST.
+	Stop string
 	// ID is the same if this message is sent again. Messages with the same
 	// Thread are shown together.
 	ID, Thread string
 }
+
+// Item is one thing in a message, with its own link.
+type Item struct {
+	Text        Phrase
+	Title, Link string
+}
+
+var stop = Phrase{Key: "email.stop"}
 
 var page = template.Must(template.New("").Parse(`<!DOCTYPE html>
 <html lang="{{.Language}}" dir="{{.Direction}}">
@@ -46,11 +58,17 @@ var page = template.Must(template.New("").Parse(`<!DOCTYPE html>
 {{- with .Title}}
 <p style="font-size:18px;font-weight:bold"><bdi>{{.}}</bdi></p>
 {{- end}}
+{{- range .Items}}
+<p>{{.Text}}<br><a href="{{.Link}}" style="font-weight:bold"><bdi>{{.Title}}</bdi></a></p>
+{{- end}}
 {{- with .Link}}
 <p><a href="{{.}}" style="display:inline-block;padding:12px 20px;background:#a50e13;color:#ffffff;font-weight:bold;text-decoration:none">{{$.Button}}</a></p>
 {{- end}}
 {{- with .Note}}
 <p style="font-size:14px">{{.}}</p>
+{{- end}}
+{{- with .Stop}}
+<p style="font-size:14px"><a href="{{.}}">{{$.StopLabel}}</a></p>
 {{- end}}
 </body>
 </html>
@@ -92,11 +110,17 @@ func (s *Sender) build(m Message, now time.Time) ([]byte, error) {
 		if m.Title != "" {
 			blocks = append(blocks, clean(m.Title))
 		}
+		for _, i := range m.Items {
+			blocks = append(blocks, i.Text.text(m.Language)+"\n"+clean(i.Title)+"\n"+i.Link)
+		}
 		if m.Link != "" {
 			blocks = append(blocks, m.Button.text(m.Language)+"\n"+m.Link)
 		}
 		if m.Note.Key != "" {
 			blocks = append(blocks, m.Note.text(m.Language))
+		}
+		if m.Stop != "" {
+			blocks = append(blocks, stop.text(m.Language)+"\n"+m.Stop)
 		}
 		_, err := w.Write([]byte(strings.Join(blocks, "\n\n") + "\n"))
 		return err
@@ -106,8 +130,13 @@ func (s *Sender) build(m Message, now time.Time) ([]byte, error) {
 			view := map[string]any{
 				"Language": m.Language, "Direction": direction(m.Language), "Subject": subject,
 				"Text": template.HTML(m.Text.html(m.Language)), "Quote": quoteHTML(m.Quote), "Title": clean(m.Title),
-				"Link": m.Link, "Button": m.Button.text(m.Language),
+				"Link": m.Link, "Button": m.Button.text(m.Language), "Stop": m.Stop, "StopLabel": stop.text(m.Language),
 			}
+			items := []map[string]any{}
+			for _, i := range m.Items {
+				items = append(items, map[string]any{"Text": template.HTML(i.Text.html(m.Language)), "Title": clean(i.Title), "Link": i.Link})
+			}
+			view["Items"] = items
 			if m.Note.Key != "" {
 				view["Note"] = template.HTML(m.Note.html(m.Language))
 			}
@@ -132,6 +161,10 @@ func (s *Sender) build(m Message, now time.Time) ([]byte, error) {
 	if m.Thread != "" {
 		header("In-Reply-To", "<"+m.Thread+"@"+s.host+">")
 		header("References", "<"+m.Thread+"@"+s.host+">")
+	}
+	if m.Stop != "" {
+		header("List-Unsubscribe", "<"+m.Stop+">")
+		header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 	}
 	header("Auto-Submitted", "auto-generated")
 	header("MIME-Version", "1.0")

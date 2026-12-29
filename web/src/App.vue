@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { api } from './api/client'
 import NavLinks from './app/NavLinks.vue'
+import NewsBell from './notifications/NewsBell.vue'
 import PageTree from './pages/PageTree.vue'
 import { hasUnsaved } from './app/unsaved'
 import { collator, languages, type Locale } from './i18n'
@@ -36,6 +38,18 @@ const skip = () => document.getElementById('main')?.focus()
 watch([() => route.meta.title, language], ([title]) => {
   document.title = title ? `${t(title)} · Sophidora` : 'Sophidora'
 }, { immediate: true, flush: 'post' })
+
+// Emails are in the language that someone last chose here.
+watch([() => session.user?.id, language], ([person, code]) => {
+  if (!person) return
+  const told = `${person} ${code}`
+  try {
+    if (localStorage.getItem('sophidora.told') === told) return
+  } catch {
+    // Storage can be blocked. Then the server hears it again.
+  }
+  void api.PUT('/api/sophidora/1/notification-settings', { body: { language: code } }).then(({ data }) => data && localStorage.setItem('sophidora.told', told)).catch(() => undefined)
+}, { immediate: true })
 
 // When the session ends, ask to sign in and then come back here.
 watch(() => session.status, (status) => {
@@ -80,7 +94,9 @@ router.afterEach(async (to, from, failure) => {
       <div class="ms-auto flex items-center gap-1">
         <ChoiceMenu v-model="theme.theme" icon="theme" :label="t('theme.label')" :options="themeOptions" />
         <ChoiceMenu v-model="language" icon="globe" :label="t('language.label')" :options="languageOptions" />
-        <IconButton v-if="signedIn" to="/search" icon="search" :label="t('search.title')" />
+        <!-- There isn't enough space on phones. The menu has it, too. -->
+        <IconButton v-if="signedIn" class="max-sm:hidden" to="/search" icon="search" :label="t('search.title')" />
+        <NewsBell v-if="signedIn" :key="session.user?.id" />
         <IconButton v-if="signedIn" to="/account" icon="account" :label="t('account.title')" />
       </div>
     </header>

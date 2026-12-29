@@ -223,6 +223,30 @@ func (e InlineCommentResolutionStatus) Valid() bool {
 	}
 }
 
+// Defines values for NotificationKind.
+const (
+	Commented NotificationKind = "commented"
+	Created   NotificationKind = "created"
+	Edited    NotificationKind = "edited"
+	Mentioned NotificationKind = "mentioned"
+)
+
+// Valid indicates whether the value is a known member of the NotificationKind enum.
+func (e NotificationKind) Valid() bool {
+	switch e {
+	case Commented:
+		return true
+	case Created:
+		return true
+	case Edited:
+		return true
+	case Mentioned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageParentType.
 const (
 	PageParentTypePage PageParentType = "page"
@@ -1592,6 +1616,46 @@ type NewToken struct {
 	Token string `json:"token"`
 }
 
+// Notification defines model for Notification.
+type Notification struct {
+	ActorName string `json:"actorName"`
+
+	// CommentId A number, written as text.
+	CommentId *Id       `json:"commentId,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id A number, written as text.
+	Id   Id               `json:"id"`
+	Kind NotificationKind `json:"kind"`
+
+	// PageId A number, written as text.
+	PageId    Id     `json:"pageId"`
+	Read      bool   `json:"read"`
+	SpaceName string `json:"spaceName"`
+	Title     string `json:"title"`
+}
+
+// NotificationKind defines model for Notification.Kind.
+type NotificationKind string
+
+// NotificationSettings defines model for NotificationSettings.
+type NotificationSettings struct {
+	// Available Whether the server can send email.
+	Available bool `json:"available"`
+
+	// Email Whether the person wants emails.
+	Email bool `json:"email"`
+
+	// Language What emails are written in.
+	Language *string `json:"language"`
+}
+
+// Notifications defines model for Notifications.
+type Notifications struct {
+	UnderscoreLinks ListLinks      `json:"_links"`
+	Results         []Notification `json:"results"`
+}
+
 // Page defines model for Page.
 type Page struct {
 	UnderscoreLinks WebLinks `json:"_links"`
@@ -2066,6 +2130,12 @@ type TreeItem struct {
 	Title string `json:"title"`
 }
 
+// UnreadCount defines model for UnreadCount.
+type UnreadCount struct {
+	// Unread 100 also stands for more.
+	Unread int `json:"unread"`
+}
+
 // Upload defines model for Upload.
 type Upload struct {
 	Comment *string `json:"comment,omitempty"`
@@ -2108,6 +2178,11 @@ type VersionWrite struct {
 
 	// Number One more than the version it was made from.
 	Number int `json:"number"`
+}
+
+// Watch defines model for Watch.
+type Watch struct {
+	Watching bool `json:"watching"`
 }
 
 // WebLinks defines model for WebLinks.
@@ -2161,6 +2236,30 @@ type GetImportedPeopleParams struct {
 	Query  *string `form:"query,omitempty" json:"query,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// SetNotificationSettingsJSONBody defines body for SetNotificationSettings for application/json ContentType.
+type SetNotificationSettingsJSONBody struct {
+	Email    *bool   `json:"email,omitempty"`
+	Language *string `json:"language,omitempty"`
+}
+
+// GetNotificationsParams defines parameters for GetNotifications.
+type GetNotificationsParams struct {
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// Cursor From `next` in the answer before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ReadNotificationsJSONBody defines body for ReadNotifications for application/json ContentType.
+type ReadNotificationsJSONBody struct {
+	// PageId A number, written as text.
+	PageId *Id `json:"pageId,omitempty"`
+
+	// Through A number, written as text.
+	Through *Id `json:"through,omitempty"`
 }
 
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
@@ -2553,6 +2652,12 @@ type RenameGroupJSONRequestBody = GroupName
 // MatchImportedPersonJSONRequestBody defines body for MatchImportedPerson for application/json ContentType.
 type MatchImportedPersonJSONRequestBody = PersonMatch
 
+// SetNotificationSettingsJSONRequestBody defines body for SetNotificationSettings for application/json ContentType.
+type SetNotificationSettingsJSONRequestBody SetNotificationSettingsJSONBody
+
+// ReadNotificationsJSONRequestBody defines body for ReadNotifications for application/json ContentType.
+type ReadNotificationsJSONRequestBody ReadNotificationsJSONBody
+
 // UploadAttachmentMultipartRequestBody defines body for UploadAttachment for multipart/form-data ContentType.
 type UploadAttachmentMultipartRequestBody = Upload
 
@@ -2574,6 +2679,9 @@ type MovePageJSONRequestBody = PageMove
 // SetPageRestrictionsJSONRequestBody defines body for SetPageRestrictions for application/json ContentType.
 type SetPageRestrictionsJSONRequestBody = PageRestrictionsUpdate
 
+// SetPageWatchJSONRequestBody defines body for SetPageWatch for application/json ContentType.
+type SetPageWatchJSONRequestBody = Watch
+
 // SignInJSONRequestBody defines body for SignIn for application/json ContentType.
 type SignInJSONRequestBody = Credentials
 
@@ -2582,6 +2690,9 @@ type UpdateSpaceJSONRequestBody = SpaceUpdate
 
 // SetSpacePermissionJSONRequestBody defines body for SetSpacePermission for application/json ContentType.
 type SetSpacePermissionJSONRequestBody = SpacePermissionUpdate
+
+// SetSpaceWatchJSONRequestBody defines body for SetSpaceWatch for application/json ContentType.
+type SetSpaceWatchJSONRequestBody = Watch
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

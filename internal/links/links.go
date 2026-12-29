@@ -209,6 +209,54 @@ func Fill(ctx context.Context, db querier, person string, page int64, document [
 	return json.Marshal(doc)
 }
 
+// Mentioned are the accounts that a document mentions and the one before didn't.
+// Either can be empty.
+func Mentioned(ctx context.Context, db querier, document, before []byte) ([]string, error) {
+	accounts, keys := map[string]bool{}, map[string]bool{}
+	read := func(document []byte, there bool) error {
+		if !storageformat.MayHaveLinks(document) {
+			return nil
+		}
+		doc := new(storageformat.Node)
+		if err := json.Unmarshal(document, doc); err != nil {
+			return err
+		}
+		for l := range storageformat.Links(doc) {
+			switch {
+			case accountID.MatchString(l.Account):
+				accounts[strings.ReplaceAll(l.Account, "-", "")] = there
+			case l.UserKey != "" && !strings.ContainsRune(l.UserKey, 0):
+				keys[l.UserKey] = there
+			}
+		}
+		return nil
+	}
+	if err := read(document, true); err != nil {
+		return nil, err
+	}
+	if err := read(before, false); err != nil {
+		return nil, err
+	}
+	pick := func(all map[string]bool) []string {
+		out := []string{}
+		for id, there := range all {
+			if there {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	ids, by := pick(accounts), pick(keys)
+	if len(ids)+len(by) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Query(ctx, "SELECT id::text FROM users WHERE id = ANY($1::text[]::uuid[]) UNION SELECT user_id::text FROM imported_people WHERE source_key = ANY($2)", ids, by)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // Service answers the operations on links.
 type Service struct {
 	DB *pgxpool.Pool

@@ -13,6 +13,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
 	"github.com/occupysaas/sophidora/internal/links"
+	"github.com/occupysaas/sophidora/internal/notifications"
 )
 
 // gap is the distance between neighbours. Twenty moves to the same spot fit in
@@ -346,6 +347,10 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 			if copies[o.ID], err = duplicate(r.Context(), tx, o.ID, &to, free, u.ID); err != nil {
 				return err
 			}
+		}
+		// One is enough for all of them.
+		if err := notifications.Copied(r.Context(), tx, u.ID, id); err != nil {
+			return err
 		}
 		made, err = find(r.Context(), tx, u.ID, id, false, "")
 		return err

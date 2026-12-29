@@ -14,7 +14,8 @@ for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'light']]
     await expect.poll(async () => (await (await page.request.get(`/api/sophidora/1/search?query=${word}`)).json()).results.length, { timeout: 20_000 }).toBe(3)
 
     await open(page, '/', locale, theme)
-    await page.locator('header a[href="/search"]').click()
+    if (test.info().project.name === 'phone') await page.locator('header button').first().click()
+    await page.locator('a[href="/search"]:visible').first().click()
     const box = page.locator('main input[type=search]')
     await expect(box).toBeFocused()
     await box.press('Enter')

@@ -20,6 +20,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
 	"github.com/occupysaas/sophidora/internal/links"
+	"github.com/occupysaas/sophidora/internal/notifications"
 	"github.com/occupysaas/sophidora/internal/pages"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
@@ -389,7 +390,10 @@ func (s *Service) add(ctx context.Context, person string, n written) (id int64, 
 		err := tx.QueryRow(ctx, `INSERT INTO comments (page_id, parent_id, root_id, inline, author_id, document, selection, marker)
 			VALUES ($1, $2, $3, $4, $5, $6::text::jsonb, $7, CASE WHEN $8 THEN gen_random_uuid()::text END) RETURNING id, marker`,
 			n.page, n.parent, root, n.inline, person, document, selection, marks).Scan(&id, &marker)
-		if err != nil || !marks {
+		if err != nil {
+			return err
+		}
+		if err := notifications.Commented(ctx, tx, person, n.page, id, []byte(document)); err != nil || !marks {
 			return err
 		}
 		done, err := changeDocument(ctx, tx, n.page, func(doc *storageformat.Node) bool {
@@ -495,7 +499,10 @@ func rewrite(ctx context.Context, tx pgx.Tx, u auth.User, c comment, doc *storag
 		return err
 	}
 	_, err = tx.Exec(ctx, "UPDATE comments SET document = $2::text::jsonb, message = $3, version = version + 1, modified_at = now() WHERE id = $1", c.id, document, message)
-	return err
+	if err != nil {
+		return err
+	}
+	return notifications.CommentEdited(ctx, tx, u.ID, c.page, c.id, []byte(document), c.document)
 }
 
 // resolve sets the state of a thread. Nothing changes if it has that already.

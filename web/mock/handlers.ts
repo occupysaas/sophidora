@@ -76,6 +76,11 @@ function freeGroupName(state: State, name: string, except?: string) {
   if (state.groups.some((g) => g.id !== except && g.name.toLowerCase() === name.trim().toLowerCase())) throw invalid('name', 'Another group has this name.')
   return name.trim()
 }
+function watch(state: State, id: string, watching: boolean) {
+  state.watched = state.watched.filter((w) => w !== id)
+  if (watching) state.watched.push(id)
+  return { watching }
+}
 const latest = <T>(versions: T[]) => versions[versions.length - 1]!
 const versionIn = (page: MockPage, number: string) => page.versions.find((v) => v.number === Number(number)) ?? fail()
 const childrenOf = (state: State, spaceId: string, parentId: string | null) => state.pages.filter((p) => p.spaceId === spaceId && p.parentId === parentId && p.status === 'current')
@@ -249,6 +254,25 @@ export const handlers: Handlers = {
     results: state.people.filter((u) => body.accountIds.includes(u.id)).map((u) => ({ accountId: u.id, displayName: u.name, publicName: u.name, email: u.email, accountStatus: 'active', accountType: 'atlassian' })),
     _links: { base: origin },
   }),
+  getNotifications: (c) => part(c, '/api/sophidora/1/notifications', c.state.notifications.filter((n) => !n.read || c.query.get('unread') !== 'true').map(({ actorId, ...n }) => {
+    const page = pageIn(c.state, n.pageId)
+    return { ...n, title: latest(page.versions).title, spaceName: spaceIn(c.state, page.spaceId).name, actorName: c.state.people.find((u) => u.id === actorId)!.name }
+  })),
+  countNotifications: ({ state }) => ({ unread: state.notifications.filter((n) => !n.read).length }),
+  readNotifications: ({ state, body }) => {
+    if (!body.pageId === !body.through) throw invalid('pageId', 'Send either this or through.')
+    for (const n of state.notifications) if (body.pageId ? n.pageId === body.pageId : Number(n.id) <= Number(body.through)) n.read = true
+  },
+  getNotificationSettings: ({ state }) => state.settings,
+  setNotificationSettings: ({ state, body }) => Object.assign(state.settings, body),
+  stopEmails: ({ state, params }) => {
+    if (params.token !== 'stop') throw notFound()
+    state.settings.email = false
+  },
+  getPageWatch: ({ state, params }) => ({ watching: state.watched.includes(pageIn(state, params.id).id) }),
+  setPageWatch: ({ state, params, body }) => watch(state, pageIn(state, params.id).id, body.watching),
+  getSpaceWatch: ({ state, params }) => ({ watching: state.watched.includes(spaceIn(state, params.id).id) }),
+  setSpaceWatch: ({ state, params, body }) => watch(state, spaceIn(state, params.id).id, body.watching),
   findPages: ({ state, query }) => {
     const text = (query.get('query') ?? '').toLowerCase()
     const all = state.pages.map((p) => ({ p, title: latest(p.versions).title })).filter(({ p, title }) => p.status === 'current' && title.toLowerCase().includes(text))
