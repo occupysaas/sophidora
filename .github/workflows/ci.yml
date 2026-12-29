@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # release.yml runs all of it for the tagged commit.
+  # release.yml runs all of it for the commit to release.
   workflow_call:
 
 permissions: {}
