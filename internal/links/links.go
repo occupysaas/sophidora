@@ -84,7 +84,7 @@ func Index(ctx context.Context, tx querier, page int64) error {
 	_, err = tx.Exec(ctx, `INSERT INTO page_links AS l (page_id, space_key, title, target_id, version)
 		SELECT $1, k.space, k.title, coalesce(p.id, same.id), $2 FROM unnest($3::text[], $4::text[]) k(space, title)
 			LEFT JOIN spaces s ON s.key = k.space LEFT JOIN pages p ON p.space_id = s.id AND p.title = k.title AND p.status = 'current'
-			LEFT JOIN pages same ON k.space = '`+byID+`' AND same.id::text = k.title
+			LEFT JOIN pages same ON same.id = CASE k.space WHEN '`+byID+`' THEN k.title::bigint END
 		ON CONFLICT (page_id, space_key, title) DO UPDATE SET target_id = coalesce(excluded.target_id, l.target_id), version = excluded.version`, page, version, spaces, titles)
 	if err != nil {
 		return err
