@@ -40,6 +40,7 @@ type Service struct {
 // Routes adds the operations. Everyone who is signed in can read and change
 // every page. A1 and A2 add permissions.
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
+	s.historyRoutes(mux, accounts)
 	mux.HandleFunc("GET /wiki/api/v2/pages", accounts.Require(s.list))
 	mux.HandleFunc("GET /wiki/api/v2/spaces/{id}/pages", accounts.Require(s.listInSpace))
 	mux.HandleFunc("POST /wiki/api/v2/pages", accounts.Require(s.create))
@@ -120,6 +121,14 @@ func find(ctx context.Context, db querier, id int64, document bool, lock string)
 	return p, err
 }
 
+func findVersion(ctx context.Context, db querier, id int64, number int, document bool) (*page, error) {
+	p, err := scan(db.QueryRow(ctx, picked(document)+from+"$2 WHERE p.id = $1", id, number), document)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errVersion
+	}
+	return p, err
+}
+
 func text(id int64) string { return strconv.FormatInt(id, 10) }
 
 func textOf(id *int64) *string {
@@ -143,11 +152,10 @@ func (s *Service) show(r *http.Request, p *page) (api.Page, error) {
 		out.ParentType = &kind
 	}
 	if p.document != nil {
-		var doc storageformat.Node
-		if err := json.Unmarshal(p.document, &doc); err != nil {
+		var err error
+		if out.Body.Storage, err = inStorage(p.document); err != nil {
 			return out, err
 		}
-		out.Body.Storage = &api.BodyValue{Representation: "storage", Value: storageformat.ToStorage(&doc)}
 	}
 	return out, nil
 }
@@ -173,9 +181,11 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error
 	if err := q.Err(); err != nil {
 		return err
 	}
-	p, err := scan(s.DB.QueryRow(r.Context(), picked(body)+from+"CASE WHEN $2 = 0 THEN p.version ELSE $2 END WHERE p.id = $1", id, number), body)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return errMissing
+	var p *page
+	if number == 0 {
+		p, err = find(r.Context(), s.DB, id, body, "")
+	} else {
+		p, err = findVersion(r.Context(), s.DB, id, number, body)
 	}
 	if err != nil {
 		return err
@@ -446,6 +456,11 @@ func AddHome(ctx context.Context, tx pgx.Tx, space int64, title, user string) er
 
 // publish adds a version to a locked page. Without a document it keeps the one it has.
 func publish(ctx context.Context, tx pgx.Tx, p *page, title string, doc *storageformat.Node, message, user string) error {
+	return publishFrom(ctx, tx, p, p.latest, title, doc, message, user)
+}
+
+// publishFrom is publish with the document of version number, if there is no other.
+func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title string, doc *storageformat.Node, message, user string) error {
 	var document *string
 	if doc != nil {
 		data, err := json.Marshal(doc)
@@ -456,8 +471,8 @@ func publish(ctx context.Context, tx pgx.Tx, p *page, title string, doc *storage
 		document = &text
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id, message)
-		SELECT $1, $2::integer + 1, $3, coalesce($4::text::jsonb, document), $5, $6 FROM page_versions WHERE page_id = $1 AND number = $2`,
-		p.id, p.latest, title, document, user, message)
+		SELECT $1, $2::integer + 1, $3, coalesce($4::text::jsonb, document), $5, $6 FROM page_versions WHERE page_id = $1 AND number = $7`,
+		p.id, p.latest, title, document, user, message, number)
 	if err != nil {
 		return err
 	}
@@ -636,23 +651,9 @@ type document struct {
 	CanEdit  bool            `json:"canEdit"`
 }
 
-func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, id int64) error {
-	p, err := find(r.Context(), s.DB, id, true, "")
-	if err != nil {
-		return err
-	}
-	// An empty document is stored without content, but editors need the list.
-	var doc struct {
-		Type    string            `json:"type"`
-		Content []json.RawMessage `json:"content"`
-	}
-	if err := json.Unmarshal(p.document, &doc); err != nil {
-		return err
-	}
-	if doc.Content == nil {
-		doc.Content = []json.RawMessage{}
-	}
-	data, err := json.Marshal(doc)
+// answerDocument sends a page that was read with its document.
+func answerDocument(w http.ResponseWriter, p *page) error {
+	data, err := withContent(p.document)
 	if err != nil {
 		return err
 	}
@@ -660,12 +661,44 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, id int6
 	return nil
 }
 
+func (s *Service) answerNewest(w http.ResponseWriter, r *http.Request, id int64) error {
+	p, err := find(r.Context(), s.DB, id, true, "")
+	if err != nil {
+		return err
+	}
+	return answerDocument(w, p)
+}
+
+// withContent adds the list of parts to an empty document. It is stored without
+// one, but editors need it.
+func withContent(document []byte) (json.RawMessage, error) {
+	var doc struct {
+		Type    string            `json:"type"`
+		Content []json.RawMessage `json:"content"`
+	}
+	if err := json.Unmarshal(document, &doc); err != nil {
+		return nil, err
+	}
+	if doc.Content == nil {
+		doc.Content = []json.RawMessage{}
+	}
+	return json.Marshal(doc)
+}
+
+func checkDocument(doc *storageformat.Node, problems map[string]string) {
+	if err := storageformat.Check(doc); err != nil {
+		problems["document"] = "The document can't be stored: " + err.Error() + "."
+	} else if len(storageformat.ToStorage(doc)) > maxStorage {
+		problems["document"] = "A page can have at most 5 MB."
+	}
+}
+
 func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, _ auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
 	}
-	return s.answerDocument(w, r, id)
+	return s.answerNewest(w, r, id)
 }
 
 func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -680,11 +713,7 @@ func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.Us
 	}
 	problems := map[string]string{}
 	title, message := checkTitle(body.Title, problems), checkMessage(body.Message, problems)
-	if err := storageformat.Check(body.Document); err != nil {
-		problems["document"] = "The document can't be stored: " + err.Error() + "."
-	} else if len(storageformat.ToStorage(body.Document)) > maxStorage {
-		problems["document"] = "A page can have at most 5 MB."
-	}
+	checkDocument(body.Document, problems)
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
@@ -695,10 +724,14 @@ func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.Us
 		if body.BasedOn != p.latest {
 			return errOld
 		}
+		// What they were writing is published now.
+		if _, err := tx.Exec(r.Context(), "DELETE FROM page_drafts WHERE page_id = $1 AND user_id = $2", p.id, u.ID); err != nil {
+			return err
+		}
 		return publish(r.Context(), tx, p, title, body.Document, message, u.ID)
 	})
 	if err != nil {
 		return err
 	}
-	return s.answerDocument(w, r, p.id)
+	return s.answerNewest(w, r, p.id)
 }

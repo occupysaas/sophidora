@@ -1149,7 +1149,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "Refused if true, until there are drafts (P3)."
+            "description": "Refused if true so far."
           },
           {
             "name": "version",
@@ -1330,7 +1330,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "Refused if true, until there are drafts (P3)."
+            "description": "Refused if true so far."
           }
         ],
         "responses": {
@@ -1627,7 +1627,6 @@
       "get": {
         "operationId": "getPageVersions",
         "summary": "List the versions of a page",
-        "x-planned": "P3",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-version/",
         "parameters": [
           {
@@ -1736,7 +1735,6 @@
       "get": {
         "operationId": "getPageVersion",
         "summary": "Get the details of a version",
-        "x-planned": "P3",
         "x-source": "https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-version/",
         "parameters": [
           {
@@ -3653,7 +3651,6 @@
       "get": {
         "operationId": "getDraft",
         "summary": "Get one's own draft",
-        "x-planned": "P3",
         "parameters": [
           {
             "name": "id",
@@ -3710,7 +3707,6 @@
       "put": {
         "operationId": "saveDraft",
         "summary": "Save one's own draft",
-        "x-planned": "P3",
         "parameters": [
           {
             "name": "id",
@@ -3797,7 +3793,6 @@
       "delete": {
         "operationId": "deleteDraft",
         "summary": "Throw away one's own draft",
-        "x-planned": "P3",
         "parameters": [
           {
             "name": "id",
@@ -3859,7 +3854,6 @@
       "get": {
         "operationId": "getVersionDocument",
         "summary": "Get an earlier version, to show or compare it",
-        "x-planned": "P3",
         "parameters": [
           {
             "name": "id",
@@ -3927,7 +3921,6 @@
       "post": {
         "operationId": "restoreVersion",
         "summary": "Publish an earlier version again",
-        "x-planned": "P3",
         "parameters": [
           {
             "name": "id",
@@ -4971,7 +4964,7 @@
               "draft"
             ],
             "default": "current",
-            "description": "Drafts are refused until P3."
+            "description": "Pages that were never published are refused so far."
           },
           "title": {
             "type": "string",
@@ -5007,7 +5000,7 @@
               "current",
               "draft"
             ],
-            "description": "Drafts are refused until P3."
+            "description": "Pages that were never published are refused so far."
           },
           "title": {
             "type": "string",
@@ -5045,7 +5038,7 @@
               "current",
               "draft"
             ],
-            "description": "Drafts are refused until P3."
+            "description": "Pages that were never published are refused so far."
           },
           "title": {
             "type": "string",

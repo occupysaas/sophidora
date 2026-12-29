@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { nameOf } from '../app/people'
+import HistoryDialog from '../history/HistoryDialog.vue'
 import { useTreeStore } from '../stores/tree'
 import AppButton from '../ui/AppButton.vue'
 import ChoiceMenu from '../ui/ChoiceMenu.vue'
@@ -29,6 +30,7 @@ const asking = ref<'create' | 'copy' | 'rename'>('create')
 const titleOpen = ref(false)
 const moving = ref(false)
 const deleting = ref(false)
+const history = ref(false)
 
 let latest = 0
 async function load() {
@@ -82,13 +84,18 @@ watch([page, locale], () => {
 const changedOn = computed(() => page.value && new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(page.value.version.createdAt)))
 const isHome = computed(() => space.value?.homepageId === page.value?.id)
 const actions = computed(() => [
+  { value: 'history' as const, label: t('history.title') },
+  ...(document_.value?.canEdit ? changes.value : []),
+])
+const changes = computed(() => [
   { value: 'rename' as const, label: t('page.rename') },
   { value: 'move' as const, label: t('page.move') },
   { value: 'copy' as const, label: t('page.copy') },
   ...(isHome.value ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
 ])
-function ask(action: 'create' | 'rename' | 'move' | 'copy' | 'delete') {
-  if (action === 'move') moving.value = true
+function ask(action: 'history' | 'create' | 'rename' | 'move' | 'copy' | 'delete') {
+  if (action === 'history') history.value = true
+  else if (action === 'move') moving.value = true
   else if (action === 'delete') deleting.value = true
   else {
     asking.value = action
@@ -118,8 +125,8 @@ function deleted() {
     </ol>
   </nav>
   <PageHeader :title="state === 'done' ? page!.title : t(state === 'missing' ? 'notFound.title' : 'page.page')" :plain="state === 'done'">
-    <template v-if="state === 'done' && document_!.canEdit">
-      <AppButton @click="ask('create')">{{ t('page.create') }}</AppButton>
+    <template v-if="state === 'done'">
+      <AppButton v-if="document_!.canEdit" @click="ask('create')">{{ t('page.create') }}</AppButton>
       <ChoiceMenu icon="more" :label="t('page.more')" :options="actions" @choose="ask" />
     </template>
   </PageHeader>
@@ -133,6 +140,7 @@ function deleted() {
     <EmptyState v-else :title="t('page.empty')" />
     <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
     <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />
+    <HistoryDialog v-model:open="history" :page="page!" :can-edit="document_!.canEdit" @restored="moved" />
     <DeleteDialog v-model:open="deleting" :page="page!" @deleted="deleted" />
   </article>
 </template>

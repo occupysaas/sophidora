@@ -1235,14 +1235,14 @@ type PageCreate struct {
 	// SpaceId A number, written as text.
 	SpaceId Id `json:"spaceId"`
 
-	// Status Drafts are refused until P3.
+	// Status Pages that were never published are refused so far.
 	Status *PageCreateStatus `json:"status,omitempty"`
 
 	// Title Needed unless it is a draft.
 	Title *string `json:"title,omitempty"`
 }
 
-// PageCreateStatus Drafts are refused until P3.
+// PageCreateStatus Pages that were never published are refused so far.
 type PageCreateStatus string
 
 // PageDocument defines model for PageDocument.
@@ -1283,12 +1283,12 @@ type PageStatus string
 
 // PageTitle defines model for PageTitle.
 type PageTitle struct {
-	// Status Drafts are refused until P3.
+	// Status Pages that were never published are refused so far.
 	Status PageTitleStatus `json:"status"`
 	Title  string          `json:"title"`
 }
 
-// PageTitleStatus Drafts are refused until P3.
+// PageTitleStatus Pages that were never published are refused so far.
 type PageTitleStatus string
 
 // PageUpdate defines model for PageUpdate.
@@ -1306,13 +1306,13 @@ type PageUpdate struct {
 	// SpaceId Only the space that it is in.
 	SpaceId *Id `json:"spaceId,omitempty"`
 
-	// Status Drafts are refused until P3.
+	// Status Pages that were never published are refused so far.
 	Status  PageUpdateStatus `json:"status"`
 	Title   string           `json:"title"`
 	Version VersionWrite     `json:"version"`
 }
 
-// PageUpdateStatus Drafts are refused until P3.
+// PageUpdateStatus Pages that were never published are refused so far.
 type PageUpdateStatus string
 
 // PageVersion defines model for PageVersion.
@@ -1723,7 +1723,7 @@ type DeletePageParams struct {
 	// Purge Delete a page in the trash for good.
 	Purge *bool `form:"purge,omitempty" json:"purge,omitempty"`
 
-	// Draft Refused if true, until there are drafts (P3).
+	// Draft Refused if true so far.
 	Draft *bool `form:"draft,omitempty" json:"draft,omitempty"`
 }
 
@@ -1732,7 +1732,7 @@ type GetPageParams struct {
 	// BodyFormat Other formats get 400.
 	BodyFormat *GetPageParamsBodyFormat `form:"body-format,omitempty" json:"body-format,omitempty"`
 
-	// GetDraft Refused if true, until there are drafts (P3).
+	// GetDraft Refused if true so far.
 	GetDraft *bool `form:"get-draft,omitempty" json:"get-draft,omitempty"`
 
 	// Version An earlier version.

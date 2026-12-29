@@ -342,7 +342,9 @@ export const handlers: Handlers = {
   restoreVersion: ({ state, params }) => {
     const p = pageIn(state, params.id)
     const v = versionIn(p, params.number!)
-    publish(state, p, v.title, v.doc, `Version ${v.number}`)
+    if (v === latest(p.versions)) return document(p)
+    const taken = state.pages.some((o) => o !== p && o.spaceId === p.spaceId && o.status === 'current' && latest(o.versions).title === v.title)
+    publish(state, p, taken ? latest(p.versions).title : v.title, v.doc, `Restored version ${v.number}`)
     return document(p)
   },
   getDraft: ({ state, params }) => pageIn(state, params.id).draft ?? fail(),
