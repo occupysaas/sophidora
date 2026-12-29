@@ -18,3 +18,8 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 12 | 2026-12-28 | P1 | New space keys have letters and digits only. Imported ones can have other characters. Capitals don't tell two keys apart. | The public documentation says the first and opens keys in either case. Personal spaces have usernames as keys. [Design](../superpowers/specs/2026-12-28-p1-spaces-design.md) |
 | 13 | 2026-12-28 | P1 | A request for a private space, or with a field we don't know, gets 400. | Leaving it out could show a space to people who shouldn't see it. |
 | 14 | 2026-12-28 | P1 | `users-bulk` leaves out ids that nobody has, and shows other people's email addresses only to administrators. | The reference doesn't say the first. Addresses are personal. |
+| 15 | 2026-12-28 | P2 | Pages are ordered by a number with wide gaps. | A move writes one row. [Design](../superpowers/specs/2026-12-28-p2-pages-tree-design.md) |
+| 16 | 2026-12-28 | P2 | Titles are unique among the current pages of a space, and capitals count. | Links in storage format name a page by space and title. An import must not fail on two titles that differ in capitals. |
+| 17 | 2026-12-28 | P2 | Children of a deleted page move up. A home page can't be deleted. | The public documentation says the first. Every space needs somewhere for new pages to go. |
+| 18 | 2026-12-28 | P2 | Renaming makes a new version. | The reference doesn't say. The history then shows who renamed it. |
+| 19 | 2026-12-28 | P2 | A list of pages with their text can have fewer pages than `limit`. | Up to 250 long pages wouldn't fit in memory. Programs follow `next` anyway. |

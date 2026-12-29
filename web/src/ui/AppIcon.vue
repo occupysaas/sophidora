@@ -13,11 +13,12 @@ const paths = {
   check: 'M4 13l5 5L20 6',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   arrow: 'M4 12h16M14 6l6 6-6 6',
+  chevron: 'M9 5l7 7-7 7',
   search: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5',
 }
 export type IconName = keyof typeof paths
 // These point along the line of text, so they turn around in Hebrew.
-const mirrored = new Set<IconName>(['arrow'])
+const mirrored = new Set<IconName>(['arrow', 'chevron'])
 defineProps<{ name: IconName }>()
 </script>
 

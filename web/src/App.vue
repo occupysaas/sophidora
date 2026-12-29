@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import NavLinks from './app/NavLinks.vue'
+import PageTree from './pages/PageTree.vue'
 import { hasUnsaved } from './app/unsaved'
 import { collator, languages, type Locale } from './i18n'
 import { useLocaleStore } from './stores/locale'
@@ -28,6 +29,8 @@ const languageOptions = computed(() => languages.map((l) => ({ value: l.code, la
 const themeNames = { system: 'theme.system', light: 'theme.light', dark: 'theme.dark' }
 const themeOptions = computed(() => themes.map((value) => ({ value, label: t(themeNames[value]) })))
 const menuOpen = ref(false)
+// The tree stays while the next page of the space loads.
+const inSpace = computed(() => /^\/(spaces|pages)\/./.test(route.path))
 const skip = () => document.getElementById('main')?.focus()
 
 watch([() => route.meta.title, language], ([title]) => {
@@ -81,13 +84,13 @@ router.afterEach(async (to, from, failure) => {
     </header>
     <p v-if="locale.failed" role="alert" class="p-4 font-bold text-accent">{{ t('language.failed') }}</p>
     <div class="flex grow">
-      <nav v-if="signedIn" :aria-label="t('nav.label')" class="hidden w-60 shrink-0 border-e-4 border-rule py-4 lg:block"><NavLinks /></nav>
+      <nav v-if="signedIn" :aria-label="t('nav.label')" class="hidden w-72 shrink-0 border-e-4 border-rule py-4 lg:block"><NavLinks /><PageTree v-if="inSpace" /></nav>
       <main id="main" tabindex="-1" class="min-w-0 grow px-4 py-6 outline-none sm:px-8">
         <EmptyState v-if="session.status === 'failed' && !route.meta.public" :title="t('error.title')" :text="t('error.text')"><AppButton @click="reload">{{ t('error.retry') }}</AppButton></EmptyState>
         <RouterView v-else />
       </main>
     </div>
-    <AppDialog v-model:open="menuOpen" side :title="t('nav.label')"><nav :aria-label="t('nav.label')"><NavLinks /></nav></AppDialog>
+    <AppDialog v-model:open="menuOpen" side :title="t('nav.label')"><nav :aria-label="t('nav.label')"><NavLinks /><PageTree v-if="inSpace && menuOpen" /></nav></AppDialog>
     <AppDialog v-model:open="leaving" :title="t('dialog.discardQuestion')">
       <p>{{ t('dialog.leaveText') }}</p>
       <template #footer>

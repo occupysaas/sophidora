@@ -275,8 +275,15 @@ export const handlers: Handlers = {
   },
   deletePage: ({ state, params, query }) => {
     const p = pageIn(state, params.id)
-    if (query.get('purge') !== 'true') p.status = 'trashed'
-    else if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
+    if (query.get('purge') !== 'true') {
+      if (state.spaces.some((s) => s.homepageId === p.id)) throw new ApiError(400, 'This is the space’s home page. Choose another one first.')
+      p.status = 'trashed'
+      // Its children go where it was.
+      const children = state.pages.filter((o) => o.parentId === p.id)
+      state.pages = state.pages.filter((o) => !children.includes(o))
+      state.pages.splice(state.pages.indexOf(p), 0, ...children)
+      for (const child of children) child.parentId = p.parentId
+    } else if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
     else state.pages = state.pages.filter((o) => o !== p)
     return undefined
   },
