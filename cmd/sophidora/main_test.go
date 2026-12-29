@@ -1,7 +1,9 @@
 package main
 
 import (
+	"archive/zip"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -121,5 +123,34 @@ func TestAddUser(t *testing.T) {
 				t.Errorf("addUser = %v, want an error about %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestCheckExport(t *testing.T) {
+	t.Setenv("SOPHIDORA_DATABASE_URL", "")
+	path := filepath.Join(t.TempDir(), "export.zip")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := zip.NewWriter(file)
+	w, err := z.Create("entities.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(w, `<hibernate-generic><object class="Space"><id name="id">1</id><property name="key">BIKE</property></object></hibernate-generic>`); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(z.Close(), file.Close()); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := checkExport([]string{"-file", path}, &out); err != nil || !strings.Contains(out.String(), `0  pages in "BIKE" (BIKE)`) {
+		t.Errorf("checkExport = %v, with\n%s", err, out.String())
+	}
+	for want, args := range map[string][]string{"-file": nil, "zip file": {"-file", "main.go"}, "only the options": {path}} {
+		if err := checkExport(args, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("checkExport(%q) = %v, want an error about %s", args, err, want)
+		}
 	}
 }

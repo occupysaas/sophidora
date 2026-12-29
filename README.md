@@ -4,8 +4,8 @@ An open-source team wiki, made to work with programs written for Confluence. It
 is an independent clean-room project, not affiliated with Atlassian: see
 [CLEAN_ROOM.md](CLEAN_ROOM.md).
 
-**Status:** early. You can start it and sign in. There are no spaces or pages
-yet. The [roadmap](docs/paths/README.md) says what comes next.
+**Status:** early. You can write pages in spaces, compare their versions and
+restore them. Files, comments and search are still missing. The [roadmap](docs/paths/README.md) says what comes next.
 
 ## Try it
 
@@ -18,6 +18,13 @@ docker compose run --rm sophidora add-user -email you@example.com -name "Your na
 
 Then open <http://127.0.0.1:8080>. `docker compose run --rm sophidora help` lists
 the settings, including single sign-on and email.
+
+To see what of a Confluence space could move, export it as XML and check the
+file. This changes nothing:
+
+```bash
+docker compose run --rm --no-deps -v ./export.zip:/export.zip:ro sophidora check-export -file /export.zip
+```
 
 ## Develop
 
