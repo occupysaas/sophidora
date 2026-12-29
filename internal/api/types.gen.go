@@ -2611,8 +2611,11 @@ type FindPeopleParams struct {
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
-	// Query Can only be left out with a label.
-	Query   *string `form:"query,omitempty" json:"query,omitempty"`
+	// Query Can only be left out with a label or `cql`.
+	Query *string `form:"query,omitempty" json:"query,omitempty"`
+
+	// Cql A search in the query language, as docs/search-queries.md describes it. Only `archived`, `limit` and `cursor` can be used with it.
+	Cql     *string `form:"cql,omitempty" json:"cql,omitempty"`
 	SpaceId *Id     `form:"spaceId,omitempty" json:"spaceId,omitempty"`
 
 	// AuthorId Who changed it last.

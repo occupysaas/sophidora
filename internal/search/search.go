@@ -185,8 +185,43 @@ type result struct {
 	Excerpt []piece `json:"excerpt"`
 }
 
+// What each search reads. e is a page, or a file on it if there is an a.
+const (
+	columns = `a.id AS file, coalesce(a.title, p.title), p.id AS page, p.title AS page_title, e.body, s.id AS space, s.name,
+		coalesce(a.modified_at, p.modified_at) AS modified, replace(coalesce(f.author_id, v.author_id)::text, '-', ''), p.status = 'archived'`
+	tables = ` FROM search_entries e JOIN pages p ON p.id = e.page_id JOIN spaces s ON s.id = p.space_id
+		JOIN page_versions v ON v.page_id = p.id AND v.number = p.version
+		LEFT JOIN attachments a ON a.id = e.attachment_id LEFT JOIN attachment_versions f ON f.attachment_id = a.id AND f.number = a.version
+		WHERE`
+	// findable needs an argument, whether archived pages count too, and a parenthesis.
+	findable = "(a.id IS NULL OR a.status = 'current') AND (p.status = 'current' OR p.status = 'archived' AND "
+)
+
+// read takes the columns, after others that go to more.
+func read(row pgx.CollectableRow, wanted []string, more ...any) (out result, err error) {
+	var page, space int64
+	var file *int64
+	var body string
+	err = row.Scan(append(more, &file, &out.Title, &page, &out.PageTitle, &body, &space, &out.SpaceName, &out.ModifiedAt, &out.AuthorId, &out.Archived)...)
+	out.PageId, out.SpaceId = fmt.Sprint(page), fmt.Sprint(space)
+	out.Type, out.Id = "page", out.PageId
+	if file != nil {
+		out.Type, out.Id = "attachment", fmt.Sprint(*file)
+	}
+	out.Excerpt = excerpt(body, wanted)
+	return out, err
+}
+
+func (s *Service) answer(w http.ResponseWriter, r *http.Request, results []result, next *string) {
+	base := s.Origin(r)
+	httpapi.JSON(w, http.StatusOK, map[string]any{"results": results, "_links": api.ListLinks{Base: &base, Next: next}})
+}
+
 func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
+	if q.Has("cql") {
+		return s.byQuery(w, r, u)
+	}
 	query := q.Text("query")
 	switch {
 	case strings.TrimSpace(query) == "" && !q.Has("label"):
@@ -228,8 +263,7 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err := q.Err(); err != nil {
 		return err
 	}
-	base := s.Origin(r)
-	links := api.ListLinks{Base: &base}
+	var next *string
 	results := []result{}
 	wanted := terms(query)
 	matching, exact, only := " AND e.words @@ $2::text::tsquery", "", ""
@@ -241,12 +275,7 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 	// Without words, the label is all that counts.
 	if len(wanted) > 0 || label != nil && strings.TrimSpace(query) == "" {
 		rows, err := s.DB.Query(r.Context(), `SELECT * FROM (
-				SELECT e.id, ts_rank(e.words, $2::text::tsquery, 1) + ts_rank(e.words, $11::text::tsquery, 1) AS rank, a.id AS file, coalesce(a.title, p.title), p.id AS page, p.title AS page_title, e.body, s.id AS space, s.name,
-					coalesce(a.modified_at, p.modified_at) AS modified, replace(coalesce(f.author_id, v.author_id)::text, '-', ''), p.status = 'archived'
-				FROM search_entries e JOIN pages p ON p.id = e.page_id JOIN spaces s ON s.id = p.space_id
-				JOIN page_versions v ON v.page_id = p.id AND v.number = p.version
-				LEFT JOIN attachments a ON a.id = e.attachment_id LEFT JOIN attachment_versions f ON f.attachment_id = a.id AND f.number = a.version
-				WHERE`+access.VisiblePage+matching+` AND (p.status = 'current' OR p.status = 'archived' AND $12) AND (a.id IS NULL OR a.status = 'current')
+				SELECT e.id, ts_rank(e.words, $2::text::tsquery, 1) + ts_rank(e.words, $11::text::tsquery, 1) AS rank, `+columns+tables+access.VisiblePage+matching+" AND "+findable+`$12)
 					AND ($3::bigint IS NULL OR p.space_id = $3) AND ($4::uuid IS NULL OR coalesce(f.author_id, v.author_id) = $4)
 					AND ($5::timestamptz IS NULL OR coalesce(a.modified_at, p.modified_at) >= $5) AND ($6::timestamptz IS NULL OR coalesce(a.modified_at, p.modified_at) < $6)
 					AND ($13::text IS NULL OR a.id IS NULL AND EXISTS (SELECT FROM page_labels l WHERE l.page_id = p.id AND l.name = $13))
@@ -264,21 +293,13 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 				more = true
 				return none, nil
 			}
-			var id, page, space int64
+			var id int64
 			var rank float32
-			var file *int64
-			var body string
-			var out result
-			if err := row.Scan(&id, &rank, &file, &out.Title, &page, &out.PageTitle, &body, &space, &out.SpaceName, &out.ModifiedAt, &out.AuthorId, &out.Archived); err != nil {
+			out, err := read(row, wanted, &id, &rank)
+			if err != nil {
 				return none, err
 			}
 			lastRank, lastID = rank, id
-			out.PageId, out.SpaceId = fmt.Sprint(page), fmt.Sprint(space)
-			out.Type, out.Id = "page", out.PageId
-			if file != nil {
-				out.Type, out.Id = "attachment", fmt.Sprint(*file)
-			}
-			out.Excerpt = excerpt(body, wanted)
 			results = append(results, out)
 			return none, nil
 		})
@@ -286,10 +307,10 @@ func (s *Service) search(w http.ResponseWriter, r *http.Request, u auth.User) er
 			return err
 		}
 		if more {
-			next := q.Next(w, r, httpapi.Cursor{Sort: "best", Value: strconv.FormatFloat(float64(lastRank), 'g', -1, 32), ID: lastID})
-			links.Next = &next
+			address := q.Next(w, r, httpapi.Cursor{Sort: "best", Value: strconv.FormatFloat(float64(lastRank), 'g', -1, 32), ID: lastID})
+			next = &address
 		}
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]any{"results": results, "_links": links})
+	s.answer(w, r, results, next)
 	return nil
 }

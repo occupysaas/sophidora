@@ -716,7 +716,10 @@ export const handlers: Handlers = {
     const { state, query } = c
     const words = query.get('query') ?? ''
     const label = query.get('label')?.trim().toLowerCase()
-    if (!words.trim() && !label) throw invalid('query', 'Say what to look for, or a label.')
+    const cql = query.get('cql')
+    // The mock knows no query language: every query finds all pages, but for this one.
+    if (cql?.includes('nothing')) throw invalid('cql', 'Line 1, column 1: there is no field "nothing".')
+    if (!words.trim() && !label && !cql) throw invalid('query', 'Say what to look for, or a label.')
     const excerpt = (text: string) => {
       const at = text.toLowerCase().indexOf(words.toLowerCase())
       if (at < 0) return undefined

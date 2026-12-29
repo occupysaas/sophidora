@@ -4454,7 +4454,17 @@
               "type": "string",
               "maxLength": 500
             },
-            "description": "Can only be left out with a label."
+            "description": "Can only be left out with a label or `cql`."
+          },
+          {
+            "name": "cql",
+            "in": "query",
+            "description": "A search in the query language, as docs/search-queries.md describes it. Only `archived`, `limit` and `cursor` can be used with it.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10000
+            }
           },
           {
             "name": "spaceId",
