@@ -17,6 +17,9 @@ published, with signed proofs that this workflow built them.
 New here: the workflow stops at the start if the environment `production` has no required
 reviewers. Otherwise a tag alone would publish.
 
+Changed later the same day, to be like Servidora and SalesCompel: a push to the branch `release`
+starts it, not the tag. So a commit without a tag can be tried out.
+
 ## Upgrade and backup
 
 `scripts/smoke-upgrade.sh` starts an older version and fills it with people, a group, a hidden space,
