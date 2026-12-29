@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client'
+import { resourceOf } from '../links/links'
 
 type Node = Schemas['DocumentNode']
 type Document = Schemas['Document']
@@ -12,16 +13,25 @@ export type Change = { type: 'same' | 'added' | 'removed'; text: string } | { ty
 
 const single = new Set(['paragraph', 'heading', 'codeBlock', 'rule', 'storage', 'tableRow'])
 
+/** The page, file or person that a link or picture names. */
+function target(node: Node): string {
+  const { name, attrs = {} } = resourceOf(node)
+  if (name === 'ri:user') return `@${String(node.attrs?.toName || '?')}`
+  return attrs['ri:content-title'] || attrs['ri:filename'] || attrs['ri:value'] || attrs['ri:space-key'] || String(node.attrs?.anchor || '')
+}
+
 function words(node: Node): string {
   if (node.text !== undefined) return node.text
   if (node.type === 'hardBreak') return ' '
   const inner = (node.content ?? []).map(words).join(node.type === 'tableRow' ? ' | ' : '')
   if (inner || node.type === 'tableCell' || node.type === 'tableHeader') return inner
   if (['paragraph', 'heading', 'codeBlock', 'tableRow'].includes(node.type)) return ''
+  const named = target(node)
+  if (node.type === 'resourceLink' && named) return named
   // What has no words of its own, such as a picture or a macro.
   const { name, alt, source, body, parameters } = node.attrs ?? {}
   const settings = Array.isArray(parameters) ? parameters.map((p: { name?: string; value?: string; source?: string }) => `${p.name}: ${p.value ?? p.source ?? ''}`) : []
-  return `[${[alt || name || node.type, ...settings, body ?? source].filter(Boolean).join(' ')}]`
+  return `[${[alt || name || named || node.type, ...settings, body ?? source].filter(Boolean).join(' ')}]`
 }
 
 /** A comment on a text is no change of it. Its mark also splits the text in two. */
