@@ -1,0 +1,23 @@
+name: Feature request
+description: Ask for something that is not on the roadmap yet.
+labels: ["feature-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is it on the [list for after 0.1.0](https://github.com/occupysaas/sophidora/issues?q=is%3Aissue%20label%3Aroadmap-vote) already?
+        Then add a 👍 to its issue instead: votes there help set the order.
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you need?
+      description: The feature, macro, program or part of the API, and what you use it for. Leave out private names and pages.
+    validations:
+      required: true
+  - type: textarea
+    id: blocked
+    attributes:
+      label: What does it block?
+      description: For example, "we can't move without it" or "nice to have".
+    validations:
+      required: false

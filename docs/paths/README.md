@@ -4,6 +4,8 @@ This page splits Sophidora into items that several people and their agents can b
 
 **Only the "Needs" column decides the order.** An item can be claimed when everything it needs has merged. GitHub shows the same on each issue as "Blocked by".
 
+What may come after 0.1.0 is in [a list of its own](../after-0.1.0.md), where votes help set the order.
+
 ## Free on day one
 
 - [F1](f1-source-policy.md) Source policy and project rules (maintainer-only)
