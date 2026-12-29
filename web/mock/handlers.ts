@@ -127,8 +127,16 @@ function file(f: MockFile, number = f.versions.length): Schemas['Attachment'] {
   const v = f.versions[number - 1] ?? fail()
   return {
     id: f.id, status: f.status, title: v.name, createdAt: f.versions[0]!.createdAt, pageId: f.pageId, mediaType: v.type, comment: v.comment, fileSize: v.data.length,
-    webuiLink: `/pages/${f.pageId}`, downloadLink: `/api/sophidora/1/attachments/${f.id}/download`, version: { number, authorId: v.authorId, createdAt: v.createdAt, message: '', minorEdit: false },
+    webuiLink: `/pages/${f.pageId}`, downloadLink: `/api/sophidora/1/attachments/${f.id}/download?version=${number}`, version: { number, authorId: v.authorId, createdAt: v.createdAt, message: '', minorEdit: false },
   }
+}
+
+/** The mock has no smaller copies of pictures. */
+function sent(f: MockFile, query: URLSearchParams) {
+  const v = f.versions[Number(query.get('version') ?? f.versions.length) - 1] ?? fail()
+  const picture = v.type.startsWith('image/')
+  if (query.has('size') && !picture) fail()
+  return new Response(v.data, { headers: { 'Content-Type': picture ? v.type : 'application/octet-stream', 'Content-Disposition': `${picture ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(v.name)}` } })
 }
 
 function footer({ query }: Any, c: MockComment): Schemas['FooterComment'] {
@@ -167,12 +175,12 @@ const v2 = '/wiki/api/v2'
 
 export const handlers: Handlers = {
   health: () => ({ status: 'ok' }),
-  getSession: ({ state }) => ({ user: state.user }),
+  getSession: ({ state }) => ({ user: state.user, fileLimit: 100 << 20 }),
   signIn: ({ state, body }) => {
     const user = state.people.find((u) => u.email === body.email.toLowerCase())
     if (!user || body.password === 'wrong') throw new ApiError(401, 'The email address or password is wrong.')
     state.user = user
-    return { user }
+    return { user, fileLimit: 100 << 20 }
   },
   signOut: ({ state }) => {
     state.user = null
@@ -473,10 +481,11 @@ export const handlers: Handlers = {
     f.versions.push({ name: sent.name, type: sent.type || 'application/octet-stream', data, comment: typeof comment === 'string' ? comment : '', authorId: state.user!.id, createdAt: now() })
     return file(f)
   },
-  downloadAttachment: ({ state, params, query }) => {
-    const f = fileIn(state, params.id)
-    const v = f.versions[Number(query.get('version') ?? f.versions.length) - 1] ?? fail()
-    return new Response(v.data, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(v.name)}` } })
+  downloadAttachment: ({ state, params, query }) => sent(fileIn(state, params.id), query),
+  getPageFile: ({ state, params, query }) => sent(state.files.find((f) => f.pageId === params.id && f.status === 'current' && latest(f.versions).name === query.get('name')) ?? fail(), query),
+  getAttachmentVersions: (c) => {
+    const f = fileIn(c.state, c.params.id)
+    return part(c, `/api/sophidora/1/attachments/${f.id}/versions`, f.versions.map((_, i) => file(f, i + 1)).reverse(), 50)
   },
 
   getPageFooterComments: (c) => comments(c, 'footer', footer, `${v2}/pages/${pageIn(c.state, c.params.id).id}/footer-comments`, (o) => o.pageId === c.params.id && !o.parentId),

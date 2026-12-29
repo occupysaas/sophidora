@@ -514,6 +514,42 @@ func (e SpaceStatus) Valid() bool {
 	}
 }
 
+// Defines values for DownloadAttachmentParamsSize.
+const (
+	DownloadAttachmentParamsSizeLarge DownloadAttachmentParamsSize = "large"
+	DownloadAttachmentParamsSizeSmall DownloadAttachmentParamsSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the DownloadAttachmentParamsSize enum.
+func (e DownloadAttachmentParamsSize) Valid() bool {
+	switch e {
+	case DownloadAttachmentParamsSizeLarge:
+		return true
+	case DownloadAttachmentParamsSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetPageFileParamsSize.
+const (
+	GetPageFileParamsSizeLarge GetPageFileParamsSize = "large"
+	GetPageFileParamsSizeSmall GetPageFileParamsSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the GetPageFileParamsSize enum.
+func (e GetPageFileParamsSize) Valid() bool {
+	switch e {
+	case GetPageFileParamsSizeLarge:
+		return true
+	case GetPageFileParamsSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetFooterCommentParamsBodyFormat.
 const (
 	GetFooterCommentParamsBodyFormatStorage GetFooterCommentParamsBodyFormat = "storage"
@@ -1652,7 +1688,9 @@ type SearchResults struct {
 
 // Session defines model for Session.
 type Session struct {
-	User *User `json:"user"`
+	// FileLimit The largest file in bytes that people can add to a page. 0 if they can't.
+	FileLimit int64 `json:"fileLimit"`
+	User      *User `json:"user"`
 }
 
 // SignIn defines model for SignIn.
@@ -1869,6 +1907,18 @@ type WebLinks struct {
 // DownloadAttachmentParams defines parameters for DownloadAttachment.
 type DownloadAttachmentParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
+
+	// Size A smaller copy of a picture, with sides of up to 256 or 1024 pixels. 404 if the file is no picture.
+	Size *DownloadAttachmentParamsSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
+// DownloadAttachmentParamsSize defines parameters for DownloadAttachment.
+type DownloadAttachmentParamsSize string
+
+// GetAttachmentVersionsParams defines parameters for GetAttachmentVersions.
+type GetAttachmentVersionsParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // GetGroupsParams defines parameters for GetGroups.
@@ -1918,6 +1968,20 @@ type StartSingleSignOnParams struct {
 	// Return The page to open afterwards, a path on this site.
 	Return *string `form:"return,omitempty" json:"return,omitempty"`
 }
+
+// GetPageFileParams defines parameters for GetPageFile.
+type GetPageFileParams struct {
+	Name string `form:"name" json:"name"`
+
+	// Size A smaller copy of a picture, with sides of up to 256 or 1024 pixels. 404 if the file is no picture.
+	Size *GetPageFileParamsSize `form:"size,omitempty" json:"size,omitempty"`
+
+	// Fresh Changes nothing in the answer. With another value, a browser asks again for a picture that it has shown already.
+	Fresh *string `form:"fresh,omitempty" json:"fresh,omitempty"`
+}
+
+// GetPageFileParamsSize defines parameters for GetPageFile.
+type GetPageFileParamsSize string
 
 // FindPeopleParams defines parameters for FindPeople.
 type FindPeopleParams struct {

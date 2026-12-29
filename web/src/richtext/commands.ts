@@ -8,6 +8,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { liftTarget } from 'prosemirror-transform'
 import { Decoration, DecorationSet } from 'prosemirror-view'
+import { isPicture } from '../files/files'
 import { isSafeLink, startOf, textDirection } from './doc'
 import { schema, startAt } from './schema'
 
@@ -232,3 +233,15 @@ export const plugins = [
   }),
   keymap(baseKeymap),
 ]
+
+/** Puts a file of the page into the text: a picture, or a link with its name. Code
+ * can hold neither, so there it comes after. */
+export function addFile(state: EditorState, at: number, name: string, type: string) {
+  const resource = { name: 'ri:attachment', attrs: { 'ri:filename': name } }
+  const node = isPicture(type)
+    ? n.unknownInline!.create({ json: { type: 'image', attrs: { resource } } })
+    : schema.text(name, [m.resourceLink!.create({ json: { type: 'resourceLink', attrs: { resource, body: 'plain-text-link-body' } } })])
+  const $at = state.doc.resolve(Math.min(at, state.doc.content.size))
+  if ($at.parent.inlineContent && !$at.parent.type.spec.code) return state.tr.insert($at.pos, node)
+  return state.tr.insert($at.parent.type.spec.code ? $at.after() : $at.pos, n.paragraph!.create(null, node))
+}

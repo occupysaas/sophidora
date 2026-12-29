@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/sophidora/internal/attachments"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/store/storetest"
 )
@@ -28,8 +29,17 @@ type site struct {
 
 func newSite(t *testing.T) *site {
 	t.Helper()
+	return newSiteWith(t, nil)
+}
+
+// newSiteWith is a site that keeps files as files does.
+func newSiteWith(t *testing.T, files *attachments.Service) *site {
+	t.Helper()
 	db := storetest.New(t)
-	handler, err := New(Config{App: fstest.MapFS{}, DB: db})
+	if files != nil {
+		files.DB = db
+	}
+	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Files: files})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +125,9 @@ func (c *client) want(status int, method, path, body string) reply {
 	for name, values := range c.header {
 		req.Header[name] = values
 	}
+	if strings.HasPrefix(body, "--form") {
+		req.Header.Set("Content-Type", "multipart/form-data; boundary=form")
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +141,9 @@ func (c *client) want(status int, method, path, body string) reply {
 		t.Fatalf("%s %s = %d %s, want %d", method, path, res.StatusCode, data, status)
 	}
 	out := reply{t: t}
-	if len(data) > 0 {
+	if !strings.HasPrefix(res.Header.Get("Content-Type"), "application/json") {
+		out.body = string(data)
+	} else if len(data) > 0 {
 		if err := json.Unmarshal(data, &out.body); err != nil {
 			t.Fatalf("%s %s: %v in %s", method, path, err, data)
 		}

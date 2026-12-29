@@ -1,7 +1,7 @@
 import { DOMParser } from 'prosemirror-model'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
-import { addRule, asAddress, currentLink, setLink, toggleList, toggleQuote } from './commands'
+import { addFile, addRule, asAddress, currentLink, setLink, toggleList, toggleQuote } from './commands'
 import { textDirection, type Mark, type Node } from './doc'
 import { fromEditor, schema, toEditor } from './schema'
 
@@ -126,4 +126,15 @@ it('takes text from office programs and web pages', () => {
   expect(paste('<div>One<section>Two</section></div><script>x</script><a href="javascript:x">Three</a>')).toEqual([p(str('One')), p(str('Two')), p(str('Three'))])
   expect(paste('<table><tr><td colspan="2">A</td></tr></table>')).toEqual([{ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', attrs: { colspan: 2 }, content: [p(str('A'))] }] }] }])
   expect(paste('<p><img src="https://example.com/a.png" alt="A"><img src="data:x"></p>')).toEqual([p({ type: 'image', attrs: { resource: { name: 'ri:url', attrs: { 'ri:value': 'https://example.com/a.png' } }, alt: 'A' } })])
+})
+
+it('puts a picture into a line, and a file after code', () => {
+  const resource = (name: string) => ({ name: 'ri:attachment', attrs: { 'ri:filename': name } })
+  const add = (node: Node, name: string, type: string) => {
+    const state = EditorState.create({ doc: toEditor(doc(node))!.doc })
+    return fromEditor(addFile(state, 2, name, type).doc, false).content
+  }
+  expect(add(p(str('ab')), 'x.png', 'image/png')).toEqual([p(str('a'), { type: 'image', attrs: { resource: resource('x.png') } }, str('b'))])
+  const code = { type: 'codeBlock', content: [str('ab')] }
+  expect(add(code, 'x.pdf', 'application/pdf')).toEqual([code, p(str('x.pdf', { type: 'resourceLink', attrs: { resource: resource('x.pdf'), body: 'plain-text-link-body' } }))])
 })

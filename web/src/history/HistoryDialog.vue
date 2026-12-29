@@ -162,7 +162,7 @@ async function restore() {
           <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="retry">{{ t('error.retry') }}</AppButton></EmptyState>
           <template v-else-if="shown">
             <p class="mb-4 text-2xl font-bold wrap-anywhere" dir="auto">{{ shown.chosen.title }}</p>
-            <DocumentView v-if="shown.chosen.document.content.length" :document="shown.chosen.document" />
+            <DocumentView v-if="shown.chosen.document.content.length" :document="shown.chosen.document" :page="page.id" />
             <p v-else class="text-muted">{{ t('page.empty') }}</p>
           </template>
         </TabPanel>

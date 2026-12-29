@@ -376,6 +376,14 @@ func duplicate(ctx context.Context, tx pgx.Tx, from int64, parent *int64, title,
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO page_versions (page_id, number, title, document, author_id)
 		SELECT $1, 1, $2, v.document, $3 FROM pages p JOIN page_versions v ON v.page_id = p.id AND v.number = p.version WHERE p.id = $4`, id, title, user, from)
+	if err != nil {
+		return 0, err
+	}
+	// The files too, without a second copy of what is in them.
+	_, err = tx.Exec(ctx, `WITH old AS (SELECT a.title, v.file_id, v.comment FROM attachments a JOIN attachment_versions v ON v.attachment_id = a.id AND v.number = a.version
+			WHERE a.page_id = $1 AND a.status = 'current'),
+		new AS (INSERT INTO attachments (page_id, title) SELECT $2, title FROM old RETURNING id, title)
+		INSERT INTO attachment_versions (attachment_id, number, file_id, author_id, comment) SELECT new.id, 1, old.file_id, $3, old.comment FROM new JOIN old USING (title)`, from, id, user)
 	return id, err
 }
 

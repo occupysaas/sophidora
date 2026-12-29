@@ -28,6 +28,7 @@ const paths = {
   rule: 'M3 12h18M7 5h10M7 19h10',
   undo: 'M4 9h10a5 5 0 0 1 0 10H8M8 5L4 9l4 4',
   redo: 'M20 9H10a5 5 0 0 0 0 10h6M16 5l4 4-4 4',
+  picture: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 8.5a.5.5 0 1 0 0 1a.5.5 0 1 0 0-1',
   search: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5',
 }
 export type IconName = keyof typeof paths

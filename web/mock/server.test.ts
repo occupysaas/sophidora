@@ -81,6 +81,8 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   getAttachment: [`${v2}/attachments/300`],
   deleteAttachment: [`${v2}/attachments/300`],
   uploadAttachment: [`${own}/pages/102/attachments`, form()],
+  getPageFile: [`${own}/pages/102/file?name=pads.txt`],
+  getAttachmentVersions: [`${own}/attachments/300/versions`],
   downloadAttachment: [`${own}/attachments/300/download`],
   getPageFooterComments: [`${v2}/pages/102/footer-comments?body-format=storage`],
   createFooterComment: [`${v2}/footer-comments`, { pageId: '102', body: storage }],
@@ -159,7 +161,7 @@ it('refuses what the contract does not allow', async () => {
 it('needs someone who is signed in', async () => {
   await call('DELETE', `${own}/session`)
   expect((await call('GET', `${v2}/pages`)).status).toBe(401)
-  expect((await call('GET', `${own}/session`)).body).toEqual({ user: null })
+  expect((await call('GET', `${own}/session`)).body).toMatchObject({ user: null })
 })
 
 it('keeps the order of moved pages, and unknown content', async () => {

@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { nameOf } from '../app/people'
+import { fresh } from '../files/files'
+import FilesDialog from '../files/FilesDialog.vue'
 import HistoryDialog from '../history/HistoryDialog.vue'
 import RestrictionsDialog from '../permissions/RestrictionsDialog.vue'
 import { useTreeStore } from '../stores/tree'
@@ -36,6 +38,7 @@ const moving = ref(false)
 const deleting = ref(false)
 const restricting = ref(false)
 const history = ref(false)
+const files = ref(false)
 const editing = ref(false)
 /** Stays when the dialog closes, which still has to save the draft. */
 const editorNeeded = ref(false)
@@ -101,6 +104,7 @@ const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyl
 const isHome = computed(() => space.value?.homepageId === page.value?.id)
 const actions = computed(() => [
   { value: 'history' as const, label: t('history.title') },
+  { value: 'files' as const, label: t('files.title') },
   ...changes.value,
 ])
 const changes = computed(() => [
@@ -109,8 +113,9 @@ const changes = computed(() => [
   ...(document_.value?.canCreate ? [{ value: 'copy' as const, label: t('page.copy') }] : []),
   ...(isHome.value || !document_.value?.canDelete ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
 ])
-function ask(action: 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
-  if (action === 'history') history.value = true
+function ask(action: 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
+  if (action === 'files') files.value = true
+  else if (action === 'history') history.value = true
   else if (action === 'move') moving.value = true
   else if (action === 'restrict') restricting.value = true
   else if (action === 'delete') deleting.value = true
@@ -156,12 +161,13 @@ function deleted() {
     <p v-if="document_!.restriction !== 'none'" class="mb-4 w-fit rounded bg-tag px-3 py-1 text-sm font-bold">{{ t(document_!.restriction === 'view' ? 'restrict.pageView' : 'restrict.pageEdit') }}</p>
     <p class="mb-6 text-sm text-muted"><i18n-t keypath="page.changed" scope="global"><template #name><bdi>{{ editor ?? '?' }}</bdi></template><template #date><bdi>{{ date(page!.version.createdAt) }}</bdi></template></i18n-t></p>
     <p v-if="document_!.draftSavedAt && document_!.canEdit" class="mb-6 rounded bg-tag px-3 py-2">{{ t('page.draft', { date: date(document_!.draftSavedAt) }) }}</p>
-    <DocumentView v-if="document_!.document.content.length" :document="document_!.document" />
+    <DocumentView v-if="document_!.document.content.length" :key="fresh" :document="document_!.document" :page="page!.id" />
     <EmptyState v-else :title="t('page.empty')" />
     <EditDialog v-if="editorNeeded" :id="page!.id" :key="page!.id" v-model:open="editing" @published="moved" @closed="load" />
     <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
     <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />
     <RestrictionsDialog v-model:open="restricting" :page="page!" @saved="moved" />
+    <FilesDialog v-model:open="files" :page="page!" :can-edit="document_!.canEdit" />
     <HistoryDialog v-model:open="history" :page="page!" :can-edit="document_!.canEdit" @restored="moved" />
     <DeleteDialog v-model:open="deleting" :page="page!" @deleted="deleted" />
   </article>

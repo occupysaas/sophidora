@@ -42,3 +42,7 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 36 | 2026-12-29 | I4 | Imported people have no access until an administrator matches them with accounts. | An email address in a file isn't proof. [Design](../superpowers/specs/2026-12-29-i4-import-people-permissions-design.md) |
 | 37 | 2026-12-29 | I4 | An imported group is the group with the same name here, or a new, empty one. | The export doesn't say who was in it. The report names both kinds. This replaces 34 for spaces. |
 | 38 | 2026-12-29 | I4 | Someone who left stays as a name that can't sign in. | Their pages keep their author. |
+| 39 | 2026-12-29 | P4 | A file belongs to a page, not to a space. | The API has `pageId`, and the text names files of its page. So the page's rights and restrictions are also its files'. [Design](../superpowers/specs/2026-12-29-p4-files-design.md) |
+| 40 | 2026-12-29 | P4 | Whoever can edit a page can add, replace and trash its files. Deleting for good is like for pages. | Files are part of the page, and the trash keeps them. |
+| 41 | 2026-12-29 | P4 | In the list of files, the same name is a new version. In the editor, it gets a number. | Someone who adds a picture to the text doesn't want to change another one. |
+| 42 | 2026-12-29 | P4 | Files have up to 100 MiB unless the server says otherwise. | Slides and videos are larger than Gidora's 25 MiB. |

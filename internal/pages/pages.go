@@ -127,6 +127,35 @@ func find(ctx context.Context, db querier, person string, id int64, document boo
 	return p, err
 }
 
+// CanSee returns an error if the person can't see a page.
+func CanSee(ctx context.Context, db querier, person string, id int64) error {
+	_, err := find(ctx, db, person, id, false, "")
+	return err
+}
+
+// MayChange returns an error if the person can't change what belongs to a page,
+// with a right in its space. In a transaction the page stays locked. purges says
+// whether they may also delete things for good.
+func MayChange(ctx context.Context, db querier, person string, id int64, right access.Right) (purges bool, err error) {
+	p, err := find(ctx, db, person, id, false, " FOR UPDATE OF p")
+	if err != nil {
+		return false, err
+	}
+	rights, err := access.Require(ctx, db, person, p.space, right, errMissing)
+	if err != nil {
+		return false, err
+	}
+	if may, err := mayEdit(ctx, db, person, id); err != nil {
+		return false, err
+	} else if !may {
+		return false, errRestricted
+	}
+	if p.status == "trashed" {
+		return false, errTrashed
+	}
+	return p.owner == person || rights.Has(access.Administer), nil
+}
+
 func findVersion(ctx context.Context, db querier, person string, id int64, number int, document bool) (*page, error) {
 	p, err := scan(db.QueryRow(ctx, picked(document)+from+"$3 WHERE p.id = $2 AND"+visible, person, id, number), document)
 	if errors.Is(err, pgx.ErrNoRows) {

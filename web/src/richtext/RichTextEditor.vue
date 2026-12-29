@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { toggleMark } from 'prosemirror-commands'
 import type { Node as EditorNode } from 'prosemirror-model'
-import { EditorState, type Command } from 'prosemirror-state'
+import { EditorState, NodeSelection, type Command } from 'prosemirror-state'
 import { EditorView, type NodeView } from 'prosemirror-view'
 import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, render, shallowRef, useTemplateRef, watch, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { freeName, sizeText, upload } from '../files/files'
 import { drawing } from '../pages/DocumentView'
+import { useSessionStore } from '../stores/session'
 import type { IconName } from '../ui/AppIcon.vue'
 import AppButton from '../ui/AppButton.vue'
 import { fieldKey } from '../ui/field'
@@ -15,7 +17,7 @@ import FormRow from '../ui/FormRow.vue'
 import IconButton from '../ui/IconButton.vue'
 import SelectInput from '../ui/SelectInput.vue'
 import TextInput from '../ui/TextInput.vue'
-import { addRule, around, asAddress, currentLink, currentList, currentStyle, hasMark, inCode, indent, outdent, plugins, redo, setLink, setStyle, toggleList, toggleQuote, undo } from './commands'
+import { addFile, addRule, around, asAddress, currentLink, currentList, currentStyle, hasMark, inCode, indent, outdent, plugins, redo, setLink, setStyle, toggleList, toggleQuote, undo } from './commands'
 import type { Doc, Node } from './doc'
 import { fromEditor, schema, toEditor } from './schema'
 import { useToolbar } from './toolbar'
@@ -23,9 +25,10 @@ import { useToolbar } from './toolbar'
 // Edits the text of a page, inside a FormField. Adapted from Gidora. It takes the
 // document once, when it appears, and only one that `toEditor` can take. `read`
 // gives what it is now: making that at each key would be slow on a long page.
-const props = defineProps<{ document: Doc; busy?: boolean }>()
-const emit = defineEmits<{ change: [] }>()
-const { t } = useI18n()
+const props = defineProps<{ document: Doc; page: string; busy?: boolean }>()
+const emit = defineEmits<{ change: []; uploading: [value: boolean] }>()
+const { t, locale } = useI18n()
+const session = useSessionStore()
 const field = inject(fieldKey)
 provide(fieldKey, undefined) // the field's label is for the text, not for the tools
 const page = useTemplateRef<HTMLElement>('page')
@@ -33,9 +36,9 @@ const { nodes: n, marks: m } = schema
 const start = toEditor(props.document)!
 const state = shallowRef(EditorState.create({ doc: start.doc, plugins }))
 let view: EditorView | undefined
-defineExpose({ read: () => fromEditor(state.value.doc, start.added), focus: () => view?.focus() })
+defineExpose({ read: () => fromEditor(state.value.doc, start.added), focus: () => view?.focus(), uploaded: () => uploads })
 
-const { block, piece } = drawing(t)
+const { block, piece } = drawing(t, props.page)
 /** What the editor can't change looks as it does on the page. */
 const placeholder = (tag: string, draw: (node: Node) => VNodeChild) => (node: EditorNode): NodeView => {
   const dom = document.createElement(tag)
@@ -96,6 +99,7 @@ onMounted(() => {
     }),
     dispatchTransaction(tr) {
       state.value = state.value.apply(tr)
+      for (const file of coming) file.at = tr.mapping.map(file.at)
       view!.updateState(state.value)
       if (!tr.docChanged) return
       problem.value = ''
@@ -108,7 +112,7 @@ onMounted(() => {
       drop(_view, event) {
         if (!event.dataTransfer?.files.length || view!.dragging) return false
         event.preventDefault()
-        problem.value = t('editor.noFiles')
+        addFiles([...event.dataTransfer.files], view!.posAtCoords({ left: event.clientX, top: event.clientY })?.pos)
         return true
       },
     },
@@ -116,7 +120,7 @@ onMounted(() => {
       const text = event.clipboardData?.getData('text/plain').trim() ?? ''
       // Text from a spreadsheet comes with a picture of itself.
       if (!text && event.clipboardData?.files.length) {
-        problem.value = t('editor.noFiles')
+        addFiles([...event.clipboardData.files], undefined, true)
         return true
       }
       // Pasting only an address makes a link, of the selected text if there is any.
@@ -126,6 +130,59 @@ onMounted(() => {
 })
 onBeforeUnmount(() => view?.destroy())
 watch(() => [field?.label.value, field?.invalid.value, field?.describedBy.value, props.busy], () => view?.setProps({}))
+
+// Files go to the page at once. Their place in the text moves with what is typed.
+const coming = new Set<{ name: string; at: number }>()
+const adding = ref('')
+let uploads = Promise.resolve()
+function addFiles(files: File[], at = state.value.selection.to, pasted = false) {
+  problem.value = ''
+  if (!session.fileLimit) problem.value = t('files.off')
+  else for (const file of files) {
+    // Every pasted picture has the same name.
+    const name = pasted && file.name === 'image.png' ? `${new Date().toLocaleString('sv').replaceAll(':', '.')}.png` : file.name
+    if (file.size > session.fileLimit) {
+      problem.value = t('files.tooLarge', { name, size: sizeText(session.fileLimit, locale.value) })
+      continue
+    }
+    const place = { name, at }
+    coming.add(place)
+    emit('uploading', true)
+    uploads = uploads.then(async () => {
+      adding.value = name
+      const added = await freeName(props.page, name).then((free) => upload(props.page, file, free)).catch(() => undefined)
+      coming.delete(place)
+      if (!coming.size) {
+        adding.value = ''
+        emit('uploading', false)
+      }
+      if (!view || view.isDestroyed) return
+      if (added) view.dispatch(addFile(view.state, place.at, added.title, added.mediaType))
+      else problem.value = t('files.failed', { name })
+    })
+  }
+}
+const chooser = useTemplateRef<HTMLInputElement>('chooser')
+function chosen() {
+  addFiles([...chooser.value!.files ?? []])
+  chooser.value!.value = '' // or choosing the same one again would do nothing
+  view?.focus()
+}
+/** The picture that is selected. */
+const picture = computed(() => {
+  const { selection } = state.value
+  const json = selection instanceof NodeSelection ? (selection.node.attrs.json as Node | undefined) : undefined
+  return json?.type === 'image' ? { json, at: selection.from } : undefined
+})
+const about = ref('')
+watch(() => picture.value?.json, (json) => (about.value = String(json?.attrs?.alt ?? '')))
+function describe() {
+  const { json, at } = picture.value!
+  const { alt: _, ...attrs } = json.attrs!
+  const tr = state.value.tr.setNodeAttribute(at, 'json', { ...json, attrs: { ...attrs, ...(about.value.trim() && { alt: about.value.trim() }) } })
+  view!.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)))
+  view!.focus()
+}
 
 function run(command: Command) {
   const done = command(state.value, view!.dispatch)
@@ -152,6 +209,7 @@ const tools = computed<Tool[]>(() => {
     mark('strike', t('editor.strike'), 'strike'),
     mark('code', t('editor.code'), 'code'),
     { icon: 'link', label: t('editor.link'), pressed: !!currentLink(s), disabled: code },
+    { icon: 'picture', label: t('editor.picture'), disabled: code || !session.fileLimit },
     kind('bullets', t('editor.bullets'), 'bulletList'),
     kind('numbers', t('editor.numbers'), 'orderedList'),
     kind('tasks', t('editor.tasks'), 'taskList'),
@@ -180,6 +238,7 @@ const linkRow = useTemplateRef<HTMLElement>('linkRow')
 function use(tool: Tool, index: number) {
   current.value = index
   if (tool.command) return run(tool.command)
+  if (tool.icon === 'picture') return chooser.value!.click()
   address.value = currentLink(state.value)?.href ?? ''
   addressError.value = ''
   linking.value = !linking.value
@@ -235,8 +294,16 @@ function removeLink() {
           </FormActions>
         </FormRow>
       </div>
+      <div v-if="picture" class="border-t border-hair px-3 pt-2" @keydown.enter="($event.target as HTMLElement).tagName === 'INPUT' && ($event.preventDefault(), describe())">
+        <FormRow>
+          <FormField :label="t('editor.pictureText')" :hint="t('editor.pictureHint')"><TextInput v-model="about" maxlength="500" dir="auto" autocomplete="off" /></FormField>
+          <FormActions><AppButton @click="describe">{{ t('editor.pictureSet') }}</AppButton></FormActions>
+        </FormRow>
+      </div>
     </div>
+    <input ref="chooser" type="file" multiple class="hidden" :aria-label="t('editor.picture')" @change="chosen" />
     <div ref="page" />
+    <p role="status" class="px-3 text-sm text-muted wrap-anywhere">{{ adding && t('files.adding', { name: adding }) }}</p>
     <div role="alert"><p v-if="problem" class="px-3 pb-2 text-sm font-bold text-accent">{{ problem }}</p></div>
   </div>
 </template>
