@@ -188,7 +188,7 @@ func TestImport(t *testing.T) {
 			t.Errorf("importExport(%q) = %v, want an error about %s", args, err, want)
 		}
 	}
-	for _, want := range []string{"0 pages and 0 versions were imported", "was imported before"} {
+	for _, want := range []string{"0 pages with 0 versions, 0 files and 0 comments were imported", "was imported before"} {
 		var out strings.Builder
 		if err := importExport(t.Context(), []string{"-file", path, "-owner", "Ada@example.com"}, &out); err != nil || !strings.Contains(out.String(), want) {
 			t.Errorf("importExport = %v, want %q in\n%s", err, want, out.String())
