@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { call } from '../api/client'
+import { api } from '../api/client'
 import { focusError } from '../app/focus'
 import { afterSignIn } from '../router'
 import { useSessionStore } from '../stores/session'
@@ -42,7 +42,7 @@ onMounted(async () => {
   signedOut.value = back !== undefined
   if (error !== undefined) failure.value = failures[String(error)] ?? 'oidc.failed'
   if (error !== undefined || signedOut.value) void router.replace({ query })
-  const { data } = await call<{ singleSignOn: boolean; name: string }>('GET', '/sign-in')
+  const { data } = await api.GET('/api/sophidora/1/sign-in').catch(() => ({ data: undefined }))
   if (data?.singleSignOn) provider.value = data.name
 })
 

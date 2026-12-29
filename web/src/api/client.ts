@@ -1,35 +1,26 @@
-/** Sophidora's own API. The contract is api/openapi.json. */
-const base = '/api/sophidora/1'
+import createClient from 'openapi-fetch'
+import type { components, paths } from './schema'
 
-export interface User {
-  id: string
-  email: string
-  name: string
-  administrator: boolean
-}
+/** The shapes in the API contract, for example Schemas['Page']. */
+export type Schemas = components['schemas']
+export type User = Schemas['User']
 
-export interface Reply<T> {
-  /** 0 if the server couldn't be reached. */
-  status: number
-  ok: boolean
-  data?: T
-}
+/** Calls the API. Paths, parameters and results are typed by api/openapi.json. An
+ * operation with `x-planned` there only exists in the mock server (`npm run dev:mock`).
+ * It rejects if the server can't be reached. */
+export const api = createClient<paths>({
+  baseUrl: globalThis.location?.origin,
+  // Looked up at each call, so that tests can replace it.
+  fetch: (request) => globalThis.fetch(request),
+  querySerializer: { array: { style: 'form', explode: false } },
+})
 
 let refused: () => void = () => {}
 /** Calls back when the server refuses a request because nobody is signed in. */
 export const onRefused = (then: () => void) => (refused = then)
-
-export async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Reply<T>> {
-  try {
-    const response = await fetch(base + path, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    if (response.status === 401 && path !== '/session') refused()
-    const data = response.ok && response.status !== 204 ? ((await response.json()) as T) : undefined
-    return { status: response.status, ok: response.ok, data }
-  } catch {
-    return { status: 0, ok: false }
-  }
-}
+api.use({
+  onResponse({ response, schemaPath }) {
+    // There it means a wrong password.
+    if (response.status === 401 && schemaPath !== '/api/sophidora/1/session') refused()
+  },
+})

@@ -1,0 +1,150 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it } from 'vitest'
+import { operationList, type OperationId } from './contract.ts'
+import { ada } from './data.ts'
+import { ajv, createMockServer, pointer } from './server.ts'
+
+let handle: ReturnType<typeof createMockServer>
+beforeEach(() => {
+  handle = createMockServer()
+})
+async function call(method: string, path: string, body?: unknown) {
+  const response = await handle(new Request(`http://localhost${path}`, { method, ...(body !== undefined && { body: body instanceof FormData ? body : JSON.stringify(body) }) }))
+  const text = await response.text()
+  const type = response.headers.get('Content-Type')
+  return { status: response.status, type, link: response.headers.get('Link'), body: text && type === 'application/json' ? JSON.parse(text) : text }
+}
+
+const own = '/api/sophidora/1'
+const v2 = '/wiki/api/v2'
+const storage = { representation: 'storage', value: '<p>Hello</p>' }
+const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] }
+const form = () => {
+  const f = new FormData()
+  f.append('file', new File(['Hello'], 'hello.txt', { type: 'text/plain' }))
+  return f
+}
+type Example = [path: string, body?: unknown, before?: [method: string, path: string, body?: unknown]]
+/** One working request for each operation. A new operation needs one here. */
+const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleSignOn' | 'signedOut'>, Example> = {
+  health: ['/healthz'],
+  getSession: [`${own}/session`],
+  signIn: [`${own}/session`, { email: ada.email, password: 'correct horse' }],
+  signOut: [`${own}/session`],
+  listTokens: [`${own}/tokens`, undefined, ['POST', `${own}/tokens`, { name: 'Script' }]],
+  createToken: [`${own}/tokens`, { name: 'Script' }],
+  deleteToken: [`${own}/tokens/1000`, undefined, ['POST', `${own}/tokens`, { name: 'Script' }]],
+  getSignIn: [`${own}/sign-in`],
+  getSpaces: [`${v2}/spaces?description-format=plain`],
+  createSpace: [`${v2}/spaces`, { key: 'NEW', name: 'New' }],
+  getSpace: [`${v2}/spaces/1`],
+  updateSpace: [`${own}/spaces/1`, { name: 'Bench', status: 'archived' }],
+  getAccounts: [`${v2}/users-bulk`, { accountIds: [ada.id] }],
+  findPeople: [`${own}/people?query=ad`],
+  getTree: [`${own}/spaces/1/tree?parentId=100`],
+  getPages: [`${v2}/pages?body-format=storage&space-id=1,2`],
+  getSpacePages: [`${v2}/spaces/1/pages?depth=root`],
+  createPage: [`${v2}/pages`, { spaceId: '1', title: 'New', body: storage }],
+  getPage: [`${v2}/pages/102?body-format=storage`],
+  updatePage: [`${v2}/pages/102`, { id: '102', status: 'current', title: 'Brakes', body: { storage }, version: { number: 3 } }],
+  updatePageTitle: [`${v2}/pages/102/title`, { status: 'current', title: 'Discs' }],
+  deletePage: [`${v2}/pages/102`],
+  getPageChildren: [`${v2}/pages/100/direct-children`],
+  getPageAncestors: [`${v2}/pages/102/ancestors`],
+  getPageDocument: [`${own}/pages/102/document`],
+  savePageDocument: [`${own}/pages/102/document`, { basedOn: 2, title: 'Brakes', document: doc }],
+  movePage: [`${own}/pages/102/move`, { parentId: '100', after: '104' }],
+  copyPage: [`${own}/pages/101/copy`, { parentId: '100', title: 'Copy', withChildren: true }],
+  getPageVersions: [`${v2}/pages/102/versions?body-format=storage`],
+  getPageVersion: [`${v2}/pages/102/versions/1`],
+  getVersionDocument: [`${own}/pages/102/versions/1/document`],
+  restoreVersion: [`${own}/pages/102/versions/1/restore`],
+  getDraft: [`${own}/pages/102/draft`, undefined, ['PUT', `${own}/pages/102/draft`, { basedOn: 2, title: 'Brakes', document: doc }]],
+  saveDraft: [`${own}/pages/102/draft`, { basedOn: 2, title: '', document: doc }],
+  deleteDraft: [`${own}/pages/102/draft`],
+  getPageAttachments: [`${v2}/pages/102/attachments`],
+  getAttachment: [`${v2}/attachments/300`],
+  deleteAttachment: [`${v2}/attachments/300`],
+  uploadAttachment: [`${own}/pages/102/attachments`, form()],
+  downloadAttachment: [`${own}/attachments/300/download`],
+  getPageFooterComments: [`${v2}/pages/102/footer-comments?body-format=storage`],
+  createFooterComment: [`${v2}/footer-comments`, { pageId: '102', body: storage }],
+  getFooterComment: [`${v2}/footer-comments/401`],
+  updateFooterComment: [`${v2}/footer-comments/400`, { version: { number: 2 }, body: storage }],
+  deleteFooterComment: [`${v2}/footer-comments/400`],
+  getFooterCommentReplies: [`${v2}/footer-comments/400/children`],
+  getPageInlineComments: [`${v2}/pages/102/inline-comments?resolution-status=open,reopened`],
+  createInlineComment: [`${v2}/inline-comments`, { pageId: '102', body: storage, inlineCommentProperties: { textSelection: 'pads', textSelectionMatchCount: 2, textSelectionMatchIndex: 0 } }],
+  getInlineComment: [`${v2}/inline-comments/403`],
+  updateInlineComment: [`${v2}/inline-comments/402`, { version: { number: 2 }, resolved: true }],
+  deleteInlineComment: [`${v2}/inline-comments/402`],
+  getInlineCommentReplies: [`${v2}/inline-comments/402/children`],
+  search: [`${own}/search?query=pads`],
+}
+
+describe('every operation answers as the contract says', () => {
+  it.each(operationList.filter((o) => o.id in examples))('$id', async ({ id, method, path, pattern, status }) => {
+    const [address, body, before] = examples[id as keyof typeof examples]
+    if (before) expect((await call(...before)).status).toBeLessThan(300)
+    expect(new URL(address, 'http://localhost').pathname).toMatch(pattern)
+    const reply = await call(method, address, body)
+    expect([reply.status, reply.body]).toEqual([status, status === 204 ? '' : expect.anything()])
+    if (reply.type !== 'application/json') return
+    const validate = ajv.compile({ $ref: pointer('paths', path, method.toLowerCase(), 'responses', String(status), 'content', 'application/json', 'schema') })
+    validate(reply.body)
+    expect(validate.errors ?? []).toEqual([])
+    // Lists must have something in them, or their items weren't checked.
+    for (const name of ['results', 'tokens']) if (reply.body[name]) expect(reply.body[name].length).toBeGreaterThan(0)
+  })
+})
+
+it('pages through a list', async () => {
+  const seen: string[] = []
+  let next: string | undefined = `${v2}/pages?limit=3`
+  while (next) {
+    const { body, link } = await call('GET', next)
+    seen.push(...body.results.map((p: { id: string }) => p.id))
+    next = body._links.next
+    expect(link).toBe(next ? `<${next}>; rel="next"` : null)
+  }
+  expect(seen).toEqual(['100', '101', '102', '103', '104', '105', '200', '201'])
+})
+
+it('refuses what the contract does not allow', async () => {
+  for (const [method, path, body, status] of [
+    ['GET', `${v2}/pages?limit=251`, undefined, 400],
+    ['GET', `${v2}/pages/102?body-format=atlas_doc_format`, undefined, 400],
+    ['GET', `${v2}/pages/abc`, undefined, 400],
+    ['GET', `${v2}/pages/999`, undefined, 404],
+    ['GET', `${v2}/nothing`, undefined, 404],
+    ['PATCH', `${v2}/pages`, undefined, 405],
+    ['GET', `${own}/search`, undefined, 400],
+    ['POST', `${v2}/pages`, undefined, 400],
+    ['POST', `${v2}/pages`, { spaceId: '1', title: 'x', body: { representation: 'wiki', value: 'x' } }, 400],
+    ['POST', `${v2}/pages`, { spaceId: '1', title: 'Brakes' }, 400],
+    ['POST', `${v2}/pages?root-level=true`, { spaceId: '1', title: 'x', parentId: '100' }, 400],
+    ['PUT', `${v2}/pages/102`, { id: '102', status: 'current', title: 'Brakes', body: storage, version: { number: 2 } }, 409],
+    ['PUT', `${own}/pages/102/document`, { basedOn: 1, title: 'Brakes', document: doc }, 409],
+    ['POST', `${own}/pages/101/move`, { parentId: '102', after: null }, 400],
+    ['POST', `${v2}/footer-comments`, { body: storage }, 400],
+    ['DELETE', `${v2}/pages/102?purge=true`, undefined, 400],
+  ] as const) {
+    const reply = await call(method, path, body)
+    expect([method, path, reply.status]).toEqual([method, path, status])
+    expect(reply.body.error.message).toBeTruthy()
+  }
+})
+
+it('needs someone who is signed in', async () => {
+  await call('DELETE', `${own}/session`)
+  expect((await call('GET', `${v2}/pages`)).status).toBe(401)
+  expect((await call('GET', `${own}/session`)).body).toEqual({ user: null })
+})
+
+it('keeps the order of moved pages, and unknown content', async () => {
+  await call('POST', `${own}/pages/105/move`, { parentId: '100', after: null })
+  expect((await call('GET', `${own}/spaces/1/tree?parentId=100`)).body.results.map((p: { id: string }) => p.id)).toEqual(['105', '101', '104'])
+  const value = '<acme:thing a="1">x</acme:thing>'
+  const { body } = await call('POST', `${v2}/pages`, { spaceId: '1', title: 'Odd', body: { representation: 'storage', value } })
+  expect((await call('GET', `${v2}/pages/${body.id}?body-format=storage`)).body.body.storage.value).toBe(value)
+})

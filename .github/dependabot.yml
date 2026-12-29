@@ -11,7 +11,7 @@ updates:
       go: {update-types: [minor, patch]}
 
   - package-ecosystem: npm
-    directory: /web
+    directories: [/web, /api]
     schedule: {interval: monthly}
     cooldown: {default-days: 7}
     groups:

@@ -1,5 +1,6 @@
 # Only what the Dockerfile needs.
 *
+!api/openapi.json
 !cmd/
 !internal/
 !web/

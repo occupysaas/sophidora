@@ -12,3 +12,4 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F2 | If a proxy isn't named in `SOPHIDORA_PROXIES`, or someone on your own private network pretends to be one, wrong passwords are only counted for each account, not for each network. Counting them for the proxy would lock everyone out at once. | Name your proxies. The log warns when one isn't named. |
 | F2 | Files and S3 storage weren't copied. | P4 copies them from Gidora, when there are pages to put them on. |
 | F2 | Five languages, of Gidora's 31. | Later items add more once the pages have settled. |
+| F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference isn't a permitted source yet. | They ask for `storage`. Anything else gets 400. |

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
     "build": "vite build",
     "typecheck": "tsc --runExternalCode --noEmit",
     "check:locales": "node scripts/check-locales.mjs",
@@ -16,6 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "openapi-fetch": "0.17.0",
     "pinia": "4.1.1",
     "vue": "3.5.48",
     "vue-i18n": "11.6.0",
@@ -28,6 +30,8 @@
     "@types/node": "26.6.12",
     "@vitejs/plugin-vue": "6.1.2",
     "@vue/content-mapper": "4.0.0-alpha.19",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "happy-dom": "21.0.4",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",

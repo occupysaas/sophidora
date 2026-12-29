@@ -1,0 +1,424 @@
+// One handler for each operation in the API contract. The types come from the
+// contract, so a missing handler or a wrong shape fails type checking.
+import type { components } from '../src/api/schema'
+import type { OperationId, Reply, RequestBody } from './contract.ts'
+import type { Doc, MockComment, MockFile, MockPage, State } from './data.ts'
+import { ApiError, notFound } from './errors.ts'
+
+type Schemas = components['schemas']
+export interface Context<Id extends OperationId> {
+  state: State
+  params: Record<string, string>
+  query: URLSearchParams
+  body: RequestBody<Id>
+  form?: FormData
+  origin: string
+}
+type Handlers = { [Id in OperationId]: (c: Context<Id>) => Reply<Id> | Response }
+type Any = Pick<Context<OperationId>, 'state' | 'params' | 'query' | 'origin'>
+
+const now = () => new Date().toISOString()
+const newId = (state: State) => String(state.nextId++)
+const values = (query: URLSearchParams, name: string) => query.getAll(name).flatMap((v) => v.split(','))
+const invalid = (field: string, message: string) => new ApiError(400, 'Some fields need another value.', { [field]: message })
+const conflict = () => new ApiError(409, 'Someone else changed this first.')
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** A part of a list. The cursor is only a position, which is enough for a mock. */
+function part<T>({ query, origin }: Any, path: string, all: T[], standard = 25) {
+  const from = Number(query.get('cursor') ?? 0)
+  if (!Number.isInteger(from) || from < 0) throw invalid('cursor', 'Use the one from the answer before.')
+  const limit = Number(query.get('limit') ?? standard)
+  const links: Schemas['ListLinks'] = { base: origin }
+  if (from + limit < all.length) {
+    const next = new URLSearchParams(query)
+    next.set('cursor', String(from + limit))
+    next.set('limit', String(limit))
+    links.next = `${path}?${next}`
+  }
+  return { results: all.slice(from, from + limit), _links: links }
+}
+
+/** Sorts by one of these, by its name or, for the other way round, with a minus. */
+function sorted<T>(query: URLSearchParams, all: T[], by: Record<string, (item: T) => string | number>, standard?: string) {
+  const sort = query.get('sort') ?? standard
+  if (!sort) return all
+  const [value, way] = [by[sort.replace(/^-/, '')]!, sort.startsWith('-') ? -1 : 1]
+  return all.toSorted((a, b) => (value(a) < value(b) ? -way : value(a) > value(b) ? way : 0))
+}
+
+// Not the real conversion, which is the server's: storage format that comes in
+// is kept as one unknown block, and going out only the text is right.
+const fromStorage = (value: string): Doc => ({ type: 'doc', content: value ? [{ type: 'storage', attrs: { name: 'page', source: value } }] : [] })
+const plainText = (nodes: Schemas['DocumentNode'][] = []): string => nodes.map((n) => (n.text ?? (typeof n.attrs?.source === 'string' ? n.attrs.source.replace(/<[^>]*>/g, ' ') : plainText(n.content) + ' '))).join('')
+const toStorage = (doc: Doc) => doc.content.map((n) => (typeof n.attrs?.source === 'string' ? n.attrs.source : `<p>${escape(plainText([n]).trim())}</p>`)).join('')
+function written(body: Schemas['BodyWrite'] | undefined) {
+  if (!body) return ''
+  const value = body.storage?.value ?? body.value
+  if (value === undefined || (!body.storage && body.representation !== 'storage')) throw invalid('body', 'Send storage format.')
+  return value
+}
+const shown = (query: URLSearchParams, value: () => string): Schemas['Body'] => (query.has('body-format') ? { storage: { representation: 'storage', value: value() } } : {})
+
+const spaceIn = (state: State, id: string | undefined) => state.spaces.find((s) => s.id === id) ?? fail()
+const pageIn = (state: State, id: string | undefined) => state.pages.find((p) => p.id === id) ?? fail()
+const fileIn = (state: State, id: string | undefined) => state.files.find((f) => f.id === id) ?? fail()
+const commentIn = (state: State, kind: MockComment['kind'], id: string | undefined) => state.comments.find((c) => c.kind === kind && c.id === id) ?? fail()
+function fail(): never {
+  throw notFound()
+}
+const latest = <T>(versions: T[]) => versions[versions.length - 1]!
+const versionIn = (page: MockPage, number: string) => page.versions.find((v) => v.number === Number(number)) ?? fail()
+const childrenOf = (state: State, spaceId: string, parentId: string | null) => state.pages.filter((p) => p.spaceId === spaceId && p.parentId === parentId && p.status === 'current')
+function above(state: State, page: MockPage): MockPage[] {
+  const parent = state.pages.find((p) => p.id === page.parentId)
+  return parent ? [...above(state, parent), parent] : []
+}
+
+const space = ({ query }: Any, { about, ...s }: State['spaces'][number]): Schemas['Space'] => ({ ...s, description: query.has('description-format') ? { plain: { representation: 'plain', value: about } } : {} })
+const versionInfo = ({ number, authorId, createdAt, message }: MockPage['versions'][number]): Schemas['Version'] => ({ number, authorId, createdAt, message, minorEdit: false })
+function page({ state, query }: Any, p: MockPage, version = latest(p.versions)): Schemas['Page'] {
+  return {
+    id: p.id, status: p.status, title: version.title, spaceId: p.spaceId, parentId: p.parentId, parentType: p.parentId ? 'page' : null,
+    position: state.pages.filter((o) => o.spaceId === p.spaceId && o.parentId === p.parentId).indexOf(p), authorId: p.versions[0]!.authorId, ownerId: p.ownerId, createdAt: p.versions[0]!.createdAt,
+    version: versionInfo(version), body: shown(query, () => toStorage(version.doc)), _links: { webui: `/pages/${p.id}` },
+  }
+}
+const document = (p: MockPage, version = latest(p.versions)): Schemas['PageDocument'] => ({ id: p.id, spaceId: p.spaceId, title: version.title, version: versionInfo(version), document: version.doc, canEdit: true })
+function pages(c: Any, path: string, all: MockPage[]) {
+  const status = c.query.has('status') ? values(c.query, 'status') : ['current', 'archived']
+  const title = c.query.get('title')
+  const found = all.filter((p) => status.includes(p.status) && (title === null || latest(p.versions).title === title))
+  const list = sorted(c.query, found, { id: (p) => Number(p.id), 'created-date': (p) => p.versions[0]!.createdAt, 'modified-date': (p) => latest(p.versions).createdAt, title: (p) => latest(p.versions).title })
+  return part(c, path, list.map((p) => page(c, p)))
+}
+function publish(state: State, p: MockPage, title: string, doc: Doc, message = '') {
+  const taken = state.pages.some((o) => o !== p && o.spaceId === p.spaceId && o.status === 'current' && latest(o.versions).title === title)
+  if (taken) throw invalid('title', 'Another page in this space has this title.')
+  p.versions.push({ number: latest(p.versions).number + 1, title, doc, authorId: state.user!.id, createdAt: now(), message })
+}
+function create(state: State, spaceId: string, parentId: string | null, title: string, doc: Doc, status: MockPage['status'] = 'current') {
+  const p: MockPage = { id: newId(state), spaceId, parentId, status, ownerId: state.user!.id, versions: [] }
+  if (status === 'current' && state.pages.some((o) => o.spaceId === spaceId && o.status === 'current' && latest(o.versions).title === title)) throw invalid('title', 'Another page in this space has this title.')
+  p.versions.push({ number: 1, title, doc, authorId: state.user!.id, createdAt: now(), message: '' })
+  state.pages.push(p)
+  return p
+}
+/** Puts a page below another one of its space, but never below itself. */
+function place(state: State, p: MockPage, parentId: string | null) {
+  if (parentId !== null) {
+    const parent = pageIn(state, parentId)
+    if (parent.spaceId !== p.spaceId) throw invalid('parentId', 'Choose a page in the same space.')
+    if (parent === p || above(state, parent).includes(p)) throw invalid('parentId', 'A page can’t be below itself.')
+  }
+  p.parentId = parentId
+}
+
+function file(f: MockFile, number = f.versions.length): Schemas['Attachment'] {
+  const v = f.versions[number - 1] ?? fail()
+  return {
+    id: f.id, status: f.status, title: v.name, createdAt: f.versions[0]!.createdAt, pageId: f.pageId, mediaType: v.type, comment: v.comment, fileSize: v.data.length,
+    webuiLink: `/pages/${f.pageId}`, downloadLink: `/api/sophidora/1/attachments/${f.id}/download`, version: { number, authorId: v.authorId, createdAt: v.createdAt, message: '', minorEdit: false },
+  }
+}
+
+function footer({ query }: Any, c: MockComment): Schemas['FooterComment'] {
+  const v = latest(c.versions)
+  return {
+    id: c.id, status: 'current', title: '', pageId: c.pageId, ...(c.parentId && { parentCommentId: c.parentId }), body: shown(query, () => v.storage), _links: { webui: `/pages/${c.pageId}#comment-${c.id}` },
+    version: { number: c.versions.length, authorId: c.authorId, createdAt: v.createdAt, message: v.message, minorEdit: false },
+  }
+}
+const inline = (context: Any, c: MockComment): Schemas['InlineComment'] => ({ ...footer(context, c), resolutionStatus: c.resolution, properties: { inlineMarkerRef: `mark-${c.parentId ?? c.id}`, inlineOriginalSelection: c.selection } })
+function comments<T>(c: Any, kind: MockComment['kind'], show: (c: Any, comment: MockComment) => T, path: string, belongs: (comment: MockComment) => boolean) {
+  const states = values(c.query, 'resolution-status')
+  const found = c.state.comments.filter((o) => o.kind === kind && belongs(o) && (!states.length || states.includes(o.resolution)))
+  return part(c, path, sorted(c.query, found, { 'created-date': (o) => o.versions[0]!.createdAt, 'modified-date': (o) => latest(o.versions).createdAt }).map((o) => show(c, o)))
+}
+function addComment(state: State, kind: MockComment['kind'], body: Schemas['FooterCommentCreate'], selection = '') {
+  if ((body.pageId === undefined) === (body.parentCommentId === undefined)) throw invalid('pageId', 'Send either a page or a comment to reply to.')
+  const parent = body.parentCommentId === undefined ? undefined : commentIn(state, kind, body.parentCommentId)
+  const comment: MockComment = {
+    id: newId(state), kind, pageId: parent?.pageId ?? pageIn(state, body.pageId).id, parentId: parent?.id, authorId: state.user!.id, selection: parent?.selection ?? selection,
+    resolution: 'open', versions: [{ storage: written(body.body), createdAt: now(), message: '' }],
+  }
+  state.comments.push(comment)
+  return comment
+}
+function changeComment(c: MockComment, version: Schemas['VersionWrite'], body?: Schemas['BodyWrite']) {
+  if (version.number !== c.versions.length + 1) throw conflict()
+  c.versions.push({ storage: body ? written(body) : latest(c.versions).storage, createdAt: now(), message: version.message ?? '' })
+  return c
+}
+function removeComment(state: State, kind: MockComment['kind'], id: string | undefined) {
+  const gone = commentIn(state, kind, id)
+  state.comments = state.comments.filter((c) => c !== gone && c.parentId !== gone.id)
+}
+const v2 = '/wiki/api/v2'
+
+export const handlers: Handlers = {
+  health: () => ({ status: 'ok' }),
+  getSession: ({ state }) => ({ user: state.user }),
+  signIn: ({ state, body }) => {
+    const user = state.people.find((u) => u.email === body.email.toLowerCase())
+    if (!user || body.password === 'wrong') throw new ApiError(401, 'The email address or password is wrong.')
+    state.user = user
+    return { user }
+  },
+  signOut: ({ state }) => {
+    state.user = null
+    return { url: '' }
+  },
+  listTokens: ({ state }) => ({ tokens: state.tokens }),
+  createToken: ({ state, body }) => {
+    const token = { id: newId(state), name: body.name, created: now(), lastUsed: null }
+    state.tokens.push(token)
+    return { ...token, token: 'sophidora_made-up' }
+  },
+  deleteToken: ({ state, params }) => {
+    if (!state.tokens.some((t) => t.id === params.id)) throw notFound()
+    state.tokens = state.tokens.filter((t) => t.id !== params.id)
+    return undefined
+  },
+  getSignIn: () => ({ singleSignOn: false, name: '' }),
+  startSingleSignOn: () => fail(),
+  finishSingleSignOn: () => fail(),
+  signedOut: () => fail(),
+
+  getSpaces: (c) => {
+    const [ids, keys, type, status] = [values(c.query, 'ids'), values(c.query, 'keys'), c.query.get('type'), c.query.get('status')]
+    const found = c.state.spaces.filter((s) => (!ids.length || ids.includes(s.id)) && (!keys.length || keys.includes(s.key)) && (!type || s.type === type) && (!status || s.status === status))
+    return part(c, `${v2}/spaces`, sorted(c.query, found, { id: (s) => Number(s.id), key: (s) => s.key, name: (s) => s.name }, 'id').map((s) => space(c, s)))
+  },
+  createSpace: (c) => {
+    const { state, body } = c
+    if (state.spaces.some((s) => s.key.toLowerCase() === body.key.toLowerCase())) throw invalid('key', 'Another space has this key.')
+    const id = newId(state)
+    const home = create(state, id, null, body.name, { type: 'doc', content: [] })
+    const made = {
+      id, key: body.key, name: body.name, about: body.description?.value ?? '', homepageId: home.id, type: 'global' as const, status: 'current' as const,
+      authorId: state.user!.id, spaceOwnerId: state.user!.id, createdAt: now(), description: {}, _links: { webui: `/spaces/${body.key}` },
+    }
+    state.spaces.push(made)
+    return space(c, made)
+  },
+  getSpace: (c) => space(c, spaceIn(c.state, c.params.id)),
+  updateSpace: (c) => {
+    const { state, body, params } = c
+    const s = spaceIn(state, params.id)
+    if (body.homepageId && pageIn(state, body.homepageId).spaceId !== s.id) throw invalid('homepageId', 'Choose a page in this space.')
+    const { description, ...rest } = body
+    Object.assign(s, rest, description !== undefined && { about: description })
+    return space(c, s)
+  },
+  getAccounts: ({ state, body, origin }) => ({
+    results: state.people.filter((u) => body.accountIds.includes(u.id)).map((u) => ({ accountId: u.id, displayName: u.name, publicName: u.name, email: u.email, accountStatus: 'active', accountType: 'atlassian' })),
+    _links: { base: origin },
+  }),
+  findPeople: ({ state, query }) => {
+    const text = (query.get('query') ?? '').toLowerCase()
+    return { results: state.people.filter((u) => u.name.toLowerCase().includes(text)).slice(0, Number(query.get('limit') ?? 25)).map(({ id, name }) => ({ id, name })) }
+  },
+
+  getTree: (c) => {
+    const s = spaceIn(c.state, c.params.id)
+    const items = childrenOf(c.state, s.id, c.query.get('parentId')).map((p) => ({ id: p.id, title: latest(p.versions).title, hasChildren: childrenOf(c.state, s.id, p.id).length > 0 }))
+    return part(c, `/api/sophidora/1/spaces/${s.id}/tree`, items, 100)
+  },
+  getPages: (c) => {
+    const [ids, spaces] = [values(c.query, 'id'), values(c.query, 'space-id')]
+    return pages(c, `${v2}/pages`, c.state.pages.filter((p) => (!ids.length || ids.includes(p.id)) && (!spaces.length || spaces.includes(p.spaceId))))
+  },
+  getSpacePages: (c) => {
+    const s = spaceIn(c.state, c.params.id)
+    return pages(c, `${v2}/spaces/${s.id}/pages`, c.state.pages.filter((p) => p.spaceId === s.id && (c.query.get('depth') !== 'root' || p.parentId === null)))
+  },
+  createPage: (c) => {
+    const { state, body, query } = c
+    const s = spaceIn(state, body.spaceId)
+    const top = query.get('root-level') === 'true'
+    if (top && body.parentId) throw invalid('parentId', 'Leave it out for a page at the top.')
+    if (!body.title && body.status !== 'draft') throw invalid('title', 'Give the page a title.')
+    const parentId = top ? null : (body.parentId ?? s.homepageId)
+    if (parentId && pageIn(state, parentId).spaceId !== s.id) throw invalid('parentId', 'Choose a page in the same space.')
+    return page(c, create(state, s.id, parentId, body.title ?? '', fromStorage(written(body.body)), body.status))
+  },
+  getPage: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const number = c.query.get('version')
+    return page(c, p, number ? versionIn(p, number) : undefined)
+  },
+  updatePage: (c) => {
+    const { state, body, params } = c
+    const p = pageIn(state, params.id)
+    if (body.id !== p.id) throw invalid('id', 'It must be the page in the address.')
+    if (body.spaceId && body.spaceId !== p.spaceId) throw invalid('spaceId', 'A page can’t move to another space here.')
+    if (body.version.number !== latest(p.versions).number + 1) throw conflict()
+    const doc = fromStorage(written(body.body))
+    const before = p.parentId
+    if (body.parentId) place(state, p, body.parentId)
+    try {
+      publish(state, p, body.title, doc, body.version.message)
+    } catch (error) {
+      p.parentId = before
+      throw error
+    }
+    p.status = body.status
+    if (body.ownerId) p.ownerId = body.ownerId
+    return page(c, p)
+  },
+  updatePageTitle: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    publish(c.state, p, c.body.title, latest(p.versions).doc)
+    return page(c, p)
+  },
+  deletePage: ({ state, params, query }) => {
+    const p = pageIn(state, params.id)
+    if (query.get('purge') !== 'true') p.status = 'trashed'
+    else if (p.status !== 'trashed') throw new ApiError(400, 'Only a page in the trash can be deleted for good.')
+    else state.pages = state.pages.filter((o) => o !== p)
+    return undefined
+  },
+  getPageChildren: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    return part(c, `${v2}/pages/${p.id}/direct-children`, childrenOf(c.state, p.spaceId, p.id).map((o, i) => ({ id: o.id, status: o.status, title: latest(o.versions).title, type: 'page' as const, spaceId: o.spaceId, childPosition: i })))
+  },
+  // The nearest ones, so that asking again for the first of them gives the rest.
+  getPageAncestors: ({ state, params, query }) => ({ results: above(state, pageIn(state, params.id)).slice(-Number(query.get('limit') ?? 25)).map((p) => ({ id: p.id, type: 'page' })) }),
+  getPageDocument: ({ state, params }) => document(pageIn(state, params.id)),
+  savePageDocument: ({ state, params, body }) => {
+    const p = pageIn(state, params.id)
+    if (body.basedOn !== latest(p.versions).number) throw conflict()
+    publish(state, p, body.title, body.document, body.message)
+    delete p.draft
+    return document(p)
+  },
+  movePage: ({ state, params, body }) => {
+    const p = pageIn(state, params.id)
+    const after = body.after === null ? undefined : pageIn(state, body.after)
+    if (after && (after === p || after.parentId !== body.parentId || after.spaceId !== p.spaceId)) throw invalid('after', 'Choose a page with the same parent.')
+    place(state, p, body.parentId)
+    state.pages.splice(state.pages.indexOf(p), 1)
+    state.pages.splice(after ? state.pages.indexOf(after) + 1 : 0, 0, p)
+    return undefined
+  },
+  copyPage: (c) => {
+    const { state, params, body } = c
+    const p = pageIn(state, params.id)
+    if (body.parentId && pageIn(state, body.parentId).spaceId !== p.spaceId) throw invalid('parentId', 'Choose a page in the same space.')
+    const below = (from: MockPage, to: string) => {
+      for (const child of childrenOf(state, from.spaceId, from.id)) {
+        if (child.id === to) continue
+        below(child, create(state, p.spaceId, to, `${body.title}: ${latest(child.versions).title}`, latest(child.versions).doc).id)
+      }
+    }
+    const made = create(state, p.spaceId, body.parentId, body.title, latest(p.versions).doc)
+    if (body.withChildren) below(p, made.id)
+    return page(c, made)
+  },
+
+  getPageVersions: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const all = sorted(c.query, p.versions, { 'modified-date': (v) => v.number }, '-modified-date')
+    return part(c, `${v2}/pages/${p.id}/versions`, all.map((v) => ({ ...versionInfo(v), page: { id: p.id, title: v.title, body: shown(c.query, () => toStorage(v.doc)) } })))
+  },
+  getPageVersion: ({ state, params }) => {
+    const p = pageIn(state, params.id)
+    const v = versionIn(p, params.number!)
+    return { ...versionInfo(v), ...(v.number > 1 && { prevVersion: v.number - 1 }), ...(v !== latest(p.versions) && { nextVersion: v.number + 1 }) }
+  },
+  getVersionDocument: ({ state, params }) => {
+    const p = pageIn(state, params.id)
+    return document(p, versionIn(p, params.number!))
+  },
+  restoreVersion: ({ state, params }) => {
+    const p = pageIn(state, params.id)
+    const v = versionIn(p, params.number!)
+    publish(state, p, v.title, v.doc, `Version ${v.number}`)
+    return document(p)
+  },
+  getDraft: ({ state, params }) => pageIn(state, params.id).draft ?? fail(),
+  saveDraft: ({ state, params, body }) => (pageIn(state, params.id).draft = { ...body, savedAt: now() }),
+  deleteDraft: ({ state, params }) => {
+    delete pageIn(state, params.id).draft
+    return undefined
+  },
+
+  getPageAttachments: (c) => {
+    const p = pageIn(c.state, c.params.id)
+    const [type, name, status] = [c.query.get('mediaType'), c.query.get('filename'), c.query.has('status') ? values(c.query, 'status') : ['current']]
+    const found = c.state.files.filter((f) => f.pageId === p.id && status.includes(f.status)).map((f) => file(f)).filter((f) => (!type || f.mediaType === type) && (!name || f.title === name))
+    return part(c, `${v2}/pages/${p.id}/attachments`, sorted(c.query, found, { 'created-date': (f) => f.createdAt, 'modified-date': (f) => f.version.createdAt }), 50)
+  },
+  getAttachment: ({ state, params, query }) => file(fileIn(state, params.id), query.has('version') ? Number(query.get('version')) : undefined),
+  deleteAttachment: ({ state, params, query }) => {
+    const f = fileIn(state, params.id)
+    if (query.get('purge') !== 'true') f.status = 'trashed'
+    else if (f.status !== 'trashed') throw new ApiError(400, 'Only a file in the trash can be deleted for good.')
+    else state.files = state.files.filter((o) => o !== f)
+    return undefined
+  },
+  // The server reads the file before it calls this.
+  uploadAttachment: ({ state, params, form }) => {
+    const p = pageIn(state, params.id)
+    const [sent, comment] = [form?.get('file'), form?.get('comment')]
+    const data = sent instanceof File ? uploaded.get(sent) : undefined
+    if (!(sent instanceof File) || !data) throw invalid('file', 'Choose a file.')
+    let f = state.files.find((o) => o.pageId === p.id && o.status === 'current' && latest(o.versions).name === sent.name)
+    if (!f) state.files.push((f = { id: newId(state), pageId: p.id, status: 'current', versions: [] }))
+    f.versions.push({ name: sent.name, type: sent.type || 'application/octet-stream', data, comment: typeof comment === 'string' ? comment : '', authorId: state.user!.id, createdAt: now() })
+    return file(f)
+  },
+  downloadAttachment: ({ state, params, query }) => {
+    const f = fileIn(state, params.id)
+    const v = f.versions[Number(query.get('version') ?? f.versions.length) - 1] ?? fail()
+    return new Response(v.data, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(v.name)}` } })
+  },
+
+  getPageFooterComments: (c) => comments(c, 'footer', footer, `${v2}/pages/${pageIn(c.state, c.params.id).id}/footer-comments`, (o) => o.pageId === c.params.id && !o.parentId),
+  createFooterComment: (c) => footer(c, addComment(c.state, 'footer', c.body)),
+  getFooterComment: (c) => footer(c, commentIn(c.state, 'footer', c.params.id)),
+  updateFooterComment: (c) => footer(c, changeComment(commentIn(c.state, 'footer', c.params.id), c.body.version, c.body.body)),
+  deleteFooterComment: (c) => void removeComment(c.state, 'footer', c.params.id) as undefined,
+  getFooterCommentReplies: (c) => comments(c, 'footer', footer, `${v2}/footer-comments/${commentIn(c.state, 'footer', c.params.id).id}/children`, (o) => o.parentId === c.params.id),
+  getPageInlineComments: (c) => comments(c, 'inline', inline, `${v2}/pages/${pageIn(c.state, c.params.id).id}/inline-comments`, (o) => o.pageId === c.params.id && !o.parentId),
+  createInlineComment: (c) => {
+    const selection = c.body.inlineCommentProperties?.textSelection
+    if (!c.body.parentCommentId && !selection) throw invalid('inlineCommentProperties', 'Choose the text that the comment is about.')
+    return inline(c, addComment(c.state, 'inline', c.body, selection))
+  },
+  getInlineComment: (c) => inline(c, commentIn(c.state, 'inline', c.params.id)),
+  updateInlineComment: (c) => {
+    const comment = changeComment(commentIn(c.state, 'inline', c.params.id), c.body.version, c.body.body)
+    if (c.body.resolved === true) comment.resolution = 'resolved'
+    if (c.body.resolved === false && comment.resolution === 'resolved') comment.resolution = 'reopened'
+    return inline(c, comment)
+  },
+  deleteInlineComment: (c) => void removeComment(c.state, 'inline', c.params.id) as undefined,
+  getInlineCommentReplies: (c) => comments(c, 'inline', inline, `${v2}/inline-comments/${commentIn(c.state, 'inline', c.params.id).id}/children`, (o) => o.parentId === c.params.id),
+
+  search: (c) => {
+    const { state, query } = c
+    const words = query.get('query')!
+    const excerpt = (text: string) => {
+      const at = text.toLowerCase().indexOf(words.toLowerCase())
+      if (at < 0) return undefined
+      return [{ text: text.slice(Math.max(0, at - 60), at), match: false }, { text: text.slice(at, at + words.length), match: true }, { text: text.slice(at + words.length, at + 120), match: false }].filter((o) => o.text)
+    }
+    const found = state.pages.filter((p) => p.status === 'current').flatMap((p): Schemas['SearchResult'][] => {
+      const v = latest(p.versions)
+      const where = { spaceId: p.spaceId, spaceName: spaceIn(state, p.spaceId).name, pageId: p.id }
+      const text = excerpt(plainText(v.doc.content).trim()) ?? excerpt(v.title)
+      const files = state.files.filter((f) => f.pageId === p.id && f.status === 'current').map((f) => file(f))
+      return [
+        ...(text ? [{ ...where, type: 'page' as const, id: p.id, title: v.title, excerpt: text, modifiedAt: v.createdAt, authorId: v.authorId }] : []),
+        ...files.flatMap((f) => (excerpt(f.title) ? [{ ...where, type: 'attachment' as const, id: f.id, title: f.title, excerpt: excerpt(f.title)!, modifiedAt: f.version.createdAt, authorId: f.version.authorId }] : [])),
+      ]
+    })
+    const [spaceId, authorId, from, to] = ['spaceId', 'authorId', 'modifiedAfter', 'modifiedBefore'].map((n) => query.get(n))
+    return part(c, '/api/sophidora/1/search', found.filter((r) => (!spaceId || r.spaceId === spaceId) && (!authorId || r.authorId === authorId) && (!from || r.modifiedAt.slice(0, 10) >= from) && (!to || r.modifiedAt.slice(0, 10) <= to)))
+  },
+}
+
+/** The contents of files, which can only be read while waiting. */
+export const uploaded = new WeakMap<File, Uint8Array<ArrayBuffer>>()
