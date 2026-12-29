@@ -2,6 +2,7 @@
 node_modules/
 /web/dist/*
 !/web/dist/.gitkeep
+/web/*.tsbuildinfo
 /web/test-results/
 /web/playwright-report/
 /web/e2e/.session.json
