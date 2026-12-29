@@ -22,5 +22,8 @@ Gidora at the same commit.
 Sending emails about pages in internal/notifications/ and the page to turn them
 off are adapted from Gidora at the same commit.
 
+The release workflow, RELEASING.md, .github/release-docker.md and the scripts for
+releases and upgrades in scripts/ are adapted from Gidora at the same commit.
+
 Storing files, their previews and the S3 client in internal/attachments/ and
 internal/s3/ are adapted from Gidora at the same commit.

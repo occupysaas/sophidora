@@ -79,3 +79,5 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 73 | 2026-12-29 | P5 | Whoever may delete pages may archive them and bring them back. | All three decide which pages are in the tree. |
 | 74 | 2026-12-29 | E7 | A label can have any characters but spaces, control characters, commas and colons, in small letters. An import puts a hyphen in their place. | Every imported label fits, and languages other than English work. [Design](../superpowers/specs/2026-12-29-e7-labels-design.md) |
 | 75 | 2026-12-29 | E7 | Changing labels needs the right to edit the page, but makes no version and tells nobody. | They sort pages. They aren't part of the text. |
+| 76 | 2026-12-29 | R1 | Previews are numbered `0.1.0-rc.1` and so on, and there is no image `latest`. | It is the same as in Gidora, and nobody gets a new version without choosing it. [Design](../superpowers/specs/2026-12-29-r1-releases-design.md) |
+| 77 | 2026-12-29 | R1 | A release stops at the start unless someone has to approve it. | GitHub makes a missing environment without reviewers, and a tag alone would publish. |
