@@ -23,7 +23,8 @@ var repeated = regexp.MustCompile(`"cqlQuery":"(?:[^"\\]|\\.)*"`)
 // what the person did themselves.
 var quiet = []string{
 	"/healthz", "/api/sophidora/1/session", "/api/sophidora/1/tokens", "/api/sophidora/1/sign-in", "/api/sophidora/1/oidc/start",
-	"/api/sophidora/1/oidc/callback", "/api/sophidora/1/oidc/signed-out", "/api/sophidora/1/spaces/{id}/rights", "/api/sophidora/1/spaces/{id}/permissions",
+	"/api/sophidora/1/oidc/callback", "/api/sophidora/1/oidc/signed-out", "/api/sophidora/1/gidora/status", "/api/sophidora/1/gidora/connect", "/api/sophidora/1/gidora/callback",
+	"/api/sophidora/1/spaces/{id}/rights", "/api/sophidora/1/spaces/{id}/permissions",
 	"/api/sophidora/1/groups", "/api/sophidora/1/groups/{id}/members", "/api/sophidora/1/imported-people", "/api/sophidora/1/imports", "/api/sophidora/1/people",
 	"/api/sophidora/1/notifications/count", "/api/sophidora/1/notification-settings", "/api/sophidora/1/pages/{id}/watch", "/api/sophidora/1/spaces/{id}/watch",
 	"/wiki/rest/api/user/current", "/wiki/api/v2/pages/{id}/ancestors", "/api/sophidora/1/pages/{id}/restrictions",

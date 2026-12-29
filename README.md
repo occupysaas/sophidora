@@ -76,6 +76,20 @@ To back up both, copy the database first and then the bucket. A file that nothin
 more stays for 7 days (`SOPHIDORA_S3_KEEP_DAYS`), so the bucket has every file that a copy
 of the database from those days names.
 
+## Connecting to Gidora
+
+To show live Gidora issue titles, statuses and JQL search tables on pages (strictly under each
+reader's own Gidora permissions), register a confidential OAuth program in Gidora's **OAuth
+programs** settings with redirect URI `<SOPHIDORA_URL>/api/sophidora/1/gidora/callback` and
+scopes `read:jira-work offline_access`, then set:
+
+- `SOPHIDORA_URL` — Sophidora's public address
+- `SOPHIDORA_GIDORA_URL` — Gidora's base URL (e.g. `https://tracker.example.org`)
+- `SOPHIDORA_GIDORA_CLIENT_ID` and `SOPHIDORA_GIDORA_CLIENT_SECRET` — from Gidora
+- `SOPHIDORA_GIDORA_TOKEN_KEY` — 32-byte key in hex or base64 (e.g. `openssl rand -base64 32`) to encrypt stored per-user OAuth tokens at rest; see [Running Sophidora safely](docs/security.md#secrets)
+
+Each person connects once from a page or from their Account page and can disconnect at any time.
+
 ## Upgrade
 
 Make a backup first. Sophidora changes the database when a new version starts, and an older

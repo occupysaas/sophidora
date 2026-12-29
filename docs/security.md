@@ -28,8 +28,13 @@ wiki.example.com {
 
 ## Secrets
 
-- Give settings such as `SOPHIDORA_SMTP_PASSWORD` in a file `.env` that only you can read
-  (`chmod 600 .env`), not on the command line, where others on the computer can see them.
+- Give settings such as `SOPHIDORA_SMTP_PASSWORD`, `SOPHIDORA_GIDORA_CLIENT_SECRET` and
+  `SOPHIDORA_GIDORA_TOKEN_KEY` in a file `.env` that only you can read (`chmod 600 .env`), not on
+  the command line, where others on the computer can see them.
+- `SOPHIDORA_GIDORA_TOKEN_KEY` is a 32-byte key (64 hex digits or base64) that encrypts each
+  person's stored Gidora OAuth access and refresh tokens with AES-256-GCM. Generate it with a
+  cryptographic source such as `openssl rand -base64 32`. Keep a copy with your backups; if you
+  replace the key, people will need to connect Gidora again.
 - Passwords and API tokens are stored only as hashes. A copy of the database still has
   everything that people wrote. Encrypt backups and keep them on another computer.
 - Exports of Confluence have the pages of a whole space. Delete them from the page "Import from

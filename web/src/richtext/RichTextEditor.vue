@@ -7,6 +7,7 @@ import { EditorView, type NodeView } from 'prosemirror-view'
 import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, render, shallowRef, useTemplateRef, watch, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { freeName, sizeText, upload } from '../files/files'
+import { useGidoraStatus } from '../gidora/gidora'
 import { drawing } from '../pages/DocumentView'
 import { pageLink, pages, withoutSite, type PageName } from '../links/links'
 import { useSessionStore } from '../stores/session'
@@ -28,7 +29,8 @@ import { asked, complete, linkTo, startMention } from './suggest'
 import SuggestList from './SuggestList.vue'
 import { isPanel, panelNames, setting, type Panel } from './blocks/blocks'
 import BlockTools from './blocks/BlockTools.vue'
-import { addColumns, addFrame, addMacro, addStatus } from './blocks/commands'
+import { addColumns, addFrame, addGidoraIssues, addMacro, addStatus } from './blocks/commands'
+import GidoraBlockDialog from './blocks/GidoraBlockDialog.vue'
 import { addTable } from './tables/commands'
 import TableTools from './tables/TableTools.vue'
 import { tableView } from './tables/view'
@@ -41,6 +43,8 @@ const props = defineProps<{ document: Doc; page: string; busy?: boolean; noFiles
 const emit = defineEmits<{ change: []; uploading: [value: boolean] }>()
 const { t, locale } = useI18n()
 const session = useSessionStore()
+const gidora = useGidoraStatus()
+const gidoraDialog = ref(false)
 const field = inject(fieldKey)
 provide(fieldKey, undefined) // the field's label is for the text, not for the tools
 const page = useTemplateRef<HTMLElement>('page')
@@ -273,11 +277,21 @@ const tools = computed<Tool[]>(() => {
   ]
 })
 
-type Block = Panel | 'mention' | 'expand' | 'status' | 'columns' | 'toc' | 'children'
-const blocks: Record<Block, Command> = {
+type Block = Panel | 'mention' | 'expand' | 'status' | 'columns' | 'toc' | 'children' | 'gidora'
+const blocks: Record<Exclude<Block, 'gidora'>, Command> = {
   mention: startMention,
   info: addFrame('info'), tip: addFrame('tip'), note: addFrame('note'), warning: addFrame('warning'), panel: addFrame('panel'), expand: addFrame('expand'),
   status: (s, dispatch) => addStatus(t('blocks.status'))(s, dispatch), columns: addColumns, toc: addMacro('toc'), children: addMacro('children'),
+}
+function chooseBlock(value: Block) {
+  if (value === 'gidora') {
+    gidoraDialog.value = true
+    return
+  }
+  run(blocks[value])
+}
+function insertGidoraBlock(jql: string, maxIssues: number) {
+  run(addGidoraIssues(jql, maxIssues))
 }
 /** Comments have only those that make sense in one. */
 const blockOptions = computed(() => ([
@@ -292,7 +306,12 @@ const blockOptions = computed(() => ([
   { value: 'columns', label: t('blocks.columns') },
   { value: 'toc', label: t('blocks.toc') },
   { value: 'children', label: t('blocks.children') },
-] satisfies { value: Block; label: string }[]).filter(({ value }) => !(props.noFiles && ['columns', 'toc', 'children'].includes(value)) && blocks[value](state.value)))
+  ...(gidora.value?.enabled ? [{ value: 'gidora' as const, label: t('gidora.issuesBlock') }] : []),
+] satisfies { value: Block; label: string }[]).filter(({ value }) => {
+  if (props.noFiles && ['columns', 'toc', 'children', 'gidora'].includes(value)) return false
+  if (value === 'gidora') return addGidoraIssues('x', 20)(state.value)
+  return blocks[value](state.value)
+}))
 
 const style = computed({ get: () => currentStyle(state.value), set: (value) => run(setStyle(value)) })
 const styles = computed(() => [
@@ -351,7 +370,7 @@ function removeLink() {
       <FormRow toolbar class="p-1">
         <FormField class="w-36" :label="t('editor.style')"><SelectInput v-model="style" :options="styles" /></FormField>
         <FormActions>
-          <ChoiceMenu v-if="blockOptions.length" start icon="plus" :label="t('blocks.add')" :options="blockOptions" @choose="run(blocks[$event])" />
+          <ChoiceMenu v-if="blockOptions.length" start icon="plus" :label="t('blocks.add')" :options="blockOptions" @choose="chooseBlock" />
           <div role="toolbar" :aria-label="t('editor.tools')" class="flex min-w-0 flex-1 flex-wrap" @keydown="move">
             <IconButton
               v-for="(tool, i) in tools"
@@ -390,6 +409,7 @@ function removeLink() {
     <input ref="chooser" type="file" multiple class="hidden" :aria-label="t('editor.picture')" @change="chosen" />
     <div ref="page" @focusin="focused = true" @focusout="focused = false" />
     <SuggestList v-if="suggesting" ref="suggestions" :asked="suggesting" :at="placeOf" @choose="run(complete(suggesting, $event))" @active="active = $event" />
+    <GidoraBlockDialog v-model:open="gidoraDialog" @save="insertGidoraBlock" />
     <p role="status" class="px-3 text-sm text-muted wrap-anywhere">{{ adding && t('files.adding', { name: adding }) }}</p>
     <div role="alert"><p v-if="problem" class="px-3 pb-2 text-sm font-bold text-accent">{{ problem }}</p></div>
   </div>

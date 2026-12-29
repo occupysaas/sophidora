@@ -174,6 +174,13 @@ function moved() {
 const removing = ref<Schemas['PageRemoval']['to']>('trashed')
 const returning = ref(false)
 const backProblem = ref('')
+const gidoraProblem = ref('')
+watch(() => route.query.gidora, (value) => {
+  if (typeof value !== 'string' || !value) return
+  gidoraProblem.value = t(value === 'denied' ? 'gidora.connectDenied' : 'gidora.connectFailed')
+  const { gidora: _, ...rest } = route.query
+  void router.replace({ query: rest })
+}, { immediate: true })
 async function bringBack() {
   if (returning.value) return
   returning.value = true
@@ -207,7 +214,7 @@ function deleted() {
   <EmptyState v-else-if="state === 'missing'" :title="t('notFound.text')"><AppButton to="/spaces">{{ t('home.open') }}</AppButton></EmptyState>
   <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
   <article v-else>
-    <div role="alert"><p v-if="watchFailed || backProblem" class="mb-4 font-bold text-accent">{{ backProblem || t('error.connection') }}</p></div>
+    <div role="alert"><p v-if="watchFailed || backProblem || gidoraProblem" class="mb-4 font-bold text-accent">{{ backProblem || gidoraProblem || t('error.connection') }}</p></div>
     <p role="status"><span v-if="said" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ said }}</span></p>
     <p v-if="page!.status !== 'current'" class="mb-4 w-fit rounded bg-tag px-3 py-1 font-bold">{{ t(page!.status === 'trashed' ? 'page.trashed' : 'removed.isArchived') }}</p>
     <p v-if="document_!.restriction !== 'none'" class="mb-4 w-fit rounded bg-tag px-3 py-1 text-sm font-bold">{{ t(document_!.restriction === 'view' ? 'restrict.pageView' : 'restrict.pageEdit') }}</p>

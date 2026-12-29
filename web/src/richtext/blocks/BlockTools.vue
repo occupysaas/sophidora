@@ -11,6 +11,7 @@ import SelectInput from '../../ui/SelectInput.vue'
 import TextInput from '../../ui/TextInput.vue'
 import { colourNames, colourOf, colours, isPanel, layoutNames, layouts, panelNames, panels, setting, withSetting, type Layout } from './blocks'
 import { change, currentBlock, remove, setColumns } from './commands'
+import GidoraBlockDialog from './GidoraBlockDialog.vue'
 
 // Names the block with the cursor. Its settings open below, as they would cover
 // the text on a phone.
@@ -21,15 +22,37 @@ const block = computed(() => currentBlock(props.state))
 const name = computed(() => {
   const { kind, attrs } = block.value!
   if (kind === 'panel') return t(isPanel(attrs.name) ? panelNames[attrs.name] : 'blocks.panel')
-  return t(({ expand: 'blocks.expand', status: 'blocks.status', toc: 'blocks.toc', children: 'blocks.children', columns: 'blocks.columns', code: 'editor.codeBlock' } as const)[kind])
+  return t(({ expand: 'blocks.expand', status: 'blocks.status', toc: 'blocks.toc', children: 'blocks.children', gidora: 'gidora.issuesBlock', columns: 'blocks.columns', code: 'editor.codeBlock' } as const)[kind])
 })
 const open = ref(false)
+const gidoraDialog = ref(false)
 const fields = useTemplateRef<HTMLElement>('fields')
 watch(fields, (row) => row?.querySelector<HTMLElement>('input, select')?.focus())
-watch(() => `${block.value?.at} ${block.value?.kind}`, () => (open.value = false))
+watch(() => `${block.value?.at} ${block.value?.kind}`, () => {
+  open.value = false
+  gidoraDialog.value = false
+})
 function close() {
   open.value = false
+  gidoraDialog.value = false
   emit('close')
+}
+function editBlock() {
+  if (block.value?.kind === 'gidora') {
+    gidoraDialog.value = true
+    return
+  }
+  if (open.value) close()
+  else open.value = true
+}
+function saveGidora(jql: string, maxIssues: number) {
+  const now = block.value
+  if (!now || now.kind !== 'gidora') return
+  let next = withSetting(now.attrs, 'jqlQuery', jql)
+  next = withSetting(next, 'jql', '')
+  next = withSetting(next, 'maximumIssues', String(maxIssues))
+  gidoraDialog.value = false
+  emit('run', change(now, next))
 }
 const form = reactive({ kind: '', title: '', colour: '', level: '', columns: '', language: '' })
 watch(() => (block.value ? JSON.stringify([open.value, block.value.at, block.value.kind, block.value.attrs]) : ''), () => {
@@ -71,9 +94,17 @@ function apply() {
   <div v-if="block" role="group" :aria-label="t('blocks.settings')" class="border-t border-hair">
     <div class="flex items-center px-1">
       <span class="grow px-2 text-sm font-bold">{{ name }}</span>
-      <IconButton v-if="block.kind !== 'children'" icon="edit" :label="t('blocks.change')" :aria-expanded="open" @mousedown.prevent @click="open ? close() : (open = true)" />
+      <IconButton v-if="block.kind !== 'children'" icon="edit" :label="t('blocks.change')" :aria-expanded="block.kind === 'gidora' ? gidoraDialog : open" @mousedown.prevent @click="editBlock" />
       <IconButton icon="trash" :label="t('blocks.remove')" @mousedown.prevent @click="emit('run', remove(block))" />
     </div>
+    <GidoraBlockDialog
+      v-if="block.kind === 'gidora'"
+      v-model:open="gidoraDialog"
+      editing
+      :initial-jql="setting(block.attrs, 'jqlQuery') || setting(block.attrs, 'jql')"
+      :initial-max="Number(setting(block.attrs, 'maximumIssues')) || 20"
+      @save="saveGidora"
+    />
     <div v-if="open" ref="fields" class="border-t border-hair px-3 pt-2" @keydown.esc.stop.prevent="close" @keydown.enter="($event.target as HTMLElement).tagName === 'INPUT' && ($event.preventDefault(), apply())">
       <FormRow>
         <FormField v-if="block.kind === 'panel'" :label="t('blocks.kind')"><SelectInput v-model="form.kind" :options="kinds" /></FormField>

@@ -26,6 +26,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/attachments"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/confluence"
+	"github.com/occupysaas/sophidora/internal/gidora"
 	"github.com/occupysaas/sophidora/internal/mail"
 	"github.com/occupysaas/sophidora/internal/notifications"
 	"github.com/occupysaas/sophidora/internal/s3"
@@ -74,6 +75,10 @@ Settings, from the environment:
   SOPHIDORA_OIDC_CLIENT_SECRET  leave empty for a public client
   SOPHIDORA_OIDC_NAME           the provider's name, for the button
   SOPHIDORA_OIDC_SIGN_OUT       true to go on to the provider after signing out, to sign out there too
+  SOPHIDORA_GIDORA_URL          base URL of the Gidora server for live issue links and search blocks
+  SOPHIDORA_GIDORA_CLIENT_ID    confidential OAuth client ID registered in Gidora
+  SOPHIDORA_GIDORA_CLIENT_SECRET confidential OAuth client secret registered in Gidora
+  SOPHIDORA_GIDORA_TOKEN_KEY    32-byte hex or base64 key for encrypting stored Gidora OAuth tokens
   SOPHIDORA_FILE_MB             largest file on a page in MiB, 100 by default; 0 turns files off
   SOPHIDORA_S3_URL              address of a bucket for files, such as https://s3.example.com/bucket or
                                 https://bucket.s3.example.com. Without it, they stay in the database
@@ -191,6 +196,23 @@ func provider() (auth.OIDCConfig, error) {
 	return c, nil
 }
 
+func gidoraConfig() (gidora.Config, error) {
+	c := gidora.Config{
+		URL:          os.Getenv("SOPHIDORA_GIDORA_URL"),
+		ClientID:     os.Getenv("SOPHIDORA_GIDORA_CLIENT_ID"),
+		ClientSecret: os.Getenv("SOPHIDORA_GIDORA_CLIENT_SECRET"),
+	}
+	if rawKey := strings.TrimSpace(os.Getenv("SOPHIDORA_GIDORA_TOKEN_KEY")); rawKey != "" {
+		key, err := gidora.ParseKey(rawKey)
+		if err != nil {
+			return c, err
+		}
+		c.TokenKey = key
+		c.HasTokenKey = true
+	}
+	return c, nil
+}
+
 func sender(site string) (*mail.Sender, error) {
 	return mail.New(mail.Config{
 		Addr:     os.Getenv("SOPHIDORA_SMTP_ADDR"),
@@ -269,6 +291,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err != nil {
 		return err
 	}
+	gidoraCfg, err := gidoraConfig()
+	if err != nil {
+		return err
+	}
 	networks, err := proxies()
 	if err != nil {
 		return err
@@ -299,7 +325,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err := stored.Check(ctx); err != nil {
 		return err
 	}
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, Email: post != nil, Imports: exports, OIDC: oidc, Proxies: networks})
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, Email: post != nil, Imports: exports, OIDC: oidc, Gidora: gidoraCfg, Proxies: networks})
 	if err != nil {
 		return err
 	}

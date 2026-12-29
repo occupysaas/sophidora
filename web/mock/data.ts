@@ -121,6 +121,16 @@ export function seed() {
     settings: { email: true, language: 'en', available: true } as Schemas['NotificationSettings'],
     /** The pages and spaces that Ada watches. */
     watched: ['102'],
+    gidora: {
+      enabled: true,
+      url: 'https://tracker.example.org',
+      connected: true,
+      issues: [
+        { key: 'BIKE-1', summary: 'Replace worn brake pads', status: 'In Progress', statusCategory: 'indeterminate', issueType: 'Task', assignee: ada.name, url: 'https://tracker.example.org/browse/BIKE-1' },
+        { key: 'BIKE-2', summary: 'True the rear wheel', status: 'Done', statusCategory: 'done', issueType: 'Task', assignee: mei.name, url: 'https://tracker.example.org/browse/BIKE-2' },
+        { key: 'BIKE-3', summary: 'Order chain oil', status: 'To Do', statusCategory: 'new', issueType: 'Bug', assignee: '', url: 'https://tracker.example.org/browse/BIKE-3' },
+      ] as Schemas['GidoraIssue'][],
+    },
     nextId: 1000,
   }
 }

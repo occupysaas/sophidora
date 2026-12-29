@@ -183,6 +183,12 @@ a .page-link { text-decoration: none; }
 .page-macro-name { font-size: 0.875rem; color: var(--muted); }
 .page-unknown { border-radius: 0.25rem; background: var(--tag); padding: 0.125rem 0.5rem; }
 .page-unknown summary { min-height: 1.75rem; cursor: pointer; }
+.page-gidora-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; border: 1px solid var(--hair); border-radius: 0.25rem; background: var(--tag); padding: 0.125rem 0.5rem; vertical-align: baseline; }
+.page-gidora-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; min-height: 1.5rem; }
+.page-gidora-connect { display: inline-flex; align-items: center; min-height: 1.5rem; font-size: 0.875rem; font-weight: 700; }
+.page-gidora-block { border: 1px solid var(--hair); border-radius: 0.25rem; padding: 0.75rem; }
+.page-text a.page-gidora-cta { display: inline-flex; align-items: center; min-height: 2.75rem; border: 1px solid var(--accent); border-radius: 0.25rem; background: var(--accent); padding: 0.5rem 1rem; font-weight: 700; color: var(--accent-ink); text-decoration: none; }
+.page-text a.page-gidora-cta:hover { background: var(--accent-hover); }
 
 /* The same text in the editor. */
 .page-text.ProseMirror { max-width: none; min-height: 14rem; padding: 0.75rem; white-space: break-spaces; outline: none; }

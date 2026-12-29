@@ -15,6 +15,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/comments"
 	"github.com/occupysaas/sophidora/internal/confluence"
+	"github.com/occupysaas/sophidora/internal/gidora"
 	"github.com/occupysaas/sophidora/internal/httpapi"
 	"github.com/occupysaas/sophidora/internal/labels"
 	"github.com/occupysaas/sophidora/internal/links"
@@ -36,8 +37,9 @@ type Config struct {
 	Files *attachments.Service
 	// URL is the site's public address without a final slash. If it's empty,
 	// links use the address of each request.
-	URL  string
-	OIDC auth.OIDCConfig
+	URL    string
+	OIDC   auth.OIDCConfig
+	Gidora gidora.Config
 	// Imports says where exports are.
 	Imports confluence.Service
 	// Email says whether email is set up.
@@ -119,6 +121,9 @@ func routes(c Config) (*http.ServeMux, error) {
 	files.Origin, accounts.FileLimit = accounts.Origin, files.Limit
 	files.Routes(mux, accounts)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
+		return nil, err
+	}
+	if err := (&gidora.Service{DB: c.DB, Config: c.Gidora, Origin: c.URL}).Routes(mux, accounts); err != nil {
 		return nil, err
 	}
 	// API paths never fall back to the web app: a program that asks for a

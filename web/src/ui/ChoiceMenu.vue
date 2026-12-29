@@ -67,7 +67,7 @@ function onFocusOut(event: FocusEvent) {
       v-if="open"
       role="menu"
       :aria-label="label"
-      class="absolute top-full z-10 mt-1 grid max-h-[70dvh] overflow-y-auto w-max max-w-[calc(100vw-2rem)] min-w-48 rounded border border-rule bg-bg p-1 text-ink shadow-lg"
+      class="absolute top-full z-10 mt-1 grid max-h-[min(18rem,50dvh)] overflow-y-auto w-max max-w-[calc(100vw-2rem)] min-w-48 rounded border border-rule bg-bg p-1 text-ink shadow-lg"
       :class="start ? 'start-0' : 'end-0'"
       @keydown="move"
     >

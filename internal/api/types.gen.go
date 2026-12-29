@@ -2016,6 +2016,48 @@ type FooterComments struct {
 	Results         []FooterComment `json:"results"`
 }
 
+// GidoraIssue defines model for GidoraIssue.
+type GidoraIssue struct {
+	Assignee       string `json:"assignee"`
+	IssueType      string `json:"issueType"`
+	Key            string `json:"key"`
+	Status         string `json:"status"`
+	StatusCategory string `json:"statusCategory"`
+	Summary        string `json:"summary"`
+	Url            string `json:"url"`
+}
+
+// GidoraIssuesRequest defines model for GidoraIssuesRequest.
+type GidoraIssuesRequest struct {
+	Keys []string `json:"keys"`
+}
+
+// GidoraIssuesResponse defines model for GidoraIssuesResponse.
+type GidoraIssuesResponse struct {
+	Connected bool                   `json:"connected"`
+	Issues    map[string]GidoraIssue `json:"issues"`
+}
+
+// GidoraSearchRequest defines model for GidoraSearchRequest.
+type GidoraSearchRequest struct {
+	Jql   string `json:"jql"`
+	Limit *int   `json:"limit,omitempty"`
+}
+
+// GidoraSearchResponse defines model for GidoraSearchResponse.
+type GidoraSearchResponse struct {
+	Connected bool          `json:"connected"`
+	HasMore   bool          `json:"hasMore"`
+	Issues    []GidoraIssue `json:"issues"`
+}
+
+// GidoraStatus defines model for GidoraStatus.
+type GidoraStatus struct {
+	Connected bool   `json:"connected"`
+	Enabled   bool   `json:"enabled"`
+	Url       string `json:"url"`
+}
+
 // Group defines model for Group.
 type Group struct {
 	// Id A number, written as text.
@@ -3150,6 +3192,30 @@ type GetThreadRepliesParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// FinishGidoraParams defines parameters for FinishGidora.
+type FinishGidoraParams struct {
+	// State State returned by Gidora.
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// Code Authorization code returned by Gidora.
+	Code *string `form:"code,omitempty" json:"code,omitempty"`
+
+	// Iss Issuer returned by Gidora (RFC 9207).
+	Iss *string `form:"iss,omitempty" json:"iss,omitempty"`
+
+	// Error Error code if authorization was refused.
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+
+	// ErrorDescription Error detail if authorization was refused.
+	ErrorDescription *string `form:"error_description,omitempty" json:"error_description,omitempty"`
+}
+
+// ConnectGidoraParams defines parameters for ConnectGidora.
+type ConnectGidoraParams struct {
+	// ReturnTo Relative path on this site to return to after connecting.
+	ReturnTo *string `form:"returnTo,omitempty" json:"returnTo,omitempty"`
+}
+
 // GetGroupsParams defines parameters for GetGroups.
 type GetGroupsParams struct {
 	Query  *string `form:"query,omitempty" json:"query,omitempty"`
@@ -3799,6 +3865,12 @@ type UpdateCommentJSONRequestBody = CommentUpdate
 
 // SetCommentResolutionJSONRequestBody defines body for SetCommentResolution for application/json ContentType.
 type SetCommentResolutionJSONRequestBody = CommentResolution
+
+// GetGidoraIssuesJSONRequestBody defines body for GetGidoraIssues for application/json ContentType.
+type GetGidoraIssuesJSONRequestBody = GidoraIssuesRequest
+
+// SearchGidoraIssuesJSONRequestBody defines body for SearchGidoraIssues for application/json ContentType.
+type SearchGidoraIssuesJSONRequestBody = GidoraSearchRequest
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupName
