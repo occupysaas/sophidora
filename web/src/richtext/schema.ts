@@ -2,7 +2,9 @@
 // know is carried along unchanged: unknown content as a block of its own, other
 // attributes in `extra` of what they belong to. So saving never loses them.
 import { Fragment, Schema, type Mark as EditorMark, type MarkSpec, type Node as EditorNode, type NodeSpec } from 'prosemirror-model'
+import { TableMap } from 'prosemirror-tables'
 import { formats, isSafeLink, startOf, type Doc, type Mark, type Node } from './doc'
+import { pixels, readWidths, widthsIn, withWidth, writeWidths } from './tables/widths'
 
 type Attrs = Record<string, unknown>
 const extra = { extra: { default: null } }
@@ -34,17 +36,25 @@ function columns(cell: HTMLTableCellElement) {
   return Math.max(1, ...[...(cell.closest('table')?.rows ?? [])].map((row) => row.cells.length))
 }
 const cell = (tag: 'td' | 'th'): NodeSpec => ({
+  tableRole: tag === 'td' ? 'cell' : 'header_cell',
   content: 'block+',
   isolating: true,
-  attrs: { colspan: { default: null }, rowspan: { default: null }, ...extra },
+  // The widths of the columns that it covers, in pixels.
+  attrs: { colspan: { default: 1 }, rowspan: { default: 1 }, colwidth: { default: null }, ...extra },
   parseDOM: [{
     tag,
     getAttrs: (dom) => {
       const [across, down] = [columns(dom as HTMLTableCellElement), (dom as HTMLTableCellElement).rowSpan]
-      return { colspan: across > 1 ? across : null, rowspan: down > 1 ? down : null, extra: fromPage(dom, 'data-extra') }
+      const widths = (dom.dataset.widths ?? '').split(',').map(Number)
+      return {
+        colspan: Math.max(1, across),
+        rowspan: Math.max(1, down),
+        colwidth: widths.length === across && widths.some(Boolean) && widths.every((w) => Number.isInteger(w) && w >= 0) ? widths : null,
+        extra: fromPage(dom, 'data-extra'),
+      }
     },
   }],
-  toDOM: (node) => [tag, { colspan: node.attrs.colspan, rowspan: node.attrs.rowspan, ...kept(node) }, 0],
+  toDOM: (node) => [tag, { ...(node.attrs.colspan > 1 && { colspan: node.attrs.colspan }), ...(node.attrs.rowspan > 1 && { rowspan: node.attrs.rowspan }), ...(node.attrs.colwidth && { 'data-widths': node.attrs.colwidth.join() }), ...kept(node) }, 0],
 })
 const mark = (tags: string[], spec: MarkSpec = {}): MarkSpec => ({ parseDOM: tags.map((tag) => ({ tag })), toDOM: () => [tags[0]!, 0], ...spec })
 const unknown = (tag: string): NodeSpec => ({
@@ -93,12 +103,15 @@ export const schema = new Schema({
     }),
     table: block({
       content: 'tableRow+',
+      tableRole: 'table',
+      // How many columns the page's own `columns` are for.
+      attrs: { columnsFor: { default: null } },
       isolating: true,
       parseDOM: [{ tag: 'table', getAttrs: (dom) => ({ extra: fromPage(dom, 'data-extra') }) }],
       toDOM: (node) => ['div', { class: 'page-table' }, ['table', kept(node), ['tbody', 0]]],
     }),
     // A row can be empty if cells above reach into all of it.
-    tableRow: { content: '(tableCell | tableHeader)*', attrs: extra, parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+    tableRow: { tableRole: 'row', content: '(tableCell | tableHeader)*', attrs: extra, parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
     tableCell: cell('td'),
     tableHeader: cell('th'),
     rule: block({ parseDOM: [{ tag: 'hr' }], toDOM: () => ['hr'] }),
@@ -205,13 +218,60 @@ function nodeIn(node: Node, inText: boolean): EditorNode {
   const kind = schema.nodes[type]
   if (!kind || type === 'text' || type === 'doc' || type.startsWith('unknown') || (type === 'macro' && !attrs?.rich)) return asUnknown()
   if (['tableRow', 'tableCell', 'tableHeader', 'listItem', 'taskItem', 'layoutSection', 'layoutColumn'].includes(type) ? inText : kind.isInline !== inText) return asUnknown()
-  const { known, extra } = split(own[type] ?? [], attrs)
+  const { known, extra: rest } = split(own[type] ?? [], attrs)
+  let extra = rest
   // Some hold nothing, but the editor needs a line to type in.
   const inside = content.length || kind.validContent(Fragment.empty) || type === 'layout' || type === 'layoutSection' ? content : [{ type: 'paragraph', attrs: { bare: true } }]
   const children = Fragment.from(kind.inlineContent ? inside.map((n) => nodeIn(n, true)) : linesIn(inside))
+  if (type === 'tableCell' || type === 'tableHeader') {
+    for (const name of ['colspan', 'rowspan']) known[name] = Math.max(1, Math.trunc(Number(known[name] ?? 1)) || 1)
+    if (Number(known.colspan) > mostColumns) return asUnknown()
+    // Some pages write a span of 1, which stays so.
+    const ones = Object.fromEntries(['colspan', 'rowspan'].flatMap((name) => (attrs?.[name] === 1 ? [[name, 1]] : [])))
+    if (Object.keys(ones).length) extra = { ...extra, ...ones }
+  }
   // Not every program numbers its tasks. Only new ones get a number from us.
   if (type === 'taskItem') known.id ??= ''
-  return kind.validContent(children) ? kind.create({ ...known, extra }, children, marks) : asUnknown()
+  if (!kind.validContent(children)) return asUnknown()
+  const made = kind.create({ ...known, extra }, children, marks)
+  return type === 'table' ? (tableIn(made) ?? asUnknown()) : made
+}
+
+// What HTML allows, and what the editor can take without getting stuck.
+const mostColumns = 1000
+const mostCells = 200_000
+/** Gives the cells the widths of their columns. */
+function tableIn(table: EditorNode): EditorNode | undefined {
+  const across = Math.max(...table.children.map((row) => row.children.reduce((sum, c) => sum + Number(c.attrs.colspan), 0)))
+  if (across * table.childCount > mostCells) return
+  const { width } = TableMap.get(table)
+  let made = table.type.create({ ...table.attrs, columnsFor: width }, table.content)
+  readWidths(table.attrs.extra?.columns).slice(0, width).forEach((size, col) => {
+    if (!pixels(size)) return
+    const attrs = new Map(withWidth(made, col, pixels(size)).map((c) => [c.pos, c.attrs]))
+    let pos = 0
+    made = made.copy(Fragment.from(made.children.map((row) => {
+      pos++
+      const cells = row.children.map((c) => {
+        const now = attrs.has(pos) ? c.type.create(attrs.get(pos), c.content) : c
+        pos += c.nodeSize
+        return now
+      })
+      pos++
+      return row.copy(Fragment.from(cells))
+    })))
+  })
+  return made
+}
+/** The page's own columns if nothing changed them, or new ones. */
+function columnsOut(table: EditorNode): string | undefined {
+  const before = table.attrs.extra?.columns as string | undefined
+  const widths = widthsIn(table)
+  if (before !== undefined && table.attrs.columnsFor === widths.length) {
+    const read = readWidths(before)
+    if (widths.every((w, i) => w === pixels(read[i]))) return before
+  }
+  return widths.some(Boolean) ? writeWidths(widths) : undefined
 }
 
 /** Numbers the text that has no paragraph around it. Only two pieces that were
@@ -246,8 +306,14 @@ function nodeOut(node: EditorNode): Node {
     const { marks: _, ...rest } = node.attrs.json as Node
     return { ...rest, ...marks }
   }
-  const { extra, ...known } = node.attrs
+  const { extra, columnsFor: _for, colwidth: _widths, ...known } = node.attrs
   const attrs = { ...extra, ...Object.fromEntries(Object.entries(known).filter(([, value]) => value !== null)), ...(known.bare && { bare: true }) }
+  for (const name of ['colspan', 'rowspan']) if (known[name] === 1 && !extra?.[name]) delete attrs[name]
+  if (node.type === schema.nodes.table) {
+    const columns = columnsOut(node)
+    if (columns) attrs.columns = columns
+    else delete attrs.columns
+  }
   return {
     type: node.type.name,
     ...(Object.keys(attrs).length > 0 && { attrs }),

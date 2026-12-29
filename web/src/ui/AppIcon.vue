@@ -29,6 +29,10 @@ const paths = {
   undo: 'M4 9h10a5 5 0 0 1 0 10H8M8 5L4 9l4 4',
   redo: 'M20 9H10a5 5 0 0 0 0 10h6M16 5l4 4-4 4',
   picture: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 8.5a.5.5 0 1 0 0 1a.5.5 0 1 0 0-1',
+  table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M12 5v14',
+  rows: 'M4 4h16v6H4zM4 14h16v6H4z',
+  columns: 'M4 4h6v16H4zM14 4h6v16h-6z',
+  cells: 'M4 5h16v14H4zM12 5v3M12 16v3M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2',
   search: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5',
 }
 export type IconName = keyof typeof paths

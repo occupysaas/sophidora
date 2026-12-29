@@ -2,6 +2,7 @@
 import { toggleMark } from 'prosemirror-commands'
 import type { Node as EditorNode } from 'prosemirror-model'
 import { EditorState, NodeSelection, type Command } from 'prosemirror-state'
+import { isInTable } from 'prosemirror-tables'
 import { EditorView, type NodeView } from 'prosemirror-view'
 import { computed, h, inject, onBeforeUnmount, onMounted, provide, ref, render, shallowRef, useTemplateRef, watch, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,6 +21,9 @@ import TextInput from '../ui/TextInput.vue'
 import { addFile, addRule, around, asAddress, currentLink, currentList, currentStyle, hasMark, inCode, indent, outdent, plugins, redo, setLink, setStyle, toggleList, toggleQuote, undo } from './commands'
 import type { Doc, Node } from './doc'
 import { fromEditor, schema, toEditor } from './schema'
+import { addTable } from './tables/commands'
+import TableTools from './tables/TableTools.vue'
+import { tableView } from './tables/view'
 import { useToolbar } from './toolbar'
 
 // Edits the text of a page, inside a FormField. Adapted from Gidora. It takes the
@@ -88,7 +92,7 @@ const clean = (text: string) => text.replace(/\v/g, '\n').replace(/[\0-\x08\f\x0
 onMounted(() => {
   view = new EditorView(page.value!, {
     state: state.value,
-    nodeViews: { macro, taskItem, unknownInline: placeholder('span', piece), unknownBlock: placeholder('div', block) },
+    nodeViews: { table: tableView, macro, taskItem, unknownInline: placeholder('span', piece), unknownBlock: placeholder('div', block) },
     editable: () => !props.busy,
     attributes: () => ({
       class: 'page-text',
@@ -217,6 +221,7 @@ const tools = computed<Tool[]>(() => {
     { icon: 'outdent', label: t('editor.outdent'), command: outdent, disabled: !outdent(s) },
     { icon: 'indent', label: t('editor.indent'), command: indent, disabled: !indent(s) },
     { icon: 'quote', label: t('editor.quote'), command: toggleQuote, pressed: !!around(s, n.blockquote!) },
+    { icon: 'table', label: t('table.add'), command: addTable, disabled: !addTable(s) },
     { icon: 'rule', label: t('editor.rule'), command: addRule, disabled: !addRule(s) },
     { icon: 'undo', label: t('editor.undo'), command: undo, disabled: !undo(s) },
     { icon: 'redo', label: t('editor.redo'), command: redo, disabled: !redo(s) },
@@ -285,6 +290,7 @@ function removeLink() {
           </div>
         </FormActions>
       </FormRow>
+      <TableTools v-if="isInTable(state)" :state="state" @run="run" @close="view?.focus()" />
       <div v-if="linking" ref="linkRow" class="border-t border-hair px-3 pt-2" @keydown.esc.stop.prevent="closeLink" @keydown.enter="($event.target as HTMLElement).tagName === 'INPUT' && ($event.preventDefault(), applyLink())">
         <FormRow>
           <FormField :label="t('editor.linkAddress')" :error="addressError"><TextInput v-model="address" dir="ltr" autocomplete="off" inputmode="url" /></FormField>

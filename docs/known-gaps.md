@@ -15,7 +15,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | P2 | Pages that were never published, private pages and Confluence's other values for `status` get 400. | A2 for private pages. Drafts of published pages have an operation of their own. |
 | P2 | Nobody can bring a page back from the trash. | P5. It isn't lost: only its owner, the owner of the space and administrators can delete it for good. |
 | P3 | Comparing shows words and says when only formatting changed, but not which formatting. | Later, if people miss it. The tab with the page shows how it looked. |
-| E1 | Rows and columns of a table can't be added or removed. Only the text in the cells can be changed. | E2. Pasted tables arrive whole. |
 | E1 | Nobody can choose the language of a code block, or change the settings of a macro. | E3. Both are kept. |
 | I1 | Reading an export was only tested with made-up files, not with a real one. How comments look in it is a guess. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
 | I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |
@@ -41,3 +40,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | S1 | In languages without spaces, a longer text is found wherever all its pairs of characters are, also apart from each other. | The words that match are marked in the result. |
 | S1 | The filters for dates count days in UTC. | Choose a day more. |
 | S1 | Comments can't be searched. | They are on their page. |
+| E2 | Column widths in percent stay as they are, but adding, removing or resizing columns drops them. | Set widths in pixels. |
+| E2 | A table whose heading is in a `thead` element, or with more than 200,000 cells, is shown but can't be edited. | Change it in storage format. |
+| E2 | Only one row or column moves at a time. | Move them one after the other. |
+| E2 | Dragging the edge of a column needs a mouse. | "Set column width" in the menu for columns. |
