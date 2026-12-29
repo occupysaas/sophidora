@@ -61,3 +61,18 @@ it('marks the text of open comments only, and numbers the lines that can have so
   expect([...root.querySelectorAll('mark')].map((m) => [m.textContent, m.dataset.comment])).toEqual([['b', '4']])
   expect([...root.querySelectorAll<HTMLElement>('[data-line]')].map((line) => line.dataset.line)).toEqual(['0', '1'])
 })
+
+it('shows the blocks that it knows', () => {
+  const macro = (name: string, title: string, ...content: object[]) => ({ type: 'macro', attrs: { name, ...(content.length && { rich: true }), parameters: [{ name: 'title', value: title }] }, content })
+  const status = { type: 'inlineMacro', attrs: { name: 'status', parameters: [{ name: 'colour', value: 'Red' }, { name: 'title', value: 'Late' }] } }
+  const document = { type: 'doc', content: [{ type: 'macro', attrs: { name: 'toc', parameters: [{ name: 'maxLevel', value: '1' }] } }, { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'One' }] }, { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Two' }] }, macro('warning', '', p({ type: 'text', text: 'Hot' })), macro('expand', 'Why', p(status))] }
+  const root = mount(DocumentView, { page: '7', document, whole: true })
+  expect([...root.querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toEqual(['#h-one'])
+  expect(root.querySelector('h2')?.id).toBe('h-one')
+  expect(root.querySelector('.page-panel-warning')?.textContent).toBe('WarningHot')
+  expect(root.querySelector('details > summary')?.textContent).toBe('Why')
+  expect(root.querySelector('.page-status-red')?.textContent).toBe('Late')
+  // Only the page itself has addresses, or a comment or old version could have the same.
+  const other = show(...document.content)
+  expect(other.querySelector('[id], nav')).toBeNull()
+})

@@ -1,31 +1,20 @@
 // What the tools for tables do. The work on cells is that of prosemirror-tables.
 import type { Command, EditorState } from 'prosemirror-state'
-import { TextSelection } from 'prosemirror-state'
 import {
   addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, CellSelection, columnIsHeader, deleteColumn, deleteRow, deleteTable, isInTable,
   mergeCells, moveTableColumn, moveTableRow, rowIsHeader, selectedRect, splitCell, toggleHeader,
 } from 'prosemirror-tables'
+import { place } from '../place'
 import { schema } from '../schema'
 import { widthsIn, withWidth } from './widths'
 
 const { nodes: n } = schema
 
-/** A table with three rows and columns, the first row as its header. It takes the
- * place of an empty line, or goes below the one with the cursor. */
+/** A table with three rows and columns, the first row as its header. */
 export const addTable: Command = (state, dispatch) => {
-  const { $to } = state.selection
-  if (isInTable(state) || !$to.parent.isTextblock) return false
-  const blank = $to.parent.type === n.paragraph && !$to.parent.content.size
-  const around = $to.node(-1)
-  const [from, to] = [blank ? $to.index(-1) : $to.indexAfter(-1), $to.indexAfter(-1)]
-  if (!around.canReplaceWith(from, to, n.table!)) return false
+  if (isInTable(state)) return false
   const row = (header: boolean) => n.tableRow!.create(null, Array.from({ length: 3 }, () => (header ? n.tableHeader! : n.tableCell!).createAndFill()!))
-  // There must be a line to go on writing.
-  const last = to === around.childCount
-  const at = blank ? $to.before() : $to.after()
-  const tr = state.tr.replaceWith(at, $to.after(), [n.table!.create(null, [row(true), row(false), row(false)]), ...(last ? [n.paragraph!.create()] : [])])
-  dispatch?.(tr.setSelection(TextSelection.near(tr.doc.resolve(at + 1))).scrollIntoView())
-  return true
+  return place(n.table!.create(null, [row(true), row(false), row(false)]))(state, dispatch)
 }
 
 /** Moves the row or column with the cursor by one. */

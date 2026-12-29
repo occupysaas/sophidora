@@ -52,6 +52,6 @@ function click(event: MouseEvent) {
   <div ref="root" class="relative" @click="click">
     <!-- First, or a selection that ends after the text would have it in it. -->
     <AppButton v-if="selection" class="absolute! z-10 select-none shadow-lg" :style="place" @mousedown.prevent @click.stop="write">{{ t('right.comment') }}</AppButton>
-    <DocumentView :document="document.document" :page="document.id" :comments="document.comments" />
+    <DocumentView whole :document="document.document" :page="document.id" :comments="document.comments" />
   </div>
 </template>

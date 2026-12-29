@@ -38,6 +38,14 @@ func Words(doc *Node) string {
 			b.WriteString(html.UnescapeString(tags.ReplaceAllString(str(n, "source"), " ")))
 		case "macro", "inlineMacro":
 			b.WriteString(str(n, "body"))
+			for _, p := range get[[]parameter](n.Attrs, "parameters") {
+				if p.Name == "title" && p.Value != "" {
+					b.WriteString(p.Value)
+					if n.Type == "macro" {
+						b.WriteByte('\n')
+					}
+				}
+			}
 		}
 		for _, c := range n.Content {
 			walk(c)
