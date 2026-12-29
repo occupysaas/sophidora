@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"net/mail"
 	"slices"
 	"strconv"
 	"strings"
@@ -124,6 +125,10 @@ func (e *Export) keep(o *object, texts io.Writer) error {
 	case "ConfluenceUserImpl":
 		p := e.person(o.id)
 		p.Name, p.Email = cmp.Or(first("name"), p.Name), cmp.Or(first("email"), p.Email)
+		// Confluence Cloud has no other place for the address.
+		if a, err := mail.ParseAddress(p.Name); p.Email == "" && err == nil && a.Address == p.Name && !p.app() {
+			p.Email = p.Name
+		}
 		if p.Name != "" {
 			e.raw.keyOf[strings.ToLower(p.Name)] = o.id
 		}
@@ -134,8 +139,12 @@ func (e *Export) keep(o *object, texts io.Writer) error {
 			p.Name, p.FullName, p.Email = name, first("displayName"), first("emailAddress")
 		}
 	case "SpacePermission":
-		id := first("space")
-		e.raw.permissions[id] = append(e.raw.permissions[id], Permission{Type: first("type"), Person: first("userSubject", "userName"), Group: first("group"), Everyone: first("allUsersSubject") == "anonymous-users"})
+		if strings.EqualFold(first("active"), "false") {
+			break
+		}
+		id, all := first("space", "spaceId"), first("allUsersSubject")
+		e.raw.permissions[id] = append(e.raw.permissions[id], Permission{Type: first("type"), Person: first("userSubject", "userName"), Group: first("group"),
+			Everyone: all == "anonymous-users", Members: all == "all-licensed-users", Administrators: all == "all-product-admins"})
 	case "ContentPermission":
 		e.raw.restrictions = append(e.raw.restrictions, restriction{Permission{Type: first("type"), Person: first("userSubject", "userName"), Group: first("groupName")}, first("owningSet")})
 	case "Label":

@@ -138,10 +138,17 @@ type FileVersion struct {
 // Permission lets someone do Type. Everyone means also people without an account.
 type Permission struct {
 	Type, Person, Group string
-	Everyone            bool
+	Everyone            bool // also without an account
+	Members             bool // everyone with an account
+	Administrators      bool // those of the site
 }
 
 type Person struct{ Key, Name, FullName, Email string }
+
+// app says whether it is an account that Confluence Cloud made for an app.
+func (p *Person) app() bool {
+	return strings.HasSuffix(strings.ToLower(p.Name), "@connect.atlassian.com")
+}
 
 // The kinds of Text.
 const (
@@ -266,7 +273,8 @@ func (e *Export) readDescriptor() error {
 	if !e.Site {
 		e.only = values["spaceKey"]
 	}
-	if zone := values["timezoneId"]; zone != "" {
+	// Confluence Cloud names the zone of whoever exported, but writes its times in UTC.
+	if zone := values["timezoneId"]; zone != "" && !e.Cloud {
 		if place, err := time.LoadLocation(zone); err == nil {
 			e.place = place
 		} else {

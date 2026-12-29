@@ -13,12 +13,12 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | F4 | Programs can only read and write pages in storage format, not in Atlassian's document format (`atlas_doc_format`). Its reference is a permitted source since 2026-12-28, but nobody has built it yet. | They ask for `storage`. Anything else gets 400. |
 | P2 | Pages that were never published, private pages and Confluence's other values for `status` get 400. | A2 for private pages. Drafts of published pages have an operation of their own. |
 | P3 | Comparing shows words and says when only formatting changed, but not which formatting. | Later, if people miss it. The tab with the page shows how it looked. |
-| I1 | Reading an export was only tested with made-up files, not with a real one. How comments look in it is a guess. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
+| I1 | Reading an export was tested with made-up files and [one small real export](compat/observations/2026-12-29-real-cloud-export.md) of Confluence Cloud, not with one of self-hosted Confluence. | `sophidora check-export` changes nothing. Compare its numbers with your space. |
 | I1 | Blog posts of an export are only counted. Pages in the old wiki markup become plain text. | The report names such pages. |
 | A1 | Everyone who is signed in can find the names of all people and groups. | They are needed to choose from. Don't put a secret in the name of a group. |
 | A2 | Whoever gives a page the title of a hidden page learns that the title is taken. | Don't put a secret in a title. |
 | A2 | With thousands of separately restricted pages, every read gets slower: 0.3 s with 10,000. | One restriction on a page above them costs far less. |
-| I2 | Importing was only tested with made-up exports. | Try it on a copy of your database first. |
+| I2 | Importing was tested with made-up exports and one small real one. | Try it on a copy of your database first. |
 | I2 | An imported space isn't updated from a newer export, and can't get another key if its own is taken. | Export when nobody writes in Confluence any more. |
 | I4 | Matching someone with the wrong account can't be undone. | The dialog says so. Restore a backup. |
 | I4 | The export doesn't say who is in a group. | Add people on the page "Groups". |
@@ -31,7 +31,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E4 | Older texts of a comment aren't kept, and a deleted comment can't come back. | It says "edited". The dialog asks before deleting. |
 | E4 | Selecting text to comment on needs a mouse, a touch screen or the browser's caret browsing. | Comment on the page. All comments on the text are also in the list under it. |
 | E4 | A copied page keeps the marks of the comments in its text, but not the comments. | Nobody sees them. They only show in storage format. |
-| I3 | Comments on a text are found by properties whose place in an export is a guess. If it is wrong, they arrive as comments on the page. | Compare a page with such comments after the import. I7 tries a real export. |
+| I3 | Comments on a text were only checked with an export of Confluence Cloud. If self-hosted Confluence writes them in another way, they arrive as comments on the page. | Compare a page with such comments after the import. |
 | S1 | Only the beginning of a word is found, not its middle, and not its other forms: "brake" finds "brakes", but "brakes" doesn't find "brake". | Search for the shorter word. |
 | S1 | In languages without spaces, a longer text is found wherever all its pairs of characters are, also apart from each other. | The words that match are marked in the result. |
 | S1 | The filters for dates count days in UTC. | Choose a day more. |
@@ -52,7 +52,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E3 | A list of child pages has one level. | The settings are kept. |
 | E3 | The settings of other macros can't be changed in the editor. | Change them in storage format. |
 | E3 | In the editor, the table of contents and the list of child pages only show their name. | Publish to see them. |
-| E5 | How an export names people in mentions is a guess. If it is wrong, they show "Unknown person". | The text keeps what it had. I7 tries a real export. |
+| E5 | How an export names people in mentions was only checked with one of Confluence Cloud. If another way is used, they show "Unknown person". | The text keeps what it had. |
 | E5 | If another page takes over an earlier title, links with that title in comments, drafts and old versions lead to the new one. | Links in published pages stay right. |
 | E5 | Links in comments don't count for "Pages that link here". | Search for the title. |
 | N1 | Notifications about edits don't say what changed. | "History" on the page compares versions. |
@@ -74,9 +74,10 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | R1 | The programs for macOS and Windows aren't signed, so these systems warn about them. | The release says how to check where a file is from. |
 | E6 | Templates can't have files, and have no history. | Add files to the page. |
 | E6 | An import doesn't bring the templates of a space. | Make them again from a page. |
-| E7 | How an export has labels is partly a guess. If it is wrong, they are missing. | The report counts pages with labels. I7 tries a real export. |
+| E7 | How an export has labels was only checked with one of Confluence Cloud. If it is different elsewhere, they are missing. | The report counts pages with labels. |
 | E7 | Spaces and files have no labels, and nobody can rename a label everywhere at once. | Change it on each page. The search finds them. |
 | E7 | The history doesn't say who changed labels. | It shows changes of the title and the text. |
 | R2 | API tokens don't expire. | `sophidora set-password -revoke-tokens` ends all of an account. |
 | R2 | Whoever adds a space learns whether a hidden one has its key. | Don't put a secret in a key. |
 | R2 | Nobody but the author of most of the code has reviewed its security. | [The review](reviews/2026-12-29-security.md) says where to look first. |
+| I7 | Times in an export of self-hosted Confluence are read in the time zone that it names. Confluence Cloud names one, too, but writes UTC. | Compare the time of a page after the import. |

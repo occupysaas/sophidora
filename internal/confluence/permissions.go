@@ -26,11 +26,16 @@ func (im *importer) permissions(ctx context.Context, s *Space) error {
 	type subject struct {
 		person, group string
 		everyone      bool
+		members       bool
 	}
 	var order []subject
 	allowed := map[subject][]string{}
 	for _, p := range s.Permissions {
-		who := subject{p.Person, strings.ToLower(p.Group), p.Everyone}
+		// Administrators see all spaces here anyway, and apps don't come along.
+		if by := im.People[p.Person]; p.Administrators || by != nil && by.app() {
+			continue
+		}
+		who := subject{p.Person, strings.ToLower(p.Group), p.Everyone, p.Members}
 		if who == (subject{}) {
 			im.note("Permissions that don't say for whom. They are left out.", p.Type)
 			continue

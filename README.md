@@ -24,7 +24,7 @@ the settings, including single sign-on and email.
 Before others can reach it, read [Running Sophidora safely](docs/security.md). It also says how to lock
 someone out who leaves.
 
-To move a Confluence space, export it as XML. Administrators can then upload, check and
+To [move a Confluence space](docs/import-from-confluence.md), export it as XML, with comments. Administrators can then upload, check and
 import the file on the page "Import from Confluence". An upload can have up to 2048 MiB:
 `SOPHIDORA_IMPORT_MB` changes that, and 0 turns uploads off. Larger files can be put into
 the folder that `SOPHIDORA_IMPORT_DIR` names, which is a volume with Compose. Without that

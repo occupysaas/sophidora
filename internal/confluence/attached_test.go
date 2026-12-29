@@ -118,7 +118,7 @@ func TestImportComments(t *testing.T) {
 	out := importAll(t, e, db, ImportOptions{Owner: owner})
 	equal(t, "comments", rows(t, db, `SELECT concat_ws(' ', c.document #>> '{content,0,content,0,text}', '<', p.document #>> '{content,0,content,0,text}', '<', o.document #>> '{content,0,content,0,text}', u.name, c.version, to_char(c.created_at, 'YYYY-MM'), to_char(c.modified_at, 'YYYY-MM'))
 		FROM comments c JOIN users u ON u.id = c.author_id LEFT JOIN comments p ON p.id = c.parent_id LEFT JOIN comments o ON o.id = c.root_id WHERE NOT c.inline ORDER BY c.id`),
-		strings.Join([]string{"Lost < < mei 1 2024-12 2024-12", "Round < < mei 1 2024-12 2024-12", "One < < mei 2 2024-12 2025-04", "And round < Round < Round mei 1 2024-12 2024-12", "Two < One < One mei 1 2024-12 2024-12", "Three < Two < One mei 1 2024-12 2024-12"}, "\n"))
+		strings.Join([]string{"Lost < < mei 1 2025-01 2025-01", "Round < < mei 1 2025-01 2025-01", "One < < mei 2 2025-01 2025-05", "And round < Round < Round mei 1 2025-01 2025-01", "Two < One < One mei 1 2025-01 2025-01", "Three < Two < One mei 1 2025-01 2025-01"}, "\n"))
 	equal(t, "on the text", rows(t, db, `SELECT concat_ws(' ', c.document #>> '{content,0,content,0,text}', coalesce(c.marker, '-'), c.selection, c.anchored, c.resolution, r.name) FROM comments c LEFT JOIN users r ON r.id = c.resolver_id WHERE c.inline ORDER BY c.id`),
 		"Which? aa the pads t reopened kim\nGone bb the discs f open\nDone cc  f resolved\nThese -  t open")
 	for _, want := range []string{"0 files and 10 comments", "1  Comments on a text that isn't on the page any more."} {
