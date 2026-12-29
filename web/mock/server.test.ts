@@ -24,6 +24,11 @@ const form = () => {
   f.append('file', new File(['Hello'], 'hello.txt', { type: 'text/plain' }))
   return f
 }
+const zipForm = () => {
+  const f = new FormData()
+  f.append('file', new File(['x'], 'shop.zip', { type: 'application/zip' }))
+  return f
+}
 type Example = [path: string, body?: unknown, before?: [method: string, path: string, body?: unknown]]
 /** One working request for each operation. A new operation needs one here. */
 const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleSignOn' | 'signedOut'>, Example> = {
@@ -40,6 +45,11 @@ const examples: Record<Exclude<OperationId, 'startSingleSignOn' | 'finishSingleS
   getSpace: [`${v2}/spaces/1`],
   updateSpace: [`${own}/spaces/1`, { name: 'Bench', status: 'archived' }],
   getAccounts: [`${v2}/users-bulk`, { accountIds: [ada.id] }],
+  getImports: [`${own}/imports`],
+  startImport: [`${own}/imports`, { file: 'workshop.zip', importing: true }],
+  stopImport: [`${own}/imports/stop`],
+  uploadExport: [`${own}/imports/files`, zipForm()],
+  deleteExport: [`${own}/imports/files/workshop.zip`],
   getNotifications: [`${own}/notifications`],
   countNotifications: [`${own}/notifications/count`],
   readNotifications: [`${own}/notifications/read`, { pageId: '102' }],

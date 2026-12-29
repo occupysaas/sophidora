@@ -75,7 +75,8 @@ func TestMatchingKnowsEveryColumn(t *testing.T) {
 		"api_tokens.user_id",                         // only accounts
 		"attachment_versions.author_id",              // in become
 		"comments.author_id", "comments.resolver_id", // in become
-		"group_members.user_id",                                // the export doesn't have them
+		"group_members.user_id",                          // the export doesn't have them
+		"import_runs.owner_id", "import_runs.starter_id", // only accounts
 		"imported_people.user_id",                              // in become
 		"known_browsers.user_id",                               // only accounts
 		"notifications.actor_id", "notifications.recipient_id", // imports tell nobody

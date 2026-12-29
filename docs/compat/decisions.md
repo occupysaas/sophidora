@@ -67,3 +67,6 @@ What we chose where the sources leave it open, or where the choice shapes the pr
 | 61 | 2026-12-29 | N1 | Whether someone may see a page is checked when a notification is made, listed, counted and sent by email. | Access can change in between. |
 | 62 | 2026-12-29 | N1 | Emails have the page's title and who did what, but nothing of what was written. | Emails are kept and forwarded where our access rules don't reach. |
 | 63 | 2026-12-29 | N1 | Importing tells nobody. | It would be thousands of old changes at once. |
+| 64 | 2026-12-29 | I6 | An uploaded export can have up to 2 GiB. Whoever runs the server can change that, turn uploads off, or put larger files into a folder. | Exports with files are large, and a browser starts again from the beginning when an upload breaks off. [Design](../superpowers/specs/2026-12-29-i6-import-page-design.md) |
+| 65 | 2026-12-29 | I6 | Only administrators see exports, and importing on the site is off until the server has a folder for them. | An export holds pages that only some people may see. |
+| 66 | 2026-12-29 | I6 | One check or import runs at a time, on the server. | Imports wait for each other anyway, and closing the browser must not end one. |

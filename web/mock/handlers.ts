@@ -254,6 +254,23 @@ export const handlers: Handlers = {
     results: state.people.filter((u) => body.accountIds.includes(u.id)).map((u) => ({ accountId: u.id, displayName: u.name, publicName: u.name, email: u.email, accountStatus: 'active', accountType: 'atlassian' })),
     _links: { base: origin },
   }),
+  getImports: ({ state }) => ({ enabled: true, uploadLimit: 2 ** 31, files: state.exports, run: state.run }),
+  startImport: ({ state, body }) => {
+    if (!state.exports.some((f) => f.name === body.file)) throw notFound()
+    const now = new Date().toISOString()
+    state.run = { id: String(state.nextId++), file: body.file, importing: body.importing, state: 'done', stopping: false, pagesDone: 3, pages: 3, report: 'In the export\n        3  pages in "Workshop" (WORK)\n', createdAt: now, finishedAt: now }
+  },
+  stopImport: () => undefined,
+  uploadExport: ({ state, form }) => {
+    const file = form?.get('file')
+    if (!(file instanceof File) || !file.name.endsWith('.zip')) throw invalid('file', 'It must be the zip file that Confluence made, with a name of up to 200 bytes.')
+    state.exports.unshift({ name: file.name, size: file.size, modifiedAt: new Date().toISOString() })
+    return { name: file.name }
+  },
+  deleteExport: ({ state, params }) => {
+    if (!state.exports.some((f) => f.name === params.name)) throw notFound()
+    state.exports = state.exports.filter((f) => f.name !== params.name)
+  },
   getNotifications: (c) => part(c, '/api/sophidora/1/notifications', c.state.notifications.filter((n) => !n.read || c.query.get('unread') !== 'true').map(({ actorId, ...n }) => {
     const page = pageIn(c.state, n.pageId)
     return { ...n, title: latest(page.versions).title, spaceName: spaceIn(c.state, page.spaceId).name, actorName: c.state.people.find((u) => u.id === actorId)!.name }

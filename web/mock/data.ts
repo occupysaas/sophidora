@@ -103,6 +103,9 @@ export function seed() {
       1: [{ kind: 'everyone', name: '', allows: ['view', 'create', 'edit', 'delete', 'comment'] }, { kind: 'group', id: '500', name: 'Mechanics', allows: ['view', 'administer'] }],
       2: [{ kind: 'everyone', name: '', allows: ['view'] }],
     } as Record<string, Schemas['SpacePermission'][]>,
+    exports: [{ name: 'workshop.zip', size: 4_200_000, modifiedAt: '2026-12-12T09:00:00Z' }] as Schemas['ImportFile'][],
+    /** The mock finishes everything at once. */
+    run: null as Schemas['ImportRun'] | null,
     /** What Ada was told, newest first. */
     notifications: [
       { id: '601', kind: 'mentioned', pageId: '102', commentId: '400', actorId: mei.id, createdAt: '2026-12-11T08:00:00Z', read: false },

@@ -76,6 +76,9 @@ Settings, from the environment:
   SOPHIDORA_S3_ACCESS_KEY       access key for the bucket
   SOPHIDORA_S3_SECRET_KEY       secret key for the bucket
   SOPHIDORA_S3_KEEP_DAYS        days to keep a file that nothing uses any more, 7 by default
+  SOPHIDORA_IMPORT_DIR          folder with exports of Confluence. Administrators can then import them on the
+                                site, and upload more
+  SOPHIDORA_IMPORT_MB           largest export to upload in MiB, 2048 by default; 0 turns uploads off
   SOPHIDORA_SMTP_ADDR           mail server, such as smtp.example.com:587, for sending email
   SOPHIDORA_SMTP_FROM           sender, such as Sophidora <sophidora@example.com>
   SOPHIDORA_SMTP_USERNAME       leave empty if the server needs no sign-in
@@ -231,6 +234,16 @@ func files(db *pgxpool.Pool) (*attachments.Service, error) {
 	return &attachments.Service{DB: db, Limit: int64(size) << 20, Bucket: bucket, KeepDays: keep}, nil
 }
 
+// imports reads where exports are, and how large an uploaded one can be.
+func imports() (confluence.Service, error) {
+	size, err := number("SOPHIDORA_IMPORT_MB", 2048, 0, 1<<20)
+	if err != nil {
+		return confluence.Service{}, err
+	}
+	folder := confluence.Folder(os.Getenv("SOPHIDORA_IMPORT_DIR"))
+	return confluence.Service{Folder: folder, UploadLimit: int64(size) << 20}, folder.Check()
+}
+
 // run serves until ctx is cancelled, then lets open requests finish. It calls
 // ready with the site's address once requests are accepted.
 func run(ctx context.Context, ready func(address string)) error {
@@ -257,6 +270,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err != nil {
 		return err
 	}
+	exports, err := imports()
+	if err != nil {
+		return err
+	}
 	addr := os.Getenv("SOPHIDORA_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -275,7 +292,7 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err := stored.Check(ctx); err != nil {
 		return err
 	}
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, Email: post != nil, OIDC: oidc, Proxies: networks})
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, Email: post != nil, Imports: exports, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}
@@ -288,6 +305,8 @@ func run(ctx context.Context, ready func(address string)) error {
 	var work sync.WaitGroup
 	work.Go(func() { stored.Run(background) })
 	work.Go(func() { (&search.Service{DB: db}).Run(background) })
+	exports.DB = db
+	work.Go(func() { exports.Run(background) })
 	work.Go(func() { notifications.Emails{DB: db, Mail: post, Site: site}.Run(background) })
 	defer work.Wait()
 	defer stop()

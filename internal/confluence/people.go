@@ -18,6 +18,9 @@ type Service struct {
 	DB *pgxpool.Pool
 	// Origin is the site's address as the client sees it, without a final slash.
 	Origin func(*http.Request) string
+	Folder Folder
+	// UploadLimit is the largest export that can be uploaded, in bytes. 0 turns that off.
+	UploadLimit int64
 }
 
 // Routes adds the operations.
@@ -25,6 +28,11 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET "+auth.Path+"/imported-people", accounts.Require(access.Administrators(s.people)))
 	mux.HandleFunc("PUT "+auth.Path+"/imported-people/{person}", accounts.Require(access.Administrators(s.match)))
 	mux.HandleFunc("POST "+auth.Path+"/imported-people/match", accounts.Require(access.Administrators(s.matchAll)))
+	mux.HandleFunc("GET "+auth.Path+"/imports", accounts.Require(access.Administrators(s.imports)))
+	mux.HandleFunc("POST "+auth.Path+"/imports", accounts.Require(access.Administrators(s.start)))
+	mux.HandleFunc("POST "+auth.Path+"/imports/stop", accounts.Require(access.Administrators(s.stop)))
+	mux.HandleFunc("POST "+auth.Path+"/imports/files", accounts.Require(access.Administrators(s.addExport)))
+	mux.HandleFunc("DELETE "+auth.Path+"/imports/files/{name}", accounts.Require(access.Administrators(s.deleteExport)))
 }
 
 // waiting are the people from exports who have no account here, and an account

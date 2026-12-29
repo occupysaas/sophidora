@@ -35,11 +35,16 @@ func newSite(t *testing.T) *site {
 // newSiteWith is a site that keeps files as files does.
 func newSiteWith(t *testing.T, files *attachments.Service) *site {
 	t.Helper()
-	db := storetest.New(t)
-	if files != nil {
-		files.DB = db
+	return newSiteFrom(t, storetest.New(t), Config{Files: files})
+}
+
+func newSiteFrom(t *testing.T, db *pgxpool.Pool, c Config) *site {
+	t.Helper()
+	if c.Files != nil {
+		c.Files.DB = db
 	}
-	handler, err := New(Config{App: fstest.MapFS{}, DB: db, Files: files})
+	c.App, c.DB = fstest.MapFS{}, db
+	handler, err := New(c)
 	if err != nil {
 		t.Fatal(err)
 	}

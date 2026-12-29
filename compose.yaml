@@ -9,7 +9,7 @@ services:
     image: ghcr.io/occupysaas/sophidora:${SOPHIDORA_VERSION:-dev}
     build: .
     restart: unless-stopped
-    # It writes no files and needs no rights.
+    # It writes only to the volume for exports, and needs no rights.
     read_only: true
     cap_drop: [ALL]
     security_opt: [&locked "no-new-privileges:true"]
@@ -36,6 +36,10 @@ services:
       SOPHIDORA_S3_ACCESS_KEY: ${SOPHIDORA_S3_ACCESS_KEY:-}
       SOPHIDORA_S3_SECRET_KEY: ${SOPHIDORA_S3_SECRET_KEY:-}
       SOPHIDORA_S3_KEEP_DAYS: ${SOPHIDORA_S3_KEEP_DAYS:-}
+      # Exports of Confluence to import, and the temporary files of an import.
+      SOPHIDORA_IMPORT_DIR: /imports
+      SOPHIDORA_IMPORT_MB: ${SOPHIDORA_IMPORT_MB:-}
+      TMPDIR: /imports
       # Email. It also needs SOPHIDORA_URL.
       SOPHIDORA_SMTP_ADDR: ${SOPHIDORA_SMTP_ADDR:-}
       SOPHIDORA_SMTP_FROM: ${SOPHIDORA_SMTP_FROM:-}
@@ -49,7 +53,7 @@ services:
       SOPHIDORA_SMTP_OAUTH_REFRESH_TOKEN: ${SOPHIDORA_SMTP_OAUTH_REFRESH_TOKEN:-}
     # Only this computer can reach it.
     ports: ["127.0.0.1:${SOPHIDORA_PORT:-8080}:8080"]
-    volumes: ["database-password:/run/database-password:ro"]
+    volumes: ["database-password:/run/database-password:ro", "imports:/imports"]
 
   # Publishes no port: only the containers in this file can reach it.
   db:
@@ -92,4 +96,5 @@ services:
 
 volumes:
   database:
+  imports:
   database-password:

@@ -51,7 +51,7 @@ export function createMockServer() {
     try {
       let body: unknown
       let form: FormData | undefined
-      if (operation.id === 'uploadAttachment') {
+      if (operation.id === 'uploadAttachment' || operation.id === 'uploadExport') {
         form = await request.formData().catch(() => undefined)
         const file = form?.get('file')
         if (file instanceof File) uploaded.set(file, new Uint8Array(await file.arrayBuffer()))
