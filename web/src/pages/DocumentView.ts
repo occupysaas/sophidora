@@ -2,7 +2,7 @@ import { defineComponent, h, nextTick, onMounted, type PropType, type VNodeChild
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { Schemas } from '../api/client'
-import { linesOf } from '../comments/selection'
+import { lengthOf, linesOf } from '../comments/selection'
 import { fileUrl } from '../files/files'
 import PageFiles from '../files/PageFiles.vue'
 import PagePicture from '../files/PagePicture'
@@ -29,7 +29,8 @@ const isLink = (mark: Mark) => mark.type === 'link' || mark.type === 'resourceLi
  * `places`, blocks about the whole page show what they are about. `editing` also
  * names what readers don't see. */
 export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { lines, comments, places, editing, gidoraUrl }: { lines?: Map<Node, number>; comments?: Map<unknown, string>; places?: ReturnType<typeof placesOf>; editing?: boolean; gidoraUrl?: string } = {}) {
-  // Whatever isn't text counts as one character of its line.
+  // Whatever isn't text counts as one character of its line. What stands for some
+  // text says how long that is.
   const whole = { 'data-piece': '' }
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -91,7 +92,7 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
           const key = setting(node.attrs, 'key').trim()
           if (isIssueKey(key)) {
             if (editing) return h('span', { ...whole, class: 'page-unknown', dir: 'ltr' }, key)
-            return h(GidoraIssuePill, { ...whole, issueKey: key, macroFallback: { name: 'jira', details: settings(node) } })
+            return h('span', whole, [h(GidoraIssuePill, { issueKey: key, macroFallback: { name: 'jira', details: settings(node) } })])
           }
         }
         return unknown(text(node.attrs?.name), settings(node), true)
@@ -131,7 +132,9 @@ export function drawing(t: ReturnType<typeof useI18n>['t'], page: string, { line
       const own = leads(link)
       const gidoraKey = !own && !editing && link.type === 'link' && typeof href === 'string' && isSafeLink(href) && gidoraUrl ? issueKeyFromUrl(href, gidoraUrl) : ''
       if (gidoraKey) {
-        out.push(h(GidoraIssuePill, { ...whole, issueKey: gidoraKey, href: href as string, fallbackLabel: grouped.map(allText).join('') }))
+        const pill = h(GidoraIssuePill, { issueKey: gidoraKey, href: href as string, fallbackLabel: grouped.map(allText).join('') })
+        const comment = grouped.flatMap((n) => n.marks ?? []).map((m) => m.type === 'comment' && comments?.get(m.attrs?.ref)).find(Boolean)
+        out.push(h('span', { 'data-piece': lengthOf(grouped) }, [comment ? h('mark', { class: 'page-comment', 'data-comment': comment }, [pill]) : pill]))
       } else {
         out.push(own ? h('a', own, inside) : isSafeLink(href) ? h('a', { href, rel: 'noreferrer' }, inside) : h('span', { class: 'page-link', title: nowhere(link) }, inside))
       }

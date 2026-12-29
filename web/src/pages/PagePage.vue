@@ -8,6 +8,7 @@ import CommentedText from '../comments/CommentedText.vue'
 import CommentsSection from '../comments/CommentsSection.vue'
 import { fresh } from '../files/files'
 import FilesDialog from '../files/FilesDialog.vue'
+import { useGidoraProblem } from '../gidora/problem'
 import HistoryDialog from '../history/HistoryDialog.vue'
 import LabelsDialog from '../labels/LabelsDialog.vue'
 import LinksHereDialog from '../links/LinksHereDialog.vue'
@@ -174,13 +175,7 @@ function moved() {
 const removing = ref<Schemas['PageRemoval']['to']>('trashed')
 const returning = ref(false)
 const backProblem = ref('')
-const gidoraProblem = ref('')
-watch(() => route.query.gidora, (value) => {
-  if (typeof value !== 'string' || !value) return
-  gidoraProblem.value = t(value === 'denied' ? 'gidora.connectDenied' : 'gidora.connectFailed')
-  const { gidora: _, ...rest } = route.query
-  void router.replace({ query: rest })
-}, { immediate: true })
+const gidoraProblem = useGidoraProblem()
 async function bringBack() {
   if (returning.value) return
   returning.value = true

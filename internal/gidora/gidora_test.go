@@ -63,6 +63,8 @@ type fakeGidora struct {
 	revokedTokens  []string
 	refreshCalls   atomic.Int32
 	refreshDelay   time.Duration
+	refuseStatus   int    // of renewals, with
+	refuseWith     string // this error
 	nextTokenSeq   int
 	rejectOnceAuth string // access token rejected once with 401
 
@@ -125,6 +127,11 @@ func (f *fakeGidora) mintTokensLocked(user string) (access, refresh string) {
 	f.accessToUser[access] = user
 	f.refreshToUser[refresh] = user
 	return access, refresh
+}
+
+func refuseGrant(w http.ResponseWriter) {
+	w.WriteHeader(http.StatusBadRequest)
+	_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 }
 
 func (f *fakeGidora) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -191,18 +198,26 @@ func (f *fakeGidora) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if delay > 0 {
 				time.Sleep(delay)
 			}
+			f.mu.Lock()
+			status, problem := f.refuseStatus, f.refuseWith
+			f.mu.Unlock()
+			if problem != "" {
+				w.WriteHeader(status)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": problem})
+				return
+			}
 			rt := r.PostFormValue("refresh_token")
 			f.mu.Lock()
 			if f.usedRefresh[rt] {
 				// Reuse detection revokes everything for safety.
 				f.mu.Unlock()
-				w.WriteHeader(http.StatusBadRequest)
+				refuseGrant(w)
 				return
 			}
 			user, exists := f.refreshToUser[rt]
 			if !exists {
 				f.mu.Unlock()
-				w.WriteHeader(http.StatusBadRequest)
+				refuseGrant(w)
 				return
 			}
 			delete(f.refreshToUser, rt)
@@ -783,7 +798,7 @@ func TestConcurrentRefreshSerialization(t *testing.T) {
 	h.connectUser(alice, "alice", "/")
 
 	// Force token to appear expired and add slight refresh latency so concurrent
-	// requests overlap on the PostgreSQL FOR UPDATE row lock.
+	// requests overlap.
 	if _, err := h.db.Exec(t.Context(), "UPDATE gidora_tokens SET expires_at = now() - interval '1 minute' WHERE user_id = $1", h.alice); err != nil {
 		t.Fatal(err)
 	}
@@ -808,7 +823,7 @@ func TestConcurrentRefreshSerialization(t *testing.T) {
 		t.Errorf("concurrent worker failed: %s", msg)
 	}
 	if got := h.gidora.refreshCalls.Load(); got != 1 {
-		t.Fatalf("refresh calls = %d, want exactly 1 (FOR UPDATE serialization)", got)
+		t.Fatalf("refresh calls = %d, want exactly 1", got)
 	}
 
 	// Test 401 retry & revoked grant cleanup: revoke all active access and refresh tokens for Alice on Gidora.
@@ -878,3 +893,110 @@ func mustQuery(t *testing.T, rawURL, param string) string {
 
 // Keep context import used cleanly if needed in future subtests.
 var _ = context.Background
+
+func (h *harness) expire() {
+	h.t.Helper()
+	if _, err := h.db.Exec(h.t.Context(), "UPDATE gidora_tokens SET expires_at = now() - interval '1 minute'"); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+const askDemo = `{"keys":["DEMO-1"]}`
+
+// Only Gidora's word that the grant is gone may end a connection.
+func TestRenewalProblemsKeepTheConnection(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, true)
+	alice := h.signIn("alice@example.com")
+	h.connectUser(alice, "alice", "/")
+	for status, problem := range map[int]string{401: "invalid_client", 400: "temporarily_unavailable", 503: "server_error"} {
+		h.expire()
+		h.gidora.mu.Lock()
+		h.gidora.refuseStatus, h.gidora.refuseWith = status, problem
+		h.gidora.mu.Unlock()
+		if resp, data := h.do(alice, "POST", gidora.Path+"/issues", askDemo); resp.StatusCode != 502 {
+			t.Errorf("%s = %d %s, want 502", problem, resp.StatusCode, data)
+		}
+		h.gidora.mu.Lock()
+		h.gidora.refuseWith = ""
+		h.gidora.mu.Unlock()
+		if _, data := h.do(alice, "POST", gidora.Path+"/issues", askDemo); !strings.Contains(string(data), `"connected":true`) {
+			t.Errorf("after %s: %s, want it to work again", problem, data)
+		}
+	}
+}
+
+func TestLeavingDuringRenewalKeepsTheConnection(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, true)
+	alice := h.signIn("alice@example.com")
+	h.connectUser(alice, "alice", "/")
+	h.expire()
+	h.gidora.mu.Lock()
+	h.gidora.refreshDelay = 300 * time.Millisecond
+	h.gidora.mu.Unlock()
+
+	ctx, leave := context.WithCancel(t.Context())
+	req, err := http.NewRequestWithContext(ctx, "POST", h.url+gidora.Path+"/issues", strings.NewReader(askDemo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	go func() {
+		for h.gidora.refreshCalls.Load() == 0 {
+			time.Sleep(time.Millisecond)
+		}
+		leave()
+	}()
+	if resp, err := alice.Do(req); err == nil {
+		_ = resp.Body.Close()
+		t.Fatal("the request ended before anyone left")
+	}
+	if _, data := h.do(alice, "POST", gidora.Path+"/issues", askDemo); !strings.Contains(string(data), `"connected":true`) {
+		t.Errorf("the next request: %s, want it connected", data)
+	}
+	if got := h.gidora.refreshCalls.Load(); got != 1 {
+		t.Errorf("renewed %d times, want once", got)
+	}
+}
+
+// While Gidora doesn't answer, requests for it must not hold the connections to
+// the database that everyone needs.
+func TestSlowGidoraHoldsNoDatabaseConnections(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, true)
+	alice := h.signIn("alice@example.com")
+	h.connectUser(alice, "alice", "/")
+	h.expire()
+	h.gidora.mu.Lock()
+	h.gidora.refreshDelay = time.Second
+	h.gidora.mu.Unlock()
+
+	var wg sync.WaitGroup
+	for range h.db.Config().MaxConns + 2 {
+		wg.Go(func() { h.do(alice, "POST", gidora.Path+"/issues", askDemo) })
+	}
+	for h.gidora.refreshCalls.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	// Gidora is busy now. Every connection must be free at some time before it ends.
+	free := false
+	for h.gidora.minted() == 1 && !free {
+		free = h.db.Stat().AcquiredConns() == 0
+		time.Sleep(time.Millisecond)
+	}
+	if !free {
+		t.Error("connections to the database were held while Gidora was busy")
+	}
+	wg.Wait()
+	if got := h.gidora.refreshCalls.Load(); got != 1 {
+		t.Errorf("renewed %d times, want once", got)
+	}
+}
+
+// minted says how often Gidora gave out tokens.
+func (f *fakeGidora) minted() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.accessToUser)
+}

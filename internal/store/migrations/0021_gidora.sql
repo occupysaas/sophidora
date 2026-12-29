@@ -15,5 +15,7 @@ CREATE TABLE gidora_tokens (
     access_enc  bytea NOT NULL,
     refresh_enc bytea NOT NULL,
     expires_at  timestamptz NOT NULL,
+    -- One request renews the tokens, without a lock. Until then the others wait.
+    renewing_until timestamptz,
     updated_at  timestamptz NOT NULL DEFAULT now()
 );

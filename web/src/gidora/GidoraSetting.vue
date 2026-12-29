@@ -4,16 +4,19 @@ import { useI18n } from 'vue-i18n'
 import AppButton from '../ui/AppButton.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import { connectUrl, disconnectGidora, loadGidoraStatus, useGidoraStatus } from './gidora'
+import { useGidoraProblem } from './problem'
 
 const { t } = useI18n()
 const status = useGidoraStatus()
 const busy = ref(false)
 const failed = ref(false)
+const problem = useGidoraProblem()
 
 async function disconnect() {
   if (busy.value) return
   busy.value = true
   failed.value = false
+  problem.value = ''
   const ok = await disconnectGidora()
   if (!ok) failed.value = true
   else await loadGidoraStatus(true)
@@ -27,7 +30,7 @@ async function disconnect() {
     <p class="mb-3 text-sm text-muted wrap-anywhere">
       {{ status.connected ? t('gidora.connectedTo', { url: status.url }) : t('gidora.notConnectedTo', { url: status.url }) }}
     </p>
-    <div role="alert"><p v-if="failed" class="mb-3 font-bold text-accent">{{ t('gidora.disconnectFailed') }}</p></div>
+    <div role="alert"><p v-if="failed || problem" class="mb-3 font-bold text-accent">{{ failed ? t('gidora.disconnectFailed') : problem }}</p></div>
     <div class="flex flex-wrap items-center gap-3">
       <a
         v-if="!status.connected"

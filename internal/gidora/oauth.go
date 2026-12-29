@@ -27,16 +27,15 @@ type endpoints struct {
 var errGrantRevoked = errors.New("gidora grant is no longer valid")
 
 func (s *Service) discover(ctx context.Context) (*endpoints, error) {
+	// Nobody waits for the mutex while Gidora answers. Asking twice does no harm.
+	s.mu.Lock()
+	known := s.found
+	s.mu.Unlock()
+	if known != nil {
+		return known, nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, httpTimeout)
 	defer cancel()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.found != nil {
-		return s.found, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.URL+"/.well-known/oauth-authorization-server", nil)
 	if err != nil {
 		return nil, err
@@ -73,13 +72,16 @@ func (s *Service) discover(ctx context.Context) (*endpoints, error) {
 	if meta.RevokeURL != "" && !sameOrigin(meta.RevokeURL, s.cfg.URL) {
 		return nil, errors.New("gidora revocation endpoint does not match configured origin")
 	}
-	s.found = &endpoints{
+	found := &endpoints{
 		authURL:     meta.AuthURL,
 		tokenURL:    meta.TokenURL,
 		revokeURL:   meta.RevokeURL,
 		sendsIssuer: meta.SendsIssuer,
 	}
-	return s.found, nil
+	s.mu.Lock()
+	s.found = found
+	s.mu.Unlock()
+	return found, nil
 }
 
 func (s *Service) setAttemptCookie(w http.ResponseWriter, value string, maxAge int) {
@@ -244,6 +246,7 @@ func (s *Service) callback(w http.ResponseWriter, r *http.Request, u auth.User) 
 		 SET access_enc = EXCLUDED.access_enc,
 		     refresh_enc = EXCLUDED.refresh_enc,
 		     expires_at = EXCLUDED.expires_at,
+		     renewing_until = NULL,
 		     updated_at = now()`,
 		u.ID, accessEnc, refreshEnc, expiresAt,
 	); err != nil {
@@ -331,11 +334,17 @@ func (s *Service) exchangeToken(ctx context.Context, tokenURL string, form url.V
 	if err != nil {
 		return out, err
 	}
-	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized {
-		return out, errGrantRevoked
-	}
 	if resp.StatusCode != http.StatusOK {
-		return out, fmt.Errorf("gidora token endpoint returned %d", resp.StatusCode)
+		var problem struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(body, &problem)
+		// Everything else, such as a wrong client secret, is no reason to forget
+		// what people have connected.
+		if problem.Error == "invalid_grant" {
+			return out, errGrantRevoked
+		}
+		return out, fmt.Errorf("gidora token endpoint returned %d %.100q", resp.StatusCode, problem.Error)
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
 		return out, err
@@ -343,112 +352,115 @@ func (s *Service) exchangeToken(ctx context.Context, tokenURL string, form url.V
 	return out, nil
 }
 
-// accessToken returns a valid Gidora Bearer token for userID, refreshing it
-// atomically under a per-user FOR UPDATE row lock when expired or when
-// failedToken was rejected with 401. Returns connected=false if the user has
-// no grant or the grant was revoked.
+// accessToken returns a valid access token of userID, and renews it if it has
+// expired or if Gidora refused it as failedToken. It returns connected=false if
+// the person has no grant, or no longer.
+//
+// Gidora replaces the refresh token each time, and ends the whole grant if an old
+// one is used again. So only one request renews: the one that sets renewing_until.
+// The others look again until it is done. No database connection is held while
+// Gidora answers, so a slow Gidora can't stop the wiki.
 func (s *Service) accessToken(ctx context.Context, userID, failedToken string) (token string, connected bool, err error) {
-	if failedToken == "" {
-		var accessEnc []byte
+	waiting, cancel := context.WithTimeout(ctx, renewWait)
+	defer cancel()
+	for {
+		var accessEnc, refreshEnc []byte
 		var expiresAt time.Time
-		err := s.DB.QueryRow(ctx,
-			"SELECT access_enc, expires_at FROM gidora_tokens WHERE user_id = $1", userID,
-		).Scan(&accessEnc, &expiresAt)
+		err := s.DB.QueryRow(waiting,
+			"SELECT access_enc, refresh_enc, expires_at FROM gidora_tokens WHERE user_id = $1", userID,
+		).Scan(&accessEnc, &refreshEnc, &expiresAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", false, nil
 		}
 		if err != nil {
 			return "", false, err
 		}
-		if expiresAt.After(time.Now().Add(refreshSkew)) {
-			plain, err := open(s.cfg.TokenKey, accessEnc)
-			if err != nil {
-				return "", false, err
-			}
-			return string(plain), true, nil
+		current, err := open(s.cfg.TokenKey, accessEnc)
+		if err != nil {
+			return "", false, err
+		}
+		if expiresAt.After(time.Now().Add(refreshSkew)) && (failedToken == "" || string(current) != failedToken) {
+			return string(current), true, nil
+		}
+		claimed, err := s.DB.Exec(waiting,
+			`UPDATE gidora_tokens SET renewing_until = now() + $3 * interval '1 second'
+			 WHERE user_id = $1 AND access_enc = $2 AND (renewing_until IS NULL OR renewing_until < now())`,
+			userID, accessEnc, renewLease.Seconds())
+		if err != nil {
+			return "", false, err
+		}
+		if claimed.RowsAffected() == 1 {
+			return s.renew(ctx, userID, refreshEnc)
+		}
+		select {
+		case <-waiting.Done():
+			return "", false, fmt.Errorf("wait for another request to renew the gidora token: %w", waiting.Err())
+		case <-time.After(renewPoll):
 		}
 	}
+}
 
-	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		var accessEnc, refreshEnc []byte
-		var expiresAt time.Time
-		err := tx.QueryRow(ctx,
-			"SELECT access_enc, refresh_enc, expires_at FROM gidora_tokens WHERE user_id = $1 FOR UPDATE", userID,
-		).Scan(&accessEnc, &refreshEnc, &expiresAt)
-		if errors.Is(err, pgx.ErrNoRows) {
-			connected = false
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		currentAccess, err := open(s.cfg.TokenKey, accessEnc)
-		if err != nil {
-			return err
-		}
-		// Another request may have already rotated the token while we waited on FOR UPDATE.
-		if expiresAt.After(time.Now().Add(refreshSkew)) && (failedToken == "" || string(currentAccess) != failedToken) {
-			token = string(currentAccess)
-			connected = true
-			return nil
-		}
-		refreshPlain, err := open(s.cfg.TokenKey, refreshEnc)
-		if err != nil {
-			return err
-		}
-		if len(refreshPlain) == 0 {
-			if _, err := tx.Exec(ctx, "DELETE FROM gidora_tokens WHERE user_id = $1", userID); err != nil {
-				return err
-			}
-			connected = false
-			return nil
-		}
-		about, err := s.discover(ctx)
-		if err != nil {
-			return err
-		}
-		refreshed, err := s.exchangeToken(ctx, about.tokenURL, url.Values{
+// renew uses the refresh token, which the caller has claimed. It goes on if the
+// reader leaves the page: by then Gidora may have replaced the refresh token, and
+// the connection would be lost without the new one.
+func (s *Service) renew(ctx context.Context, userID string, refreshEnc []byte) (token string, connected bool, err error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), renewLimit)
+	defer cancel()
+	// Someone may have disconnected, or connected again, in the meantime. Then
+	// refresh_enc is another one, and none of this is about it.
+	forget := func() (string, bool, error) {
+		_, err := s.DB.Exec(ctx, "DELETE FROM gidora_tokens WHERE user_id = $1 AND refresh_enc = $2", userID, refreshEnc)
+		return "", false, err
+	}
+	refresh, err := open(s.cfg.TokenKey, refreshEnc)
+	if err != nil {
+		return "", false, err
+	}
+	if len(refresh) == 0 {
+		return forget()
+	}
+	var renewed tokenResponse
+	about, err := s.discover(ctx)
+	if err == nil {
+		renewed, err = s.exchangeToken(ctx, about.tokenURL, url.Values{
 			"grant_type":    {"refresh_token"},
-			"refresh_token": {string(refreshPlain)},
+			"refresh_token": {string(refresh)},
 		})
-		if errors.Is(err, errGrantRevoked) {
-			if _, delErr := tx.Exec(ctx, "DELETE FROM gidora_tokens WHERE user_id = $1", userID); delErr != nil {
-				return delErr
-			}
-			connected = false
-			return nil
+	}
+	if errors.Is(err, errGrantRevoked) {
+		return forget()
+	}
+	if err == nil && renewed.AccessToken == "" {
+		err = errors.New("gidora returned an empty access token")
+	}
+	if err != nil {
+		slog.Warn("gidora token renewal failed", "error", err)
+		// The next request may try at once.
+		_, _ = s.DB.Exec(ctx, "UPDATE gidora_tokens SET renewing_until = NULL WHERE user_id = $1 AND refresh_enc = $2", userID, refreshEnc)
+		return "", false, err
+	}
+	next := refreshEnc
+	if renewed.RefreshToken != "" {
+		if next, err = seal(s.cfg.TokenKey, []byte(renewed.RefreshToken)); err != nil {
+			return "", false, err
 		}
-		if err != nil {
-			return err
-		}
-		if refreshed.AccessToken == "" {
-			return errors.New("gidora returned an empty access token")
-		}
-		nextRefresh := string(refreshPlain)
-		if refreshed.RefreshToken != "" {
-			nextRefresh = refreshed.RefreshToken
-		}
-		nextAccessEnc, err := seal(s.cfg.TokenKey, []byte(refreshed.AccessToken))
-		if err != nil {
-			return err
-		}
-		nextRefreshEnc, err := seal(s.cfg.TokenKey, []byte(nextRefresh))
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx,
-			`UPDATE gidora_tokens
-			 SET access_enc = $2, refresh_enc = $3, expires_at = $4, updated_at = now()
-			 WHERE user_id = $1`,
-			userID, nextAccessEnc, nextRefreshEnc, tokenExpiry(refreshed.ExpiresIn),
-		); err != nil {
-			return err
-		}
-		token = refreshed.AccessToken
-		connected = true
-		return nil
-	})
-	return token, connected, err
+	}
+	accessEnc, err := seal(s.cfg.TokenKey, []byte(renewed.AccessToken))
+	if err != nil {
+		return "", false, err
+	}
+	saved, err := s.DB.Exec(ctx,
+		`UPDATE gidora_tokens
+		 SET access_enc = $3, refresh_enc = $4, expires_at = $5, renewing_until = NULL, updated_at = now()
+		 WHERE user_id = $1 AND refresh_enc = $2`,
+		userID, refreshEnc, accessEnc, next, tokenExpiry(renewed.ExpiresIn))
+	if err != nil {
+		return "", false, err
+	}
+	if saved.RowsAffected() == 0 {
+		return "", false, nil
+	}
+	return renewed.AccessToken, true, nil
 }
 
 func readLimited(r io.Reader) ([]byte, error) {

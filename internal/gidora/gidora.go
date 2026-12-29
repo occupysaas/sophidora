@@ -30,6 +30,10 @@ const (
 	maxJQL         = 1000
 	defaultLimit   = 20
 	httpTimeout    = 10 * time.Second
+	renewLimit     = 25 * time.Second // finding the address, renewing and saving
+	renewLease     = 30 * time.Second // must be longer, or two requests renew at once
+	renewWait      = 20 * time.Second
+	renewPoll      = 100 * time.Millisecond
 	requiredScopes = "read:jira-work offline_access"
 )
 
