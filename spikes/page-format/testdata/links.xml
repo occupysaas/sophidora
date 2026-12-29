@@ -1,0 +1,5 @@
+<p>See <ac:link><ri:page ri:space-key="SHOP" ri:content-title="Opening hours"/><ac:plain-text-link-body><![CDATA[our <hours>]]></ac:plain-text-link-body></ac:link>, <ac:link><ri:page ri:content-title="Home"/></ac:link>,
+<ac:link ac:anchor="prices"><ac:plain-text-link-body><![CDATA[prices]]></ac:plain-text-link-body></ac:link>, <ac:link><ri:attachment ri:filename="map.pdf"><ri:page ri:content-title="Maps"/></ri:attachment><ac:link-body>the <strong>map</strong></ac:link-body></ac:link>,
+<ac:link><ri:user ri:userkey="8a7f"/></ac:link> and <a href="https://example.com/?a=1&amp;b=2" title="x">a <em>site</em></a>.</p>
+<p><ac:image ac:width="300" ac:alt="A red bicycle"><ri:attachment ri:filename="bike.png"/></ac:image> <ac:image><ri:url ri:value="https://example.com/a.png"/></ac:image> <ac:emoticon ac:name="smile"/></p>
+<p><ac:link><ri:page ri:content-title="A"/><ac:link-body><ac:image><ri:attachment ri:filename="a.png"/></ac:image></ac:link-body></ac:link></p>

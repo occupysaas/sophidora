@@ -1,0 +1,2 @@
+<ac:layout><ac:layout-section ac:type="two_right_sidebar"><ac:layout-cell><h2>Main</h2><p>Text</p></ac:layout-cell><ac:layout-cell><p>Side</p></ac:layout-cell></ac:layout-section>
+<ac:layout-section ac:type="single"><ac:layout-cell><p>Below</p></ac:layout-cell></ac:layout-section></ac:layout>
