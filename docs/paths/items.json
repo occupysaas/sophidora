@@ -1,0 +1,426 @@
+[
+ {
+  "id": "F1",
+  "title": "F1: Source policy and project rules",
+  "slug": "f1-source-policy",
+  "needs": [],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "F2",
+  "title": "F2: Server and app skeleton from Gidora",
+  "slug": "f2-skeleton-from-gidora",
+  "needs": [
+   "F1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "F3",
+  "title": "F3: Page format study",
+  "slug": "f3-page-format-study",
+  "needs": [
+   "F1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "F4",
+  "title": "F4: API contract and mock server",
+  "slug": "f4-api-contract",
+  "needs": [
+   "F2",
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P1",
+  "title": "P1: Spaces",
+  "slug": "p1-spaces",
+  "needs": [
+   "F4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P2",
+  "title": "P2: Pages and the page tree",
+  "slug": "p2-pages-tree",
+  "needs": [
+   "P1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P3",
+  "title": "P3: Versions, drafts and conflicts",
+  "slug": "p3-versions-drafts",
+  "needs": [
+   "P2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P4",
+  "title": "P4: Files and pictures on pages",
+  "slug": "p4-files",
+  "needs": [
+   "P2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "P5",
+  "title": "P5: Trash and archive",
+  "slug": "p5-trash-archive",
+  "needs": [
+   "P3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A1",
+  "title": "A1: Space permissions",
+  "slug": "a1-space-permissions",
+  "needs": [
+   "P1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "A2",
+  "title": "A2: Page restrictions",
+  "slug": "a2-page-restrictions",
+  "needs": [
+   "P2",
+   "A1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E1",
+  "title": "E1: Page view and editor",
+  "slug": "e1-editor",
+  "needs": [
+   "P2",
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E2",
+  "title": "E2: Tables",
+  "slug": "e2-tables",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E3",
+  "title": "E3: Panels, sections and other blocks",
+  "slug": "e3-page-blocks",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E4",
+  "title": "E4: Comments on pages and on text",
+  "slug": "e4-comments",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E5",
+  "title": "E5: Links between pages, and mentions",
+  "slug": "e5-links-mentions",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E6",
+  "title": "E6: Page templates",
+  "slug": "e6-templates",
+  "needs": [
+   "E1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "E7",
+  "title": "E7: Labels",
+  "slug": "e7-labels",
+  "needs": [
+   "P2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "S1",
+  "title": "S1: Text search",
+  "slug": "s1-search",
+  "needs": [
+   "P2",
+   "A2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "S2",
+  "title": "S2: Search query language",
+  "slug": "s2-query-language",
+  "needs": [
+   "S1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "N1",
+  "title": "N1: Watching, notifications and email",
+  "slug": "n1-watching",
+  "needs": [
+   "P3",
+   "E4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "G1",
+  "title": "G1: Gidora issues on pages",
+  "slug": "g1-gidora-issues",
+  "needs": [
+   "E5"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "G2",
+  "title": "G2: Pages on Gidora issues",
+  "slug": "g2-pages-on-issues",
+  "needs": [
+   "G1"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I1",
+  "title": "I1: Read a space export and report",
+  "slug": "i1-read-export",
+  "needs": [
+   "F3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I2",
+  "title": "I2: Import spaces, pages and history",
+  "slug": "i2-import-pages",
+  "needs": [
+   "I1",
+   "P3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I3",
+  "title": "I3: Import files and comments",
+  "slug": "i3-import-files-comments",
+  "needs": [
+   "I2",
+   "P4",
+   "E4"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I4",
+  "title": "I4: Match people, and import permissions",
+  "slug": "i4-import-people-permissions",
+  "needs": [
+   "I2",
+   "A2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I5",
+  "title": "I5: Convert common macros",
+  "slug": "i5-import-macros",
+  "needs": [
+   "I2",
+   "E3"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I6",
+  "title": "I6: Page to run an import",
+  "slug": "i6-import-page",
+  "needs": [
+   "I2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "I7",
+  "title": "I7: Try real exports, and a guide",
+  "slug": "i7-real-export-check",
+  "needs": [
+   "I3",
+   "I4",
+   "I5",
+   "I6"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "C1",
+  "title": "C1: The rest of the compatible API",
+  "slug": "c1-compatible-rest",
+  "needs": [
+   "P4",
+   "E4",
+   "E7",
+   "S2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "C2",
+  "title": "C2: Compatible API for self-hosted programs",
+  "slug": "c2-self-hosted-api",
+  "needs": [
+   "P3",
+   "A2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "C3",
+  "title": "C3: Checks with unmodified programs",
+  "slug": "c3-client-checks",
+  "needs": [
+   "P2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R1",
+  "title": "R1: Releases, upgrade and backup",
+  "slug": "r1-release-pipeline",
+  "needs": [
+   "F2"
+  ],
+  "labels": [
+   "path"
+  ]
+ },
+ {
+  "id": "R2",
+  "title": "R2: Security review",
+  "slug": "r2-security-review",
+  "needs": [
+   "A2",
+   "E1",
+   "S1",
+   "I4",
+   "N1"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ },
+ {
+  "id": "R3",
+  "title": "R3: Release 0.1.0",
+  "slug": "r3-first-release",
+  "needs": [
+   "E2",
+   "E5",
+   "G1",
+   "I7",
+   "R1",
+   "R2"
+  ],
+  "labels": [
+   "path",
+   "maintainer-only"
+  ]
+ }
+]
