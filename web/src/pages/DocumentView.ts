@@ -1,5 +1,7 @@
 import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { fileUrl } from '../files/files'
+import PagePicture from '../files/PagePicture'
 import { allText, formats, isSafeLink, startOf, textDirection, type Doc, type Mark, type Node } from '../richtext/doc'
 
 export { isSafeLink }
@@ -8,8 +10,9 @@ const lists: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', lis
 const marks: Record<string, string> = { strong: 'strong', em: 'em', code: 'code', underline: 'u' }
 const isLink = (mark: Mark) => mark.type === 'link' || mark.type === 'resourceLink'
 
-/** Makes elements from parts of a page. What we can't show is there as text, never as HTML. */
-export function drawing(t: ReturnType<typeof useI18n>['t']) {
+/** Makes elements from parts of a page. What we can't show is there as text, never as HTML.
+ * `page` is the one that its pictures and files are on. */
+export function drawing(t: ReturnType<typeof useI18n>['t'], page: string) {
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
   function unknown(name: string, source: string, inline: boolean) {
@@ -28,12 +31,25 @@ export function drawing(t: ReturnType<typeof useI18n>['t']) {
     return attrs['ri:content-title'] ?? attrs['ri:filename'] ?? attrs['ri:value'] ?? attrs['ri:space-key'] ?? text(node.attrs?.anchor)
   }
 
+  /** The name of a file on this page. Those on other pages aren't found yet. */
+  function fileName(node: Node | Mark): string {
+    const { name, attrs, in: elsewhere } = (node.attrs?.resource ?? {}) as { name?: string; attrs?: Record<string, string>; in?: unknown }
+    return name === 'ri:attachment' && !elsewhere ? text(attrs?.['ri:filename']) : ''
+  }
+  function picture(node: Node) {
+    const [name, alt] = [fileName(node), text(node.attrs?.alt)]
+    const missing = t('page.picture', { name: alt || target(node) })
+    if (!name) return h('span', { class: 'page-unknown' }, missing)
+    const width = Number((node.attrs?.storage as Record<string, string> | undefined)?.['ac:width'])
+    return h(PagePicture, { key: name, page, name, alt, missing, width: width > 0 ? width : undefined })
+  }
+
   function piece(node: Node): VNodeChild {
     switch (node.type) {
       case 'text': return node.text
       case 'hardBreak': return h('br')
       case 'emoji': return `:${text(node.attrs?.name)}:`
-      case 'image': return h('span', { class: 'page-unknown' }, t('page.picture', { name: text(node.attrs?.alt) || target(node) }))
+      case 'image': return picture(node)
       case 'resourceLink': return h('span', { class: 'page-link' }, target(node) || t('page.link'))
       case 'inlineMacro': return unknown(text(node.attrs?.name), settings(node), true)
     }
@@ -50,14 +66,17 @@ export function drawing(t: ReturnType<typeof useI18n>['t']) {
     for (let i = 0; i < nodes.length; ) {
       const link = nodes[i]!.marks?.find(isLink)
       if (!link) {
-        out.push(formatted(nodes[i++]!))
+        const node = nodes[i++]!
+        const name = node.type === 'image' || node.type === 'resourceLink' ? fileName(node) : ''
+        out.push(name ? h('a', { href: fileUrl(page, name) }, [formatted(node)]) : formatted(node))
         continue
       }
       // One link around all of its text, however that is formatted.
       const same = JSON.stringify(link)
       const inside: VNodeChild[] = []
       while (i < nodes.length && JSON.stringify(nodes[i]!.marks?.find(isLink)) === same) inside.push(formatted(nodes[i++]!))
-      const href = link.type === 'link' ? link.attrs?.href : undefined
+      const file = fileName(link)
+      const href = link.type === 'link' ? link.attrs?.href : file && fileUrl(page, file)
       out.push(isSafeLink(href) ? h('a', { href, rel: 'noreferrer' }, inside) : h('span', { class: 'page-link' }, inside))
     }
     return out
@@ -97,9 +116,9 @@ export function drawing(t: ReturnType<typeof useI18n>['t']) {
 
 /** Shows the text of a page. */
 export default defineComponent({
-  props: { document: { type: Object as PropType<Doc>, required: true } },
+  props: { document: { type: Object as PropType<Doc>, required: true }, page: { type: String, required: true } },
   setup(props) {
-    const { block } = drawing(useI18n().t)
-    return () => h('div', { class: 'page-text' }, props.document.content.map(block))
+    const { t } = useI18n()
+    return () => h('div', { class: 'page-text' }, props.document.content.map(drawing(t, props.page).block))
   },
 })

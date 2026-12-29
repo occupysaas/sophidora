@@ -73,6 +73,7 @@ func TestMatchingKnowsEveryColumn(t *testing.T) {
 	equal(t, "columns", rows(t, db, `SELECT c.conrelid::regclass || '.' || a.attname FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
 		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass ORDER BY 1`), strings.Join([]string{
 		"api_tokens.user_id",                                                                        // only accounts
+		"attachment_versions.author_id",                                                             // in become
 		"group_members.user_id",                                                                     // the export doesn't have them
 		"imported_people.user_id",                                                                   // in become
 		"known_browsers.user_id",                                                                    // only accounts

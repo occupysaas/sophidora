@@ -16,14 +16,18 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/sophidora/internal/attachments"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/mail"
+	"github.com/occupysaas/sophidora/internal/s3"
 	"github.com/occupysaas/sophidora/internal/server"
 	"github.com/occupysaas/sophidora/internal/store"
 	"github.com/occupysaas/sophidora/web"
@@ -63,6 +67,13 @@ Settings, from the environment:
   SOPHIDORA_OIDC_CLIENT_SECRET  leave empty for a public client
   SOPHIDORA_OIDC_NAME           the provider's name, for the button
   SOPHIDORA_OIDC_SIGN_OUT       true to go on to the provider after signing out, to sign out there too
+  SOPHIDORA_FILE_MB             largest file on a page in MiB, 100 by default; 0 turns files off
+  SOPHIDORA_S3_URL              address of a bucket for files, such as https://s3.example.com/bucket or
+                                https://bucket.s3.example.com. Without it, they stay in the database
+  SOPHIDORA_S3_REGION           region of the bucket
+  SOPHIDORA_S3_ACCESS_KEY       access key for the bucket
+  SOPHIDORA_S3_SECRET_KEY       secret key for the bucket
+  SOPHIDORA_S3_KEEP_DAYS        days to keep a file that nothing uses any more, 7 by default
   SOPHIDORA_SMTP_ADDR           mail server, such as smtp.example.com:587, for sending email
   SOPHIDORA_SMTP_FROM           sender, such as Sophidora <sophidora@example.com>
   SOPHIDORA_SMTP_USERNAME       leave empty if the server needs no sign-in
@@ -185,6 +196,39 @@ func sender(site string) (*mail.Sender, error) {
 	}, site)
 }
 
+// number reads a whole number from the environment.
+func number(name string, standard, low, high int) (int, error) {
+	text := os.Getenv(name)
+	if text == "" {
+		return standard, nil
+	}
+	n, err := strconv.Atoi(text)
+	if err != nil || n < low || n > high {
+		return 0, fmt.Errorf("%s must be a whole number from %d to %d", name, low, high)
+	}
+	return n, nil
+}
+
+// files reads where files on pages go, and how large they can be.
+func files(db *pgxpool.Pool) (*attachments.Service, error) {
+	size, err := number("SOPHIDORA_FILE_MB", 100, 0, 1024)
+	if err != nil {
+		return nil, err
+	}
+	keep, err := number("SOPHIDORA_S3_KEEP_DAYS", 7, 1, 3650)
+	if err != nil {
+		return nil, err
+	}
+	bucket, err := s3.New(s3.Config{
+		URL: os.Getenv("SOPHIDORA_S3_URL"), Region: os.Getenv("SOPHIDORA_S3_REGION"),
+		AccessKey: os.Getenv("SOPHIDORA_S3_ACCESS_KEY"), SecretKey: os.Getenv("SOPHIDORA_S3_SECRET_KEY"),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &attachments.Service{DB: db, Limit: int64(size) << 20, Bucket: bucket, KeepDays: keep}, nil
+}
+
 // run serves until ctx is cancelled, then lets open requests finish. It calls
 // ready with the site's address once requests are accepted.
 func run(ctx context.Context, ready func(address string)) error {
@@ -207,6 +251,10 @@ func run(ctx context.Context, ready func(address string)) error {
 	if err != nil {
 		return err
 	}
+	stored, err := files(nil)
+	if err != nil {
+		return err
+	}
 	addr := os.Getenv("SOPHIDORA_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -221,7 +269,11 @@ func run(ctx context.Context, ready func(address string)) error {
 		return err
 	}
 	defer db.Close()
-	handler, err := server.New(server.Config{App: web.Dist(), DB: db, URL: site, OIDC: oidc, Proxies: networks})
+	stored.DB = db
+	if err := stored.Check(ctx); err != nil {
+		return err
+	}
+	handler, err := server.New(server.Config{App: web.Dist(), DB: db, Files: stored, URL: site, OIDC: oidc, Proxies: networks})
 	if err != nil {
 		return err
 	}
@@ -229,6 +281,12 @@ func run(ctx context.Context, ready func(address string)) error {
 	address := "http://" + ln.Addr().String()
 	slog.Info("sophidora is ready", "address", address, "version", version)
 	ready(address)
+
+	background, stop := context.WithCancel(ctx)
+	var work sync.WaitGroup
+	work.Go(func() { stored.Run(background) })
+	defer work.Wait()
+	defer stop()
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()

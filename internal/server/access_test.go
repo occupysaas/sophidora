@@ -61,6 +61,9 @@ func requests(space, page, home string) []request {
 		{"movePage", "edit", "POST", o + "/move", `{"parentId":null,"after":null}`},
 		{"getPageRestrictions", "view", "GET", o + "/restrictions", ""},
 		{"setPageRestrictions", "edit", "PUT", o + "/restrictions", `{"restriction":"none","entries":[]}`},
+		{"uploadAttachment", "edit", "POST", o + "/attachments", form("a.txt", "Text", "")},
+		{"getPageAttachments", "view", "GET", p + "/attachments", ""},
+		{"getPageFile", "view", "GET", o + "/file?name=a.txt", ""},
 		{"copyPage", "create", "POST", o + "/copy", `{"parentId":"` + home + `","title":"Copy"}`},
 		{"deletePage", "delete", "DELETE", p, ""},
 		{"getSpacePermissions", "administer", "GET", own + "/spaces/" + space + "/permissions", ""},
@@ -79,6 +82,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 	space := private(owner, "SECRET")
 	home := owner.want(200, "GET", spacesPath+"/"+space, "").at("homepageId").(string)
 	page := owner.want(200, "POST", "/wiki/api/v2/pages", `{"spaceId":"`+space+`","title":"One"}`).at("id").(string)
+	owner.upload(201, page, "a.txt", "Text", "")
 
 	covered := map[string]bool{}
 	for _, r := range requests(space, page, home) {
@@ -102,7 +106,7 @@ func TestEveryOperationChecksRights(t *testing.T) {
 		owner.allow(space, "person", kim, "view", r.right)
 		status := 200
 		switch {
-		case r.operation == "copyPage":
+		case r.operation == "copyPage", r.operation == "uploadAttachment":
 			status = 201
 		case r.method == "DELETE", r.operation == "movePage", r.operation == "setSpacePermission":
 			status = 204

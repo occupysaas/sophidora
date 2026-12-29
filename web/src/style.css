@@ -140,6 +140,7 @@
 .page-tasks input { width: 1.5rem; height: 1.5rem; flex-shrink: 0; accent-color: var(--accent); }
 .page-text a { color: var(--accent); text-decoration: underline; }
 .page-link { text-decoration: underline dotted; }
+.page-picture { display: inline-block; max-width: 100%; height: auto; }
 .page-text code { border-radius: 0.25rem; background: var(--tag); padding-inline: 0.25rem; }
 .page-text pre { overflow-x: auto; border-radius: 0.25rem; background: var(--tag); padding: 0.75rem; overflow-wrap: normal; }
 .page-text pre code { padding: 0; }

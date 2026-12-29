@@ -2,7 +2,7 @@ import { mount } from './mountForTest'
 import { expect, it } from 'vitest'
 import DocumentView, { isSafeLink } from './DocumentView'
 
-const show = (...content: object[]) => mount(DocumentView, { document: { type: 'doc', content } })
+const show = (...content: object[]) => mount(DocumentView, { page: '7', document: { type: 'doc', content } })
 const p = (...content: object[]) => ({ type: 'paragraph', content })
 
 it('shows formatted text, with one link around all of its parts', () => {
@@ -36,4 +36,20 @@ it('gives lists and tables the direction of their text', () => {
   const root = show({ type: 'orderedList', attrs: { storage: { start: '4' } }, content: [item('listItem')] }, { type: 'table', content: [{ type: 'tableRow', content: [item('tableCell')] }] })
   expect(root.querySelector('ol')?.outerHTML).toContain('<ol dir="rtl" start="4">')
   expect(root.querySelector('.page-table')?.getAttribute('dir')).toBe('rtl')
+})
+
+it('shows pictures and links to files of the page, and names the others', () => {
+  const file = { name: 'ri:attachment', attrs: { 'ri:filename': 'a b.png' } }
+  const root = show(
+    p({ type: 'image', attrs: { resource: file, alt: 'A bicycle', storage: { 'ac:width': '300' } } }),
+    p({ type: 'image', attrs: { resource: file }, marks: [{ type: 'link', attrs: { href: 'https://example.com/' } }] }),
+    p({ type: 'text', text: 'the plan', marks: [{ type: 'resourceLink', attrs: { resource: file } }] }),
+    p({ type: 'image', attrs: { resource: { ...file, in: { name: 'ri:page', attrs: { 'ri:content-title': 'Other' } } } } }),
+    p({ type: 'image', attrs: { resource: { name: 'ri:url', attrs: { 'ri:value': 'https://example.com/x.png' } } } }),
+  )
+  const [first, second] = root.querySelectorAll('img')
+  expect([first!.getAttribute('src'), first!.alt, first!.getAttribute('width')]).toEqual(['/api/sophidora/1/pages/7/file?name=a%20b.png&size=large', 'A bicycle', '300'])
+  expect(second!.alt).toBe('a b.png')
+  expect([...root.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/api/sophidora/1/pages/7/file?name=a%20b.png', 'https://example.com/', '/api/sophidora/1/pages/7/file?name=a%20b.png'])
+  expect([...root.querySelectorAll('.page-unknown')].map((e) => e.textContent)).toEqual(['Picture: a b.png', 'Picture: https://example.com/x.png'])
 })

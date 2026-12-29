@@ -28,7 +28,8 @@ func (s *Service) Routes(mux *http.ServeMux) {
 
 type session struct {
 	// User is nil if nobody is signed in.
-	User *User `json:"user"`
+	User      *User `json:"user"`
+	FileLimit int64 `json:"fileLimit"`
 }
 
 func (s *Service) getSession(w http.ResponseWriter, r *http.Request) error {
@@ -40,10 +41,10 @@ func (s *Service) getSession(w http.ResponseWriter, r *http.Request) error {
 		return s.wrongSecret(w, r, errSignIn)
 	}
 	if !ok {
-		httpapi.JSON(w, http.StatusOK, session{})
+		httpapi.JSON(w, http.StatusOK, session{FileLimit: s.FileLimit})
 		return nil
 	}
-	httpapi.JSON(w, http.StatusOK, session{&user})
+	httpapi.JSON(w, http.StatusOK, session{&user, s.FileLimit})
 	return nil
 }
 
@@ -92,7 +93,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err := s.remember(w, r, user.ID); err != nil {
 		slog.Error("remember browser", "error", err)
 	}
-	httpapi.JSON(w, http.StatusOK, session{&user})
+	httpapi.JSON(w, http.StatusOK, session{&user, s.FileLimit})
 	return nil
 }
 

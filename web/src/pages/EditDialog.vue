@@ -35,6 +35,8 @@ const busy = ref(false)
 const tried = ref(false)
 const taken = ref<string>()
 const problem = ref('')
+/** Files are on their way to the page. */
+const uploading = ref(false)
 const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 
 let session = 0
@@ -128,6 +130,7 @@ async function publish() {
   problem.value = ''
   clearTimeout(timer)
   timer = undefined
+  await editor.value!.uploaded()
   // The server throws the draft away. One that arrives later would bring it back.
   await saving
   const params = { path: { id: props.id } }
@@ -189,7 +192,7 @@ async function discard() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" large :title="t('edit.title')" :dirty="failed">
+  <AppDialog v-model:open="open" large :title="t('edit.title')" :dirty="failed || uploading">
     <LoadingSpinner v-if="state === 'loading'" />
     <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
     <EmptyState v-else-if="state === 'refused'" :title="t('edit.refused')" />
@@ -198,7 +201,7 @@ async function discard() {
       <p v-if="behind" class="mb-4 rounded border border-accent px-3 py-2">{{ t('edit.behind') }}</p>
       <form id="edit-form" novalidate @submit.prevent="publish">
         <FormField :label="t('page.title')" :error="error"><TextInput v-model="title" maxlength="255" dir="auto" autocomplete="off" :readonly="busy" @input="changed" /></FormField>
-        <FormField :label="t('edit.text')"><RichTextEditor ref="editor" :document="start!" :busy="busy" @change="changed" /></FormField>
+        <FormField :label="t('edit.text')"><RichTextEditor ref="editor" :page="id" :document="start!" :busy="busy" @change="changed" @uploading="uploading = $event" /></FormField>
         <FormField :label="t('edit.note')" :hint="t('edit.noteHint')"><TextInput v-model="note" maxlength="500" dir="auto" autocomplete="off" :readonly="busy" /></FormField>
       </form>
     </template>

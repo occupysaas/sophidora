@@ -30,6 +30,7 @@ func TestEveryOperationChecksRestrictions(t *testing.T) {
 	space := owner.addSpace("WORK", "Workshop")
 	above := owner.addPage(space, "", "Above")
 	page := owner.addPage(space, above, "One")
+	owner.upload(201, page, "a.txt", "Text", "")
 	for _, r := range requests(space, page, owner.home(space)) {
 		if !strings.Contains(r.path, "/pages/"+page) {
 			continue

@@ -91,7 +91,7 @@ for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'dark']] 
     await expect(page.locator('.page-text table')).toBeVisible()
     await checkPage(page)
     await page.locator('main [aria-haspopup=menu]').click()
-    await page.getByRole('menuitem').nth(2).click()
+    await page.getByRole('menuitem').nth(3).click()
     await page.locator('dialog[open] [aria-expanded]').first().click()
     await page.locator('dialog[open] [data-page]').first().click()
     await expect(page.locator('dialog[open] [role=combobox]')).toBeVisible()

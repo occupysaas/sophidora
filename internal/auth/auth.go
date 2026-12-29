@@ -45,6 +45,9 @@ type Service struct {
 	Origin func(*http.Request) string
 	// Proxies are the networks of proxies that say where a request comes from.
 	Proxies []netip.Prefix
+	// FileLimit is the largest file on a page in bytes. The session has it, so that
+	// the web app can refuse a larger one before it is sent.
+	FileLimit int64
 	// provider is nil without single sign-on. OIDCRoutes sets it.
 	provider *provider
 }

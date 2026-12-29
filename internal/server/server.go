@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/sophidora/internal/access"
+	"github.com/occupysaas/sophidora/internal/attachments"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/confluence"
 	"github.com/occupysaas/sophidora/internal/httpapi"
@@ -23,6 +24,9 @@ type Config struct {
 	// App holds the built web app, with index.html at its root.
 	App fs.FS
 	DB  *pgxpool.Pool
+	// Files keeps the files on pages. Without it, they can have up to 25 MiB and
+	// stay in the database.
+	Files *attachments.Service
 	// URL is the site's public address without a final slash. If it's empty,
 	// links use the address of each request.
 	URL  string
@@ -73,6 +77,12 @@ func routes(c Config) (*http.ServeMux, error) {
 	(&spaces.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&pages.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
 	(&confluence.Service{DB: c.DB, Origin: accounts.Origin}).Routes(mux, accounts)
+	files := c.Files
+	if files == nil {
+		files = &attachments.Service{DB: c.DB, Limit: 25 << 20}
+	}
+	files.Origin, accounts.FileLimit = accounts.Origin, files.Limit
+	files.Routes(mux, accounts)
 	if err := accounts.OIDCRoutes(mux, c.URL, c.OIDC); err != nil {
 		return nil, err
 	}
