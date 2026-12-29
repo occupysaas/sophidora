@@ -25,8 +25,7 @@ cat >"$dir/docs/wheels.md" <<MD
 Then check the **tyre**.
 MD
 
-# It asks for spaces and pages through version 1 of the API, which has a
-# successor and which we don't offer: decision 83.
+# It asks for spaces and pages through version 1 of the API: decision 94.
 account() {
 	mark doctor >"$dir/doctor"
 	grep -q "logged in as .*$COMPAT_EMAIL" "$dir/doctor"
@@ -34,16 +33,32 @@ account() {
 }
 check 'log in, and take the server for Confluence Cloud' account
 
-space() { mark doctor "$key"; }
-missing 'look at a space' 'not found' space
+space() {
+	mark doctor "$key" >"$dir/doctor-space"
+	grep -q "space $key: .* is readable" "$dir/doctor-space"
+	grep -q "can create pages, upload attachments, delete pages" "$dir/doctor-space"
+}
+check 'look at a space' space
 
 publish() {
 	mark publish -f "$dir/docs/wheels.md"
-	page Wheels
+	wheels=$(page Wheels)
+	has "$wheels" '.parentId == $home and .version.number == 2' --arg home "$home"
+	has "$wheels" '.body.storage.value | contains("<strong>tyre</strong>")'
+	lbls=$(api GET "$v2/pages/$(jq -r .id <<<"$wheels")/labels" | jq -r '[.results[].name] | sort | join(" ")')
+	same "$lbls" "how-to"
 }
-missing 'publish a page' '404 (Not Found)' publish
+check 'publish a page and its label' publish
 
-compile() { mark publish --compile-only -f "$dir/docs/wheels.md" | grep -qF '<strong>tyre</strong>'; }
+update() {
+	sed -i 's/tyre/brake pads/' "$dir/docs/wheels.md"
+	mark publish -f "$dir/docs/wheels.md"
+	wheels=$(page Wheels)
+	has "$wheels" '.version.number == 3 and (.body.storage.value | contains("<strong>brake pads</strong>"))'
+}
+check 'update a published page' update
+
+compile() { mark publish --compile-only -f "$dir/docs/wheels.md" | grep -qF '<strong>brake pads</strong>'; }
 check 'show the storage format of a file' compile
 
 exit $failed

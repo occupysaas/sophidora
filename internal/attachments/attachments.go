@@ -55,6 +55,7 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET /wiki/api/v2/attachments", accounts.Require(s.everywhere))
 	mux.HandleFunc("GET /wiki/api/v2/attachments/{id}/versions", accounts.Require(s.compatibleVersions))
 	mux.HandleFunc("GET /wiki/api/v2/attachments/{id}/versions/{number}", accounts.Require(s.compatibleVersion))
+	mux.HandleFunc("GET /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restList))
 	mux.HandleFunc("PUT /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restUpload(false)))
 	mux.HandleFunc("POST /wiki/rest/api/content/{id}/child/attachment", accounts.Require(s.restUpload(true)))
 	mux.HandleFunc("POST /wiki/rest/api/content/{id}/child/attachment/{attachment}/data", accounts.Require(s.restUpdate))

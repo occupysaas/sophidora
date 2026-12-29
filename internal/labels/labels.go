@@ -38,6 +38,7 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("POST "+auth.Path+"/pages/{id}/labels", accounts.Require(s.change))
 	mux.HandleFunc("GET /wiki/api/v2/labels", accounts.Require(s.all))
 	mux.HandleFunc("GET /wiki/api/v2/pages/{id}/labels", accounts.Require(s.ofPage))
+	mux.HandleFunc("GET /wiki/rest/api/content/{id}/label", accounts.Require(s.restList))
 	mux.HandleFunc("POST /wiki/rest/api/content/{id}/label", accounts.Require(s.add))
 	mux.HandleFunc("DELETE /wiki/rest/api/content/{id}/label", accounts.Require(s.remove))
 	mux.HandleFunc("DELETE /wiki/rest/api/content/{id}/label/{label}", accounts.Require(s.remove))

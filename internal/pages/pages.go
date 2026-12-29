@@ -386,6 +386,16 @@ func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q 
 	return nil
 }
 
+// CheckTitle trims and checks a page title.
+func CheckTitle(title string, problems map[string]string) string {
+	return checkTitle(title, problems)
+}
+
+// CheckMessage checks a version message.
+func CheckMessage(message *string, problems map[string]string) string {
+	return checkMessage(message, problems)
+}
+
 func checkTitle(title string, problems map[string]string) string {
 	title = strings.TrimSpace(title)
 	if title == "" || utf8.RuneCountInString(title) > 255 {
@@ -510,30 +520,37 @@ func (s *Service) createDocument(w http.ResponseWriter, r *http.Request, u auth.
 	return s.answer(w, r, u, http.StatusCreated, p)
 }
 
-// insert makes a page. Without a parent it is below the home page, or at the top.
-func (s *Service) insert(r *http.Request, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node) (p *page, err error) {
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
-		home, err := lockSpace(r.Context(), tx, space)
+// Create makes a page in space and returns its id. Without a parent it is below
+// the home page, or at the top if top is true.
+func Create(ctx context.Context, db *pgxpool.Pool, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node) (int64, error) {
+	var id int64
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		home, err := lockSpace(ctx, tx, space)
 		if err != nil {
 			return err
 		}
-		if _, err := access.Require(r.Context(), tx, u.ID, space, access.Create, errNoSpace); err != nil {
+		if _, err := access.Require(ctx, tx, u.ID, space, access.Create, errNoSpace); err != nil {
 			return err
 		}
 		if parent == nil && !top {
 			parent = home
 		}
-		if err := checkParent(r.Context(), tx, u.ID, space, 0, parent); err != nil {
+		if err := checkParent(ctx, tx, u.ID, space, 0, parent); err != nil {
 			return err
 		}
-		id, err := add(r.Context(), tx, space, parent, title, doc, u.ID)
-		if err != nil {
-			return err
-		}
-		p, err = find(r.Context(), tx, u.ID, id, false, "")
+		id, err = add(ctx, tx, space, parent, title, doc, u.ID)
 		return err
 	})
-	return p, titleTaken(err)
+	return id, titleTaken(err)
+}
+
+// insert makes a page. Without a parent it is below the home page, or at the top.
+func (s *Service) insert(r *http.Request, u auth.User, space int64, parent *int64, top bool, title string, doc *storageformat.Node) (*page, error) {
+	id, err := Create(r.Context(), s.DB, u, space, parent, top, title, doc)
+	if err != nil {
+		return nil, err
+	}
+	return find(r.Context(), s.DB, u.ID, id, false, "")
 }
 
 func optionalID(field string, value *string, problems map[string]string) (*int64, error) {
@@ -663,37 +680,32 @@ func keepComments(ctx context.Context, tx pgx.Tx, p *page, number int, doc *stor
 	return doc, err
 }
 
-// change runs do with the locked page and its locked space, and answers with the
-// page as it is then. The person needs right in the space.
-func (s *Service) change(r *http.Request, u auth.User, right access.Right, do func(tx pgx.Tx, p *page, rights access.Rights) error) (*page, error) {
-	id, err := httpapi.PathID(r)
-	if err != nil {
-		return nil, err
-	}
+// changeByID runs do with the locked page and its locked space.
+func changeByID(ctx context.Context, db *pgxpool.Pool, u auth.User, id int64, right access.Right, do func(tx pgx.Tx, p *page, rights access.Rights) error) (*page, error) {
 	var p *page
-	err = pgx.BeginFunc(r.Context(), s.DB, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		// Always the space first, so that two requests don't wait for each other.
 		var space int64
-		err := tx.QueryRow(r.Context(), "SELECT space_id FROM pages WHERE id = $1", id).Scan(&space)
+		err := tx.QueryRow(ctx, "SELECT space_id FROM pages WHERE id = $1", id).Scan(&space)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errMissing
 		}
 		if err != nil {
 			return err
 		}
-		if _, err := lockSpace(r.Context(), tx, space); err != nil {
+		if _, err := lockSpace(ctx, tx, space); err != nil {
 			return err
 		}
 		// First whether they can see it: anything else would say that it is there.
-		if p, err = find(r.Context(), tx, u.ID, id, false, " FOR UPDATE OF p"); err != nil {
+		if p, err = find(ctx, tx, u.ID, id, false, " FOR UPDATE OF p"); err != nil {
 			return err
 		}
-		rights, err := access.Require(r.Context(), tx, u.ID, space, right, errMissing)
+		rights, err := access.Require(ctx, tx, u.ID, space, right, errMissing)
 		if err != nil {
 			return err
 		}
 		if right == access.Edit || right == access.Delete {
-			if may, err := mayEdit(r.Context(), tx, u.ID, id); err != nil {
+			if may, err := mayEdit(ctx, tx, u.ID, id); err != nil {
 				return err
 			} else if !may {
 				return errRestricted
@@ -702,13 +714,80 @@ func (s *Service) change(r *http.Request, u auth.User, right access.Right, do fu
 		if err := do(tx, p, rights); err != nil {
 			return err
 		}
-		p, err = find(r.Context(), tx, u.ID, id, false, "")
+		p, err = find(ctx, tx, u.ID, id, false, "")
 		if err == errMissing { // do deleted it
 			return nil
 		}
 		return err
 	})
 	return p, titleTaken(err)
+}
+
+// change runs do with the locked page and its locked space, and answers with the
+// page as it is then. The person needs right in the space.
+func (s *Service) change(r *http.Request, u auth.User, right access.Right, do func(tx pgx.Tx, p *page, rights access.Rights) error) (*page, error) {
+	id, err := httpapi.PathID(r)
+	if err != nil {
+		return nil, err
+	}
+	return changeByID(r.Context(), s.DB, u, id, right, do)
+}
+
+// Update publishes a new version of page id, enforcing edit rights, restrictions,
+// and version conflict checks.
+func Update(ctx context.Context, db *pgxpool.Pool, u auth.User, id int64, expectedVersion int, title string, doc *storageformat.Node, message string, minor bool, spaceKey *string, parent *int64) error {
+	_, err := changeByID(ctx, db, u, id, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
+		if err := inUse(p); err != nil {
+			return err
+		}
+		if expectedVersion != p.latest+1 {
+			return errOld
+		}
+		if spaceKey != nil {
+			var actual string
+			if err := tx.QueryRow(ctx, "SELECT key FROM spaces WHERE id = $1", p.space).Scan(&actual); err != nil {
+				return err
+			}
+			if !strings.EqualFold(*spaceKey, actual) {
+				return httpapi.Invalid(map[string]string{"space": "A page can't move to another space here."})
+			}
+		}
+		if parent != nil && (p.parent == nil || *parent != *p.parent) {
+			if err := checkParent(ctx, tx, u.ID, p.space, p.id, parent); err != nil {
+				return err
+			}
+			place, err := lastPlace(ctx, tx, p.space, parent)
+			if err != nil {
+				return err
+			}
+			if err := put(ctx, tx, p.id, parent, place); err != nil {
+				return err
+			}
+		}
+		return publishFrom(ctx, tx, p, p.latest, title, doc, message, minor, u.ID)
+	})
+	return err
+}
+
+// Delete moves page id to the trash, or purges a trashed page permanently.
+func Delete(ctx context.Context, db *pgxpool.Pool, u auth.User, id int64, purge bool) error {
+	_, err := changeByID(ctx, db, u, id, access.Delete, func(tx pgx.Tx, p *page, rights access.Rights) error {
+		if !purge {
+			if p.status == "trashed" {
+				return errTrashed
+			}
+			return takeAway(ctx, tx, p, "trashed", false, u.ID)
+		}
+		if p.status != "trashed" {
+			return errNotTrashed
+		}
+		// This can't be undone, so not everyone may.
+		if p.owner != u.ID && !rights.Has(access.Administer) {
+			return errNotOwner
+		}
+		return forGood(ctx, tx, p, []int64{p.id})
+	})
+	return err
 }
 
 func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) error {
