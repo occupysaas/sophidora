@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
@@ -37,8 +38,8 @@ type Service struct {
 	Origin func(*http.Request) string
 }
 
-// Routes adds the operations. Everyone who is signed in can read and change
-// every page. A1 and A2 add permissions.
+// Routes adds the operations. Each checks the rights in the page's space. A2 adds
+// restrictions of single pages.
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	s.historyRoutes(mux, accounts)
 	mux.HandleFunc("GET /wiki/api/v2/pages", accounts.Require(s.list))
@@ -112,17 +113,21 @@ func picked(document bool) string {
 	return "SELECT " + columns
 }
 
-// find reads a page with its newest version. lock is empty or a locking clause.
-func find(ctx context.Context, db querier, id int64, document bool, lock string) (*page, error) {
-	p, err := scan(db.QueryRow(ctx, picked(document)+from+"p.version WHERE p.id = $1 "+lock, id), document)
+// visible is the condition that the person $1 can see the page p.
+const visible = " p.space_id IN (SELECT spaces_allowing($1, 'view'))"
+
+// find reads a page that person can see, with its newest version. lock is empty
+// or a locking clause.
+func find(ctx context.Context, db querier, person string, id int64, document bool, lock string) (*page, error) {
+	p, err := scan(db.QueryRow(ctx, picked(document)+from+"p.version WHERE p.id = $2 AND"+visible+lock, person, id), document)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errMissing
 	}
 	return p, err
 }
 
-func findVersion(ctx context.Context, db querier, id int64, number int, document bool) (*page, error) {
-	p, err := scan(db.QueryRow(ctx, picked(document)+from+"$2 WHERE p.id = $1", id, number), document)
+func findVersion(ctx context.Context, db querier, person string, id int64, number int, document bool) (*page, error) {
+	p, err := scan(db.QueryRow(ctx, picked(document)+from+"$3 WHERE p.id = $2 AND"+visible, person, id, number), document)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errVersion
 	}
@@ -169,7 +174,7 @@ func (s *Service) answer(w http.ResponseWriter, r *http.Request, status int, p *
 	return nil
 }
 
-func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) get(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -183,9 +188,9 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error
 	}
 	var p *page
 	if number == 0 {
-		p, err = find(r.Context(), s.DB, id, body, "")
+		p, err = find(r.Context(), s.DB, u.ID, id, body, "")
 	} else {
-		p, err = findVersion(r.Context(), s.DB, id, number, body)
+		p, err = findVersion(r.Context(), s.DB, u.ID, id, number, body)
 	}
 	if err != nil {
 		return err
@@ -193,30 +198,27 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, _ auth.User) error
 	return s.answer(w, r, http.StatusOK, p)
 }
 
-func (s *Service) list(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	q := httpapi.ReadQuery(r)
-	return s.listed(w, r, q, q.IDs("id", 250), q.IDs("space-id", 100), false)
+	return s.listed(w, r, u, q, q.IDs("id", 250), q.IDs("space-id", 100), false)
 }
 
-func (s *Service) listInSpace(w http.ResponseWriter, r *http.Request, _ auth.User) error {
-	id, err := s.space(r)
+func (s *Service) listInSpace(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	id, err := s.space(r, u)
 	if err != nil {
 		return err
 	}
 	q := httpapi.ReadQuery(r)
-	return s.listed(w, r, q, nil, []int64{id}, q.OneOf("depth", "all", "root") == "root")
+	return s.listed(w, r, u, q, nil, []int64{id}, q.OneOf("depth", "all", "root") == "root")
 }
 
-// space reads the space in the path, which must exist.
-func (s *Service) space(r *http.Request) (int64, error) {
+// space reads the space in the path, which the person must be able to see.
+func (s *Service) space(r *http.Request, u auth.User) (int64, error) {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return 0, err
 	}
-	err = s.DB.QueryRow(r.Context(), "SELECT id FROM spaces WHERE id = $1", id).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, errSpace
-	}
+	_, err = access.Require(r.Context(), s.DB, u.ID, id, access.View, errSpace)
 	return id, err
 }
 
@@ -231,7 +233,7 @@ var sorts = map[string]struct {
 	"modified-date": {"p.modified_at", "timestamptz", func(p *page) string { return p.modified.Format(time.RFC3339Nano) }},
 }
 
-func (s *Service) listed(w http.ResponseWriter, r *http.Request, q *httpapi.Query, ids, spaces []int64, top bool) error {
+func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q *httpapi.Query, ids, spaces []int64, top bool) error {
 	statuses := q.Several("status", "current", "archived", "trashed", "draft")
 	if statuses == nil {
 		statuses = []string{"current", "archived"}
@@ -257,19 +259,19 @@ func (s *Service) listed(w http.ResponseWriter, r *http.Request, q *httpapi.Quer
 	if err := q.Err(); err != nil {
 		return err
 	}
-	args := []any{ids, spaces, statuses, title, top, limit + 1}
+	args := []any{u.ID, ids, spaces, statuses, title, top, limit + 1}
 	compare, way, start := ">", "ASC", ""
 	if down {
 		compare, way = "<", "DESC"
 	}
 	if after != nil {
-		start = " AND (" + by.column + ", p.id) " + compare + " ($7::" + by.kind + ", $8::bigint)"
+		start = " AND (" + by.column + ", p.id) " + compare + " ($8::" + by.kind + ", $9::bigint)"
 		args = append(args, after.Value, after.ID)
 	}
 	rows, err := s.DB.Query(r.Context(), picked(body)+from+`p.version
-		WHERE ($1::bigint[] IS NULL OR p.id = ANY($1)) AND ($2::bigint[] IS NULL OR p.space_id = ANY($2)) AND p.status = ANY($3)
-		AND ($4::text IS NULL OR p.title = $4) AND (NOT $5 OR p.parent_id IS NULL)`+start+
-		" ORDER BY "+by.column+" "+way+", p.id "+way+" LIMIT $6", args...)
+		WHERE`+visible+` AND ($2::bigint[] IS NULL OR p.id = ANY($2)) AND ($3::bigint[] IS NULL OR p.space_id = ANY($3)) AND p.status = ANY($4)
+		AND ($5::text IS NULL OR p.title = $5) AND (NOT $6 OR p.parent_id IS NULL)`+start+
+		" ORDER BY "+by.column+" "+way+", p.id "+way+" LIMIT $7", args...)
 	if err != nil {
 		return err
 	}
@@ -396,6 +398,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if err != nil {
 			return err
 		}
+		if _, err := access.Require(r.Context(), tx, u.ID, space, access.Create, errNoSpace); err != nil {
+			return err
+		}
 		if parent == nil && !top {
 			parent = home
 		} else if err := checkParent(r.Context(), tx, space, 0, parent); err != nil {
@@ -405,7 +410,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if err != nil {
 			return err
 		}
-		p, err = find(r.Context(), tx, id, false, "")
+		p, err = find(r.Context(), tx, u.ID, id, false, "")
 		return err
 	})
 	if err != nil {
@@ -480,8 +485,9 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 	return err
 }
 
-// change runs do with the locked page and its locked space, and answers with the page as it is then.
-func (s *Service) change(r *http.Request, do func(tx pgx.Tx, p *page) error) (*page, error) {
+// change runs do with the locked page and its locked space, and answers with the
+// page as it is then. The person needs right in the space.
+func (s *Service) change(r *http.Request, u auth.User, right access.Right, do func(tx pgx.Tx, p *page, rights access.Rights) error) (*page, error) {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return nil, err
@@ -500,13 +506,17 @@ func (s *Service) change(r *http.Request, do func(tx pgx.Tx, p *page) error) (*p
 		if _, err := lockSpace(r.Context(), tx, space); err != nil {
 			return err
 		}
-		if p, err = find(r.Context(), tx, id, false, "FOR UPDATE OF p"); err != nil {
+		rights, err := access.Require(r.Context(), tx, u.ID, space, right, errMissing)
+		if err != nil {
 			return err
 		}
-		if err := do(tx, p); err != nil {
+		if p, err = find(r.Context(), tx, u.ID, id, false, " FOR UPDATE OF p"); err != nil {
 			return err
 		}
-		p, err = find(r.Context(), tx, id, false, "")
+		if err := do(tx, p, rights); err != nil {
+			return err
+		}
+		p, err = find(r.Context(), tx, u.ID, id, false, "")
 		if err == errMissing { // do deleted it
 			return nil
 		}
@@ -536,7 +546,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, rights access.Rights) error {
 		if p.status == "trashed" {
 			return errTrashed
 		}
@@ -546,7 +556,11 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if body.SpaceId != nil && *body.SpaceId != text(p.space) {
 			return httpapi.Invalid(map[string]string{"spaceId": "A page can't move to another space here."})
 		}
-		if body.OwnerId != nil {
+		if body.OwnerId != nil && *body.OwnerId != p.owner {
+			// The owner can delete a page for good.
+			if p.owner != u.ID && !rights.Has(access.Administer) {
+				return httpapi.Fail(http.StatusForbidden, "Only the owner of the page, or someone who administers the space, can choose another owner.")
+			}
 			done, err := tx.Exec(r.Context(), `UPDATE pages SET owner_id = u.id FROM users u
 				WHERE pages.id = $1 AND replace(u.id::text, '-', '') = $2 AND u.active`, p.id, *body.OwnerId)
 			if err != nil {
@@ -589,7 +603,7 @@ func (s *Service) rename(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
 		if p.status == "trashed" {
 			return errTrashed
 		}
@@ -611,7 +625,7 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err := q.Err(); err != nil {
 		return err
 	}
-	_, err := s.change(r, func(tx pgx.Tx, p *page) error {
+	_, err := s.change(r, u, access.Delete, func(tx pgx.Tx, p *page, rights access.Rights) error {
 		if !purge {
 			if p.status == "trashed" {
 				return errTrashed
@@ -621,17 +635,11 @@ func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) er
 		if p.status != "trashed" {
 			return httpapi.Fail(http.StatusBadRequest, "Only a page in the trash can be deleted for good.")
 		}
-		// Until there are permissions. This can't be undone, so not everyone may.
-		var allowed bool
-		err := tx.QueryRow(r.Context(), "SELECT $2 OR p.owner_id = $3 OR s.owner_id = $3 FROM pages p JOIN spaces s ON s.id = p.space_id WHERE p.id = $1",
-			p.id, u.Administrator, u.ID).Scan(&allowed)
-		if err != nil {
-			return err
+		// This can't be undone, so not everyone may.
+		if p.owner != u.ID && !rights.Has(access.Administer) {
+			return httpapi.Fail(http.StatusForbidden, "Only the owner of the page, or someone who administers the space, can delete it for good.")
 		}
-		if !allowed {
-			return httpapi.Fail(http.StatusForbidden, "Only the owner of the page or space, or an administrator, can delete it for good.")
-		}
-		_, err = tx.Exec(r.Context(), "DELETE FROM pages WHERE id = $1", p.id)
+		_, err := tx.Exec(r.Context(), "DELETE FROM pages WHERE id = $1", p.id)
 		return err
 	})
 	if err != nil {
@@ -648,27 +656,35 @@ type document struct {
 	Title    string          `json:"title"`
 	Version  api.Version     `json:"version"`
 	Document json.RawMessage `json:"document"`
-	CanEdit  bool            `json:"canEdit"`
+	// What the person who asks may do. Nothing in the trash can be changed.
+	CanEdit   bool `json:"canEdit"`
+	CanCreate bool `json:"canCreate"`
+	CanDelete bool `json:"canDelete"`
 	// Only the operation that reads a page fills it in.
 	DraftSavedAt *time.Time `json:"draftSavedAt,omitempty"`
 }
 
 // answerDocument sends a page that was read with its document.
-func answerDocument(w http.ResponseWriter, p *page, draft *time.Time) error {
+func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.User, p *page, draft *time.Time) error {
+	rights, err := access.In(r.Context(), s.DB, u.ID, p.space)
+	if err != nil {
+		return err
+	}
+	can := func(right access.Right) bool { return p.status == "current" && rights.Has(right) }
 	data, err := withContent(p.document)
 	if err != nil {
 		return err
 	}
-	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, p.status == "current", draft})
+	httpapi.JSON(w, http.StatusOK, document{text(p.id), text(p.space), p.title, p.version, data, can(access.Edit), can(access.Create), can(access.Delete), draft})
 	return nil
 }
 
-func (s *Service) answerNewest(w http.ResponseWriter, r *http.Request, id int64) error {
-	p, err := find(r.Context(), s.DB, id, true, "")
+func (s *Service) answerNewest(w http.ResponseWriter, r *http.Request, u auth.User, id int64) error {
+	p, err := find(r.Context(), s.DB, u.ID, id, true, "")
 	if err != nil {
 		return err
 	}
-	return answerDocument(w, p, nil)
+	return s.answerDocument(w, r, u, p, nil)
 }
 
 // withContent adds the list of parts to an empty document. It is stored without
@@ -700,7 +716,7 @@ func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, u auth.Use
 	if err != nil {
 		return err
 	}
-	p, err := find(r.Context(), s.DB, id, true, "")
+	p, err := find(r.Context(), s.DB, u.ID, id, true, "")
 	if err != nil {
 		return err
 	}
@@ -708,7 +724,7 @@ func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, u auth.Use
 	if err := s.DB.QueryRow(r.Context(), "SELECT max(saved_at) FROM page_drafts WHERE page_id = $1 AND user_id = $2", id, u.ID).Scan(&draft); err != nil {
 		return err
 	}
-	return answerDocument(w, p, draft)
+	return s.answerDocument(w, r, u, p, draft)
 }
 
 func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -727,7 +743,7 @@ func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.Us
 	if len(problems) > 0 {
 		return httpapi.Invalid(problems)
 	}
-	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
 		if p.status == "trashed" {
 			return errTrashed
 		}
@@ -743,5 +759,5 @@ func (s *Service) saveDocument(w http.ResponseWriter, r *http.Request, u auth.Us
 	if err != nil {
 		return err
 	}
-	return s.answerNewest(w, r, p.id)
+	return s.answerNewest(w, r, u, p.id)
 }

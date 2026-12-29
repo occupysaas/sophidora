@@ -65,7 +65,7 @@ for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'light']]
     await add(page, key, 'Donaudampfschifffahrtsgesellschaftskapitänswitwenverein', 'מדריך '.repeat(60))
     await page.goto(`/spaces/${key}`)
     const buttons = page.locator('main button:visible')
-    await expect(buttons).toHaveCount(2)
+    await expect(buttons).toHaveCount(3)
     await checkPage(page)
     await buttons.first().click()
     await expect(page.locator('dialog[open] input')).toHaveCount(2)

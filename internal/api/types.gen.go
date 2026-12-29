@@ -346,6 +346,78 @@ func (e SpaceDescriptionPlainRepresentation) Valid() bool {
 	}
 }
 
+// Defines values for SpacePermissionKind.
+const (
+	SpacePermissionKindEveryone SpacePermissionKind = "everyone"
+	SpacePermissionKindGroup    SpacePermissionKind = "group"
+	SpacePermissionKindPerson   SpacePermissionKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the SpacePermissionKind enum.
+func (e SpacePermissionKind) Valid() bool {
+	switch e {
+	case SpacePermissionKindEveryone:
+		return true
+	case SpacePermissionKindGroup:
+		return true
+	case SpacePermissionKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpacePermissionUpdateKind.
+const (
+	SpacePermissionUpdateKindEveryone SpacePermissionUpdateKind = "everyone"
+	SpacePermissionUpdateKindGroup    SpacePermissionUpdateKind = "group"
+	SpacePermissionUpdateKindPerson   SpacePermissionUpdateKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the SpacePermissionUpdateKind enum.
+func (e SpacePermissionUpdateKind) Valid() bool {
+	switch e {
+	case SpacePermissionUpdateKindEveryone:
+		return true
+	case SpacePermissionUpdateKindGroup:
+		return true
+	case SpacePermissionUpdateKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpaceRight.
+const (
+	Administer SpaceRight = "administer"
+	Comment    SpaceRight = "comment"
+	Create     SpaceRight = "create"
+	Delete     SpaceRight = "delete"
+	Edit       SpaceRight = "edit"
+	View       SpaceRight = "view"
+)
+
+// Valid indicates whether the value is a known member of the SpaceRight enum.
+func (e SpaceRight) Valid() bool {
+	switch e {
+	case Administer:
+		return true
+	case Comment:
+		return true
+	case Create:
+		return true
+	case Delete:
+		return true
+	case Edit:
+		return true
+	case View:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SpaceStatus.
 const (
 	SpaceStatusArchived SpaceStatus = "archived"
@@ -1093,6 +1165,30 @@ type FooterComments struct {
 	Results         []FooterComment `json:"results"`
 }
 
+// Group defines model for Group.
+type Group struct {
+	// Id A number, written as text.
+	Id   Id     `json:"id"`
+	Name string `json:"name"`
+}
+
+// GroupMembers defines model for GroupMembers.
+type GroupMembers struct {
+	UnderscoreLinks ListLinks `json:"_links"`
+	Results         []Person  `json:"results"`
+}
+
+// GroupName defines model for GroupName.
+type GroupName struct {
+	Name string `json:"name"`
+}
+
+// Groups defines model for Groups.
+type Groups struct {
+	UnderscoreLinks ListLinks `json:"_links"`
+	Results         []Group   `json:"results"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -1247,7 +1343,10 @@ type PageCreateStatus string
 
 // PageDocument defines model for PageDocument.
 type PageDocument struct {
-	CanEdit bool `json:"canEdit"`
+	// CanCreate Whether the person who asks may add pages to the space.
+	CanCreate bool `json:"canCreate"`
+	CanDelete bool `json:"canDelete"`
+	CanEdit   bool `json:"canEdit"`
 
 	// Document The text of a page, as docs/superpowers/specs/2026-12-28-f3-page-format-study-design.md describes it.
 	Document Document `json:"document"`
@@ -1433,7 +1532,7 @@ type SpaceType string
 
 // SpaceCreate defines model for SpaceCreate.
 type SpaceCreate struct {
-	// CreatePrivateSpace Refused if true, until spaces have permissions (A1).
+	// CreatePrivateSpace True for a space that only its owner and administrators see at first.
 	CreatePrivateSpace *bool `json:"createPrivateSpace,omitempty"`
 	Description        *struct {
 		Representation SpaceCreateDescriptionRepresentation `json:"representation"`
@@ -1458,6 +1557,48 @@ type SpaceDescription struct {
 
 // SpaceDescriptionPlainRepresentation defines model for SpaceDescription.Plain.Representation.
 type SpaceDescriptionPlainRepresentation string
+
+// SpacePermission defines model for SpacePermission.
+type SpacePermission struct {
+	Allows []SpaceRight `json:"allows"`
+
+	// Id Of the person or group. Not there for everyone.
+	Id   *string             `json:"id,omitempty"`
+	Kind SpacePermissionKind `json:"kind"`
+
+	// Name Empty for everyone.
+	Name string `json:"name"`
+}
+
+// SpacePermissionKind defines model for SpacePermission.Kind.
+type SpacePermissionKind string
+
+// SpacePermissionUpdate defines model for SpacePermissionUpdate.
+type SpacePermissionUpdate struct {
+	// Allows Nothing removes the person or group from the list.
+	Allows []SpaceRight `json:"allows"`
+
+	// Id Of the person or group. Leave it out for everyone.
+	Id   *string                   `json:"id,omitempty"`
+	Kind SpacePermissionUpdateKind `json:"kind"`
+}
+
+// SpacePermissionUpdateKind defines model for SpacePermissionUpdate.Kind.
+type SpacePermissionUpdateKind string
+
+// SpacePermissions defines model for SpacePermissions.
+type SpacePermissions struct {
+	UnderscoreLinks ListLinks         `json:"_links"`
+	Results         []SpacePermission `json:"results"`
+}
+
+// SpaceRight Whoever has any of these can also view the space. administer includes all others.
+type SpaceRight string
+
+// SpaceRights defines model for SpaceRights.
+type SpaceRights struct {
+	Rights []SpaceRight `json:"rights"`
+}
 
 // SpaceStatus defines model for SpaceStatus.
 type SpaceStatus string
@@ -1570,6 +1711,19 @@ type DownloadAttachmentParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 
+// GetGroupsParams defines parameters for GetGroups.
+type GetGroupsParams struct {
+	Query  *string `form:"query,omitempty" json:"query,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetGroupMembersParams defines parameters for GetGroupMembers.
+type GetGroupMembersParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // FinishSingleSignOnParams defines parameters for FinishSingleSignOn.
 type FinishSingleSignOnParams struct {
 	// State As sent to the provider.
@@ -1614,6 +1768,12 @@ type SearchParams struct {
 	// Cursor From `next` in the answer before.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetSpacePermissionsParams defines parameters for GetSpacePermissions.
+type GetSpacePermissionsParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // GetTreeParams defines parameters for GetTree.
@@ -1887,6 +2047,12 @@ type GetSpacePagesParamsSort string
 // GetSpacePagesParamsBodyFormat defines parameters for GetSpacePages.
 type GetSpacePagesParamsBodyFormat string
 
+// CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
+type CreateGroupJSONRequestBody = GroupName
+
+// RenameGroupJSONRequestBody defines body for RenameGroup for application/json ContentType.
+type RenameGroupJSONRequestBody = GroupName
+
 // UploadAttachmentMultipartRequestBody defines body for UploadAttachment for multipart/form-data ContentType.
 type UploadAttachmentMultipartRequestBody = Upload
 
@@ -1907,6 +2073,9 @@ type SignInJSONRequestBody = Credentials
 
 // UpdateSpaceJSONRequestBody defines body for UpdateSpace for application/json ContentType.
 type UpdateSpaceJSONRequestBody = SpaceUpdate
+
+// SetSpacePermissionJSONRequestBody defines body for SetSpacePermission for application/json ContentType.
+type SetSpacePermissionJSONRequestBody = SpacePermissionUpdate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenDetails

@@ -55,7 +55,6 @@ func TestSpaces(t *testing.T) {
 		`{"key":"` + strings.Repeat("a", 256) + `","name":"x"}`: "key",
 		`{"key":"A","name":"  "}`:                               "name",
 		`{"key":"A","name":"` + strings.Repeat("a", 201) + `"}`: "name",
-		`{"key":"A","name":"x","createPrivateSpace":true}`:      "createPrivateSpace",
 		`{"key":"A","name":"x","description":{"representation":"storage","value":"<p>x</p>"}}`: "description",
 		`{"key":"A","name":"x","alias":"b"}`:                                                   "alias",
 	} {

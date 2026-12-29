@@ -99,13 +99,12 @@ const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyl
 const isHome = computed(() => space.value?.homepageId === page.value?.id)
 const actions = computed(() => [
   { value: 'history' as const, label: t('history.title') },
-  ...(document_.value?.canEdit ? changes.value : []),
+  ...changes.value,
 ])
 const changes = computed(() => [
-  { value: 'rename' as const, label: t('page.rename') },
-  { value: 'move' as const, label: t('page.move') },
-  { value: 'copy' as const, label: t('page.copy') },
-  ...(isHome.value ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
+  ...(document_.value?.canEdit ? [{ value: 'rename' as const, label: t('page.rename') }, { value: 'move' as const, label: t('page.move') }] : []),
+  ...(document_.value?.canCreate ? [{ value: 'copy' as const, label: t('page.copy') }] : []),
+  ...(isHome.value || !document_.value?.canDelete ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
 ])
 function ask(action: 'history' | 'create' | 'rename' | 'move' | 'copy' | 'delete') {
   if (action === 'history') history.value = true
@@ -141,7 +140,7 @@ function deleted() {
   <PageHeader :title="state === 'done' ? page!.title : t(state === 'missing' ? 'notFound.title' : 'page.page')" :plain="state === 'done'">
     <template v-if="state === 'done'">
       <AppButton v-if="document_!.canEdit" @click="edit">{{ t('action.edit') }}</AppButton>
-      <AppButton v-if="document_!.canEdit" @click="ask('create')">{{ t('page.create') }}</AppButton>
+      <AppButton v-if="document_!.canCreate" @click="ask('create')">{{ t('page.create') }}</AppButton>
       <ChoiceMenu icon="more" :label="t('page.more')" :options="actions" @choose="ask" />
     </template>
   </PageHeader>

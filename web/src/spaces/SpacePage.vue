@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { api, type Schemas } from '../api/client'
 import { nameOf } from '../app/people'
-import { useSessionStore } from '../stores/session'
+import PermissionsDialog from '../permissions/PermissionsDialog.vue'
 import { useTreeStore } from '../stores/tree'
 import AppButton from '../ui/AppButton.vue'
 import EmptyState from '../ui/EmptyState.vue'
@@ -14,17 +14,24 @@ import SpaceDialog from './SpaceDialog.vue'
 
 const { t, locale } = useI18n()
 const route = useRoute()
-const session = useSessionStore()
 const tree = useTreeStore()
 const space = ref<Schemas['Space']>()
 const owner = ref<string>()
 const state = ref<'loading' | 'missing' | 'failed' | 'done'>('loading')
 const editing = ref(false)
+const sharing = ref(false)
 const busy = ref(false)
 const failed = ref(false)
 // The server decides. This only hides buttons that it would refuse.
-const canEdit = computed(() => !!space.value && (session.user?.administrator || session.user?.id === space.value.spaceOwnerId))
+const canAdminister = ref(false)
 
+const rightsIn = (id: string) => api.GET('/api/sophidora/1/spaces/{id}/rights', { params: { path: { id } } }).catch(() => ({ data: undefined, response: undefined }))
+/** Someone can take away their own rights. */
+async function checkRights() {
+  const { data, response } = await rightsIn(space.value!.id)
+  if (response?.status === 404) void load()
+  else if (data) canAdminister.value = data.rights.includes('administer')
+}
 let latest = 0
 async function load() {
   const mine = ++latest
@@ -33,8 +40,9 @@ async function load() {
   const query = { keys: [String(route.params.key)], 'description-format': 'plain' as const }
   const { data } = await api.GET('/wiki/api/v2/spaces', { params: { query } }).catch(() => ({ data: undefined }))
   const found = data?.results[0]
-  const name = found && (await nameOf(found.spaceOwnerId))
+  const [name, rights] = found ? await Promise.all([nameOf(found.spaceOwnerId), rightsIn(found.id)]) : []
   if (mine !== latest) return
+  canAdminister.value = !!rights?.data?.rights.includes('administer')
   space.value = found
   owner.value = name
   if (found) tree.show(found)
@@ -59,8 +67,9 @@ async function setStatus(status: Schemas['SpaceStatus']) {
 
 <template>
   <PageHeader :title="state === 'done' ? space!.name : t(state === 'missing' ? 'notFound.title' : 'space.title')" :plain="state === 'done'">
-    <template v-if="state === 'done' && canEdit">
+    <template v-if="state === 'done' && canAdminister">
       <AppButton @click="editing = true">{{ t('action.edit') }}</AppButton>
+      <AppButton @click="sharing = true">{{ t('permission.title') }}</AppButton>
       <AppButton :aria-busy="busy" @click="setStatus(space!.status === 'archived' ? 'current' : 'archived')">{{ t(busy ? 'state.loading' : space!.status === 'archived' ? 'space.restore' : 'space.archive') }}</AppButton>
     </template>
   </PageHeader>
@@ -77,5 +86,6 @@ async function setStatus(status: Schemas['SpaceStatus']) {
     </dl>
     <AppButton v-if="space!.homepageId" :to="`/pages/${space!.homepageId}`">{{ t('space.openHome') }}</AppButton>
     <SpaceDialog v-model:open="editing" :space="space" :owner="owner" @saved="load" />
+    <PermissionsDialog v-if="canAdminister" v-model:open="sharing" :space="space!.id" @changed="checkRights" />
   </template>
 </template>

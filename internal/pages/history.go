@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
@@ -41,7 +42,7 @@ func versionNumber(r *http.Request) (int, error) {
 	return int(n), nil
 }
 
-func (s *Service) versions(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -55,7 +56,7 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, _ auth.User) 
 	if err := q.Err(); err != nil {
 		return err
 	}
-	if _, err := find(r.Context(), s.DB, id, false, ""); err != nil {
+	if _, err := find(r.Context(), s.DB, u.ID, id, false, ""); err != nil {
 		return err
 	}
 	// Numbers go up with time. An import can have two versions of one moment.
@@ -116,7 +117,7 @@ func inStorage(document []byte) (*api.BodyValue, error) {
 	return &api.BodyValue{Representation: "storage", Value: storageformat.ToStorage(&doc)}, nil
 }
 
-func (s *Service) getVersion(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) getVersion(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -125,7 +126,7 @@ func (s *Service) getVersion(w http.ResponseWriter, r *http.Request, _ auth.User
 	if err != nil {
 		return err
 	}
-	p, err := findVersion(r.Context(), s.DB, id, number, false)
+	p, err := findVersion(r.Context(), s.DB, u.ID, id, number, false)
 	if err != nil {
 		return err
 	}
@@ -141,7 +142,7 @@ func (s *Service) getVersion(w http.ResponseWriter, r *http.Request, _ auth.User
 	return nil
 }
 
-func (s *Service) versionDocument(w http.ResponseWriter, r *http.Request, _ auth.User) error {
+func (s *Service) versionDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	id, err := httpapi.PathID(r)
 	if err != nil {
 		return err
@@ -150,11 +151,11 @@ func (s *Service) versionDocument(w http.ResponseWriter, r *http.Request, _ auth
 	if err != nil {
 		return err
 	}
-	p, err := findVersion(r.Context(), s.DB, id, number, true)
+	p, err := findVersion(r.Context(), s.DB, u.ID, id, number, true)
 	if err != nil {
 		return err
 	}
-	return answerDocument(w, p, nil)
+	return s.answerDocument(w, r, u, p, nil)
 }
 
 // restore publishes an old version again, so the versions since then stay.
@@ -163,7 +164,7 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, u auth.User) e
 	if err != nil {
 		return err
 	}
-	p, err := s.change(r, func(tx pgx.Tx, p *page) error {
+	p, err := s.change(r, u, access.Edit, func(tx pgx.Tx, p *page, _ access.Rights) error {
 		if p.status == "trashed" {
 			return errTrashed
 		}
@@ -185,7 +186,7 @@ func (s *Service) restore(w http.ResponseWriter, r *http.Request, u auth.User) e
 	if err != nil {
 		return err
 	}
-	return s.answerNewest(w, r, p.id)
+	return s.answerNewest(w, r, u, p.id)
 }
 
 type draft struct {
@@ -219,6 +220,9 @@ func (s *Service) getDraft(w http.ResponseWriter, r *http.Request, u auth.User) 
 	if err != nil {
 		return err
 	}
+	if _, err := find(r.Context(), s.DB, u.ID, id, false, ""); err != nil {
+		return err
+	}
 	return answerDraft(w, s.DB.QueryRow(r.Context(), "SELECT "+draftColumns+" FROM page_drafts WHERE page_id = $1 AND user_id = $2", id, u.ID), errDraft)
 }
 
@@ -242,8 +246,11 @@ func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request, u auth.User)
 		problems["title"] = "It can have at most 255 characters."
 	}
 	checkDocument(body.Document, problems)
-	p, err := find(r.Context(), s.DB, id, false, "")
+	p, err := find(r.Context(), s.DB, u.ID, id, false, "")
 	if err != nil {
+		return err
+	}
+	if _, err := access.Require(r.Context(), s.DB, u.ID, p.space, access.Edit, errMissing); err != nil {
 		return err
 	}
 	if body.BasedOn < 1 || body.BasedOn > p.latest {
@@ -267,7 +274,7 @@ func (s *Service) deleteDraft(w http.ResponseWriter, r *http.Request, u auth.Use
 	if err != nil {
 		return err
 	}
-	if _, err := find(r.Context(), s.DB, id, false, ""); err != nil {
+	if _, err := find(r.Context(), s.DB, u.ID, id, false, ""); err != nil {
 		return err
 	}
 	if _, err := s.DB.Exec(r.Context(), "DELETE FROM page_drafts WHERE page_id = $1 AND user_id = $2", id, u.ID); err != nil {

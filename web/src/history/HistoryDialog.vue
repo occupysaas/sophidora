@@ -45,7 +45,7 @@ const date = (v: Schemas['Version']) => new Intl.DateTimeFormat(locale.value, { 
 let latest = 0
 async function get(number: number): Promise<Schemas['PageDocument']> {
   // Before its first version, a page had nothing.
-  if (number === 0) return { id: props.page.id, spaceId: props.page.spaceId, title: '', canEdit: false, version: { number: 0, createdAt: '', authorId: '', message: '', minorEdit: false }, document: { type: 'doc', content: [] } }
+  if (number === 0) return { id: props.page.id, spaceId: props.page.spaceId, title: '', canEdit: false, canCreate: false, canDelete: false, version: { number: 0, createdAt: '', authorId: '', message: '', minorEdit: false }, document: { type: 'doc', content: [] } }
   const { data } = await api.GET('/api/sophidora/1/pages/{id}/versions/{number}/document', { params: { path: { id: props.page.id, number } } })
   if (!data) throw new Error()
   return data

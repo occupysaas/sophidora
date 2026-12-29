@@ -90,6 +90,12 @@ export function seed() {
     pages,
     files,
     comments,
+    groups: [{ id: '500', name: 'Mechanics', members: [mei.id] }, { id: '501', name: 'Sales', members: [] as string[] }],
+    /** Who may do what in each space. The mock only lists it: Ada, who is signed in, may do everything. */
+    permissions: {
+      1: [{ kind: 'everyone', name: '', allows: ['view', 'create', 'edit', 'delete', 'comment'] }, { kind: 'group', id: '500', name: 'Mechanics', allows: ['view', 'administer'] }],
+      2: [{ kind: 'everyone', name: '', allows: ['view'] }],
+    } as Record<string, Schemas['SpacePermission'][]>,
     nextId: 1000,
   }
 }

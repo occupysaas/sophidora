@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteMeta, type RouteRecordRaw } from 'vue-router'
 import NotFoundPage from './pages/NotFoundPage.vue'
 import SignInPage from './pages/SignInPage.vue'
 import { useSessionStore } from './stores/session'
@@ -9,13 +9,16 @@ declare module 'vue-router' {
     title: string
     /** Can be opened without signing in. */
     public?: boolean
+    /** Only in the navigation of administrators. */
+    administrators?: boolean
   }
 }
 
 /** Pages in the navigation, in order. */
-export const navigation = [
+export const navigation: (RouteRecordRaw & { meta: RouteMeta })[] = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
   { path: '/spaces', meta: { title: 'nav.spaces' }, component: () => import('./spaces/SpacesPage.vue') },
+  { path: '/groups', meta: { title: 'nav.groups', administrators: true }, component: () => import('./groups/GroupsPage.vue') },
 ]
 
 export const router = createRouter({
