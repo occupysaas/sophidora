@@ -31,11 +31,12 @@ func TestEveryOperationChecksRestrictions(t *testing.T) {
 	above := owner.addPage(space, "", "Above")
 	page := owner.addPage(space, above, "One")
 	owner.upload(201, page, "a.txt", "Text", "")
+	owner.want(200, "POST", pagesPath+"/"+page+"/properties", `{"key":"first","value":1}`)
 	for _, r := range requests(space, page, owner.home(space)) {
-		if !strings.Contains(r.path, "/pages/"+page) {
+		if !strings.Contains(r.path, "/pages/"+page) && !strings.Contains(r.path, "/content/"+page) {
 			continue
 		}
-		missing := strings.NewReplacer("/pages/"+page, "/pages/999", `"id":"`+page, `"id":"999`)
+		missing := strings.NewReplacer("/pages/"+page, "/pages/999", "/content/"+page, "/content/999", `"id":"`+page, `"id":"999`)
 		hidden := func(why string) {
 			t.Helper()
 			refused := other.want(404, r.method, r.path, r.body)
