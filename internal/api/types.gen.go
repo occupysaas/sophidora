@@ -1425,13 +1425,14 @@ type SpaceType string
 
 // SpaceCreate defines model for SpaceCreate.
 type SpaceCreate struct {
+	// CreatePrivateSpace Refused if true, until spaces have permissions (A1).
 	CreatePrivateSpace *bool `json:"createPrivateSpace,omitempty"`
 	Description        *struct {
 		Representation SpaceCreateDescriptionRepresentation `json:"representation"`
 		Value          string                               `json:"value"`
 	} `json:"description,omitempty"`
 
-	// Key P1 settles the rules for keys.
+	// Key Letters and digits. It can't be changed later. No other space may have it, in capitals or not.
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
@@ -1457,7 +1458,7 @@ type SpaceStatus string
 type SpaceUpdate struct {
 	Description *string `json:"description,omitempty"`
 
-	// HomepageId A number, written as text.
+	// HomepageId Refused until spaces have pages (P2).
 	HomepageId   *Id          `json:"homepageId,omitempty"`
 	Name         *string      `json:"name,omitempty"`
 	SpaceOwnerId *string      `json:"spaceOwnerId,omitempty"`

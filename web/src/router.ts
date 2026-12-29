@@ -15,12 +15,14 @@ declare module 'vue-router' {
 /** Pages in the navigation, in order. */
 export const navigation = [
   { path: '/', meta: { title: 'nav.home' }, component: () => import('./pages/HomePage.vue') },
+  { path: '/spaces', meta: { title: 'nav.spaces' }, component: () => import('./spaces/SpacesPage.vue') },
 ]
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     ...navigation,
+    { path: '/spaces/:key', meta: { title: 'space.title' }, component: () => import('./spaces/SpacePage.vue') },
     { path: '/account', meta: { title: 'account.title' }, component: () => import('./pages/AccountPage.vue') },
     { path: '/sign-in', meta: { title: 'signIn.title', public: true }, component: SignInPage },
     { path: '/:path(.*)*', meta: { title: 'notFound.title' }, component: NotFoundPage },

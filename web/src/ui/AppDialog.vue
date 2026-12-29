@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, provide, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUnsaved } from '../app/unsaved'
 import AppButton from './AppButton.vue'
 import IconButton from './IconButton.vue'
+import { dialogSearch } from './search'
 
 // The one dialog. Only the X, Escape and its own buttons close it: a click
 // outside does nothing. With `dirty`, the X and Escape ask first. `side` makes
@@ -14,6 +15,10 @@ import IconButton from './IconButton.vue'
 const props = defineProps<{ title: string; dirty?: boolean; side?: boolean; wide?: boolean; large?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
+// Text in a SearchInput with nothing chosen is unsaved too.
+const pending = reactive(new Set<string>())
+provide(dialogSearch, { open, pending })
+const dirty = computed(() => !!props.dirty || pending.size > 0)
 const id = useId()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const body = useTemplateRef<HTMLElement>('body')
@@ -22,7 +27,7 @@ const asking = ref(false)
 const described = ref(false)
 // Closed dialogs inside this one have fields too.
 const firstField = () => [...body.value?.querySelectorAll<HTMLElement>(':is(input, select, textarea, a[href]):not(:disabled)') ?? []].find(field => field.checkVisibility())
-useUnsaved(() => open.value && !!props.dirty)
+useUnsaved(() => open.value && dirty.value)
 
 // The browser traps focus, makes the page behind inert and gives focus back.
 async function sync() {
@@ -41,7 +46,7 @@ onMounted(sync)
 
 let before: Element | null = null
 async function requestClose() {
-  if (!props.dirty) open.value = false
+  if (!dirty.value) open.value = false
   else if (!asking.value) {
     before = document.activeElement
     asking.value = true
@@ -58,7 +63,7 @@ async function keepEditing() {
 }
 defineExpose({ requestClose })
 // An upload can finish while the discard question is open.
-watch(() => props.dirty, (dirty) => {
+watch(dirty, (dirty) => {
   if (!dirty && asking.value && open.value) void keepEditing()
 })
 // Browsers let a page refuse to close a dialog only once. A second Escape would
@@ -66,7 +71,7 @@ watch(() => props.dirty, (dirty) => {
 // dialog inside this one, which takes care of them itself.
 function onEscape(event: KeyboardEvent) {
   if ((event.target as Element).closest('dialog') !== dialog.value) return
-  if (!props.dirty || event.isComposing || event.defaultPrevented) return
+  if (!dirty.value || event.isComposing || event.defaultPrevented) return
   event.preventDefault()
   void requestClose()
 }

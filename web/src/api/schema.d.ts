@@ -848,21 +848,25 @@ export interface components {
         };
         SpaceCreate: {
             name: string;
-            /** @description P1 settles the rules for keys. */
+            /** @description Letters and digits. It can't be changed later. No other space may have it, in capitals or not. */
             key: string;
             description?: {
                 value: string;
                 /** @enum {string} */
                 representation: "plain";
             };
-            /** @default false */
-            createPrivateSpace: boolean;
+            /**
+             * @description Refused if true, until spaces have permissions (A1).
+             * @default false
+             */
+            createPrivateSpace?: boolean;
         };
         /** @description What is left out stays as it is. */
         SpaceUpdate: {
             name?: string;
             description?: string;
             status?: components["schemas"]["SpaceStatus"];
+            /** @description Refused until spaces have pages (P2). */
             homepageId?: components["schemas"]["Id"];
             spaceOwnerId?: string;
         };
@@ -895,7 +899,7 @@ export interface components {
              * @default current
              * @enum {string}
              */
-            status: "current" | "draft";
+            status?: "current" | "draft";
             /** @description Needed unless it is a draft. */
             title?: string;
             /** @description The space's home page if it is left out. */
@@ -1116,7 +1120,7 @@ export interface components {
             parentId: components["schemas"]["Id"] | null;
             title: string;
             /** @default false */
-            withChildren: boolean;
+            withChildren?: boolean;
         };
         TreeItem: {
             id: components["schemas"]["Id"];

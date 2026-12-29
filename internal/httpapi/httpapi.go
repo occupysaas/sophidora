@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -81,8 +82,21 @@ func JSON(w http.ResponseWriter, status int, body any) {
 
 // Read decodes the request body into a T.
 func Read[T any](w http.ResponseWriter, r *http.Request) (T, error) {
+	return read[T](w, r, false)
+}
+
+// ReadKnown is Read for operations of Confluence's API. It refuses fields that T
+// doesn't have, because leaving one out could do something else than was asked.
+func ReadKnown[T any](w http.ResponseWriter, r *http.Request) (T, error) {
+	return read[T](w, r, true)
+}
+
+func read[T any](w http.ResponseWriter, r *http.Request, known bool) (T, error) {
 	var body T
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	if known {
+		decoder.DisallowUnknownFields()
+	}
 	err := decoder.Decode(&body)
 	if err == nil {
 		if _, err = decoder.Token(); err == io.EOF {
@@ -92,6 +106,12 @@ func Read[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		return body, Fail(http.StatusRequestEntityTooLarge, "The request body is too large.")
+	}
+	// The package has no type for this error.
+	if err != nil {
+		if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			return body, Invalid(map[string]string{strings.Trim(name, `"`): "This field isn't supported here."})
+		}
 	}
 	return body, Fail(http.StatusBadRequest, "The request body is not valid JSON for this operation.")
 }

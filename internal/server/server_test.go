@@ -146,9 +146,9 @@ func declared(t *testing.T) []string {
 	t.Helper()
 	names := map[string]string{"Path": "/api/sophidora/1", "oidcPath": "/api/sophidora/1/oidc",
 		"callbackPath": "/api/sophidora/1/oidc/callback", "signedOutPath": "/api/sophidora/1/oidc/signed-out"}
-	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(\w+))?(?:\+"([^"]*)")?`)
+	route := regexp.MustCompile(`mux\.HandleFunc\("([A-Z]+) ([^"]*)"(?:\+(?:auth\.)?(\w+))?(?:\+"([^"]*)")?`)
 	var all []string
-	for _, pattern := range []string{"*.go", "../auth/*.go"} {
+	for _, pattern := range []string{"*.go", "../auth/*.go", "../spaces/*.go"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)

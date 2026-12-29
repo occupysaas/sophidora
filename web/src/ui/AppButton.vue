@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // primary: the one main action. danger: a main action that destroys something.
+// With `href` or `to` it is a link that looks like a secondary button.
 // tab: not an action, but opens one of several views. TabList uses it.
-withDefaults(defineProps<{ href?: string; variant?: 'primary' | 'secondary' | 'danger' | 'tab'; type?: 'button' | 'submit'; disabled?: boolean }>(), {
+withDefaults(defineProps<{ href?: string; to?: string; variant?: 'primary' | 'secondary' | 'danger' | 'tab'; type?: 'button' | 'submit'; disabled?: boolean }>(), {
   variant: 'secondary',
   type: 'button',
 })
@@ -16,5 +17,6 @@ const classes = 'inline-flex min-h-11 max-w-full cursor-pointer items-center jus
 
 <template>
   <a v-if="href" data-button :href="href" :class="[classes, colors.secondary]" class="hover:bg-accent-soft"><slot /></a>
+  <RouterLink v-else-if="to" data-button :to="to" :class="[classes, colors.secondary]" class="hover:bg-accent-soft"><slot /></RouterLink>
   <button v-else :type="type" :disabled="disabled" :class="[classes, colors[variant]]"><slot /></button>
 </template>

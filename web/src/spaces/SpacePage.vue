@@ -1,0 +1,78 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { api, type Schemas } from '../api/client'
+import { nameOf } from '../app/people'
+import { useSessionStore } from '../stores/session'
+import AppButton from '../ui/AppButton.vue'
+import EmptyState from '../ui/EmptyState.vue'
+import LoadingSpinner from '../ui/LoadingSpinner.vue'
+import PageHeader from '../ui/PageHeader.vue'
+import SpaceDialog from './SpaceDialog.vue'
+
+const { t, locale } = useI18n()
+const route = useRoute()
+const session = useSessionStore()
+const space = ref<Schemas['Space']>()
+const owner = ref<string>()
+const state = ref<'loading' | 'missing' | 'failed' | 'done'>('loading')
+const editing = ref(false)
+const busy = ref(false)
+const failed = ref(false)
+// The server decides. This only hides buttons that it would refuse.
+const canEdit = computed(() => !!space.value && (session.user?.administrator || session.user?.id === space.value.spaceOwnerId))
+
+let latest = 0
+async function load() {
+  const mine = ++latest
+  state.value = 'loading'
+  failed.value = false
+  const query = { keys: [String(route.params.key)], 'description-format': 'plain' as const }
+  const { data } = await api.GET('/wiki/api/v2/spaces', { params: { query } }).catch(() => ({ data: undefined }))
+  const found = data?.results[0]
+  const name = found && (await nameOf(found.spaceOwnerId))
+  if (mine !== latest) return
+  space.value = found
+  owner.value = name
+  state.value = found ? 'done' : data ? 'missing' : 'failed'
+}
+watch(() => route.params.key, (key) => key !== undefined && load(), { immediate: true })
+// After the app has set the title from the route.
+watch([space, locale], () => {
+  if (space.value) document.title = `${space.value.name} · Sophidora`
+}, { flush: 'post' })
+
+async function setStatus(status: Schemas['SpaceStatus']) {
+  if (busy.value || !space.value) return
+  busy.value = true
+  failed.value = false
+  const { data } = await api.PUT('/api/sophidora/1/spaces/{id}', { params: { path: { id: space.value.id } }, body: { status } }).catch(() => ({ data: undefined }))
+  busy.value = false
+  if (data) space.value.status = data.status
+  else failed.value = true
+}
+</script>
+
+<template>
+  <PageHeader :title="state === 'done' ? space!.name : t(state === 'missing' ? 'notFound.title' : 'space.title')" :plain="state === 'done'">
+    <template v-if="state === 'done' && canEdit">
+      <AppButton @click="editing = true">{{ t('action.edit') }}</AppButton>
+      <AppButton :aria-busy="busy" @click="setStatus(space!.status === 'archived' ? 'current' : 'archived')">{{ t(busy ? 'state.loading' : space!.status === 'archived' ? 'space.restore' : 'space.archive') }}</AppButton>
+    </template>
+  </PageHeader>
+  <LoadingSpinner v-if="state === 'loading'" />
+  <EmptyState v-else-if="state === 'missing'" :title="t('notFound.text')"><AppButton to="/spaces">{{ t('home.open') }}</AppButton></EmptyState>
+  <EmptyState v-else-if="state === 'failed'" :title="t('error.title')" :text="t('error.text')"><AppButton @click="load">{{ t('error.retry') }}</AppButton></EmptyState>
+  <template v-else>
+    <div role="alert"><p v-if="failed" class="mb-4 font-bold text-accent">{{ t('error.connection') }}</p></div>
+    <p role="status"><span v-if="space!.status === 'archived'" class="mb-4 inline-block rounded bg-tag px-3 py-1 font-bold">{{ t('space.archived') }}</span></p>
+    <p v-if="space!.description.plain?.value" dir="auto" class="mb-6 max-w-prose whitespace-pre-line wrap-anywhere">{{ space!.description.plain.value }}</p>
+    <dl class="mb-6 flex flex-wrap gap-x-12 gap-y-4">
+      <div class="min-w-0"><dt class="text-muted">{{ t('space.key') }}</dt><dd class="font-bold wrap-anywhere"><bdi>{{ space!.key }}</bdi></dd></div>
+      <div v-if="owner" class="min-w-0"><dt class="text-muted">{{ t('space.owner') }}</dt><dd class="font-bold wrap-anywhere"><bdi>{{ owner }}</bdi></dd></div>
+    </dl>
+    <EmptyState :title="t('space.noPages')" />
+    <SpaceDialog v-model:open="editing" :space="space" :owner="owner" @saved="load" />
+  </template>
+</template>
