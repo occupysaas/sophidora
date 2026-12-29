@@ -12,7 +12,8 @@ and what every contribution must agree to.
    issue. Wait for the maintainer to add `claimed`. For a bug, comment on its
    issue.
 3. **Agree on anything else first.** Open an issue before starting something
-   substantial that isn't on the roadmap.
+   substantial that isn't on the roadmap. Items for
+   [after 0.1.0](docs/after-0.1.0.md) take votes, but can't be claimed yet.
 
 Report security problems in private, as [SECURITY.md](SECURITY.md) describes.
 
