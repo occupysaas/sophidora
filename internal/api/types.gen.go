@@ -1278,6 +1278,24 @@ type HealthStatus string
 // Id A number, written as text.
 type Id = string
 
+// ImportedPeople defines model for ImportedPeople.
+type ImportedPeople struct {
+	UnderscoreLinks ListLinks        `json:"_links"`
+	Results         []ImportedPerson `json:"results"`
+}
+
+// ImportedPerson defines model for ImportedPerson.
+type ImportedPerson struct {
+	// Email Empty if the export doesn't have it.
+	Email     string  `json:"email"`
+	Id        string  `json:"id"`
+	Name      string  `json:"name"`
+	SameEmail *Person `json:"sameEmail,omitempty"`
+
+	// Versions How many versions of pages they wrote.
+	Versions int `json:"versions"`
+}
+
 // InlineComment defines model for InlineComment.
 type InlineComment struct {
 	UnderscoreLinks WebLinks `json:"_links"`
@@ -1580,10 +1598,20 @@ type People struct {
 	Results []Person `json:"results"`
 }
 
+// PeopleMatched defines model for PeopleMatched.
+type PeopleMatched struct {
+	Matched int `json:"matched"`
+}
+
 // Person defines model for Person.
 type Person struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// PersonMatch defines model for PersonMatch.
+type PersonMatch struct {
+	AccountId string `json:"accountId"`
 }
 
 // RestrictionLevel none: whoever may in the space. edit: only those in the list may change the page. view: only they may see it and the pages below it. The owner of the page and whoever administers the space always may.
@@ -1852,6 +1880,14 @@ type GetGroupsParams struct {
 
 // GetGroupMembersParams defines parameters for GetGroupMembers.
 type GetGroupMembersParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetImportedPeopleParams defines parameters for GetImportedPeople.
+type GetImportedPeopleParams struct {
+	// Query A part of the name or the email address.
+	Query  *string `form:"query,omitempty" json:"query,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
@@ -2184,6 +2220,9 @@ type CreateGroupJSONRequestBody = GroupName
 
 // RenameGroupJSONRequestBody defines body for RenameGroup for application/json ContentType.
 type RenameGroupJSONRequestBody = GroupName
+
+// MatchImportedPersonJSONRequestBody defines body for MatchImportedPerson for application/json ContentType.
+type MatchImportedPersonJSONRequestBody = PersonMatch
 
 // UploadAttachmentMultipartRequestBody defines body for UploadAttachment for multipart/form-data ContentType.
 type UploadAttachmentMultipartRequestBody = Upload

@@ -19,7 +19,8 @@ var errGroup = httpapi.Fail(http.StatusNotFound, "The group was not found.")
 
 type handler = func(http.ResponseWriter, *http.Request, auth.User) error
 
-func administrators(next handler) handler {
+// Administrators refuses everyone else.
+func Administrators(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request, u auth.User) error {
 		if !u.Administrator {
 			return httpapi.Fail(http.StatusForbidden, "Only an administrator can do this.")

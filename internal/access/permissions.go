@@ -25,12 +25,12 @@ func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
 	mux.HandleFunc("GET "+auth.Path+"/spaces/{id}/permissions", accounts.Require(s.permissions))
 	mux.HandleFunc("PUT "+auth.Path+"/spaces/{id}/permissions", accounts.Require(s.setPermission))
 	mux.HandleFunc("GET "+auth.Path+"/groups", accounts.Require(s.groups))
-	mux.HandleFunc("POST "+auth.Path+"/groups", accounts.Require(administrators(s.createGroup)))
-	mux.HandleFunc("PUT "+auth.Path+"/groups/{id}", accounts.Require(administrators(s.renameGroup)))
-	mux.HandleFunc("DELETE "+auth.Path+"/groups/{id}", accounts.Require(administrators(s.deleteGroup)))
-	mux.HandleFunc("GET "+auth.Path+"/groups/{id}/members", accounts.Require(administrators(s.members)))
-	mux.HandleFunc("PUT "+auth.Path+"/groups/{id}/members/{person}", accounts.Require(administrators(s.addMember)))
-	mux.HandleFunc("DELETE "+auth.Path+"/groups/{id}/members/{person}", accounts.Require(administrators(s.removeMember)))
+	mux.HandleFunc("POST "+auth.Path+"/groups", accounts.Require(Administrators(s.createGroup)))
+	mux.HandleFunc("PUT "+auth.Path+"/groups/{id}", accounts.Require(Administrators(s.renameGroup)))
+	mux.HandleFunc("DELETE "+auth.Path+"/groups/{id}", accounts.Require(Administrators(s.deleteGroup)))
+	mux.HandleFunc("GET "+auth.Path+"/groups/{id}/members", accounts.Require(Administrators(s.members)))
+	mux.HandleFunc("PUT "+auth.Path+"/groups/{id}/members/{person}", accounts.Require(Administrators(s.addMember)))
+	mux.HandleFunc("DELETE "+auth.Path+"/groups/{id}/members/{person}", accounts.Require(Administrators(s.removeMember)))
 }
 
 var errSpace = httpapi.Fail(http.StatusNotFound, "The space was not found.")
