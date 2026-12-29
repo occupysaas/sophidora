@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # release.yml runs all of it for the tagged commit.
+  workflow_call:
 
 permissions: {}
 
@@ -131,8 +133,23 @@ jobs:
       - name: Build the image and try compose.yaml
         run: ./scripts/smoke-compose.sh
 
+  # There is no release yet, so this starts from the commit before. Once there is one,
+  # add a job for each release that the release text says can be upgraded.
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Upgrade, compare the answers, and restore the backup
+        run: ./scripts/smoke-upgrade.sh HEAD^1
+
   gate:
-    needs: [go, web, browser, image]
+    needs: [go, web, browser, image, upgrade]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15

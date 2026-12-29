@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths: [go.mod, go.sum, '**/package-lock.json', '.github/**']
   workflow_dispatch:
+  # release.yml runs it before a release.
+  workflow_call:
 
 permissions: {}
 

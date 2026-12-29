@@ -57,6 +57,36 @@ To back up both, copy the database first and then the bucket. A file that nothin
 more stays for 7 days (`SOPHIDORA_S3_KEEP_DAYS`), so the bucket has every file that a copy
 of the database from those days names.
 
+## Upgrade
+
+Make a backup first. Sophidora changes the database when a new version starts, and an older
+version then refuses to use it. With Docker Compose, in the folder that has `compose.yaml`:
+
+```bash
+docker compose exec -T db pg_dump -U sophidora -Fc sophidora > sophidora.dump
+docker compose stop sophidora
+```
+
+Then get the new version: `compose.yaml` from its [release](https://github.com/occupysaas/sophidora/releases),
+with the version in `.env`, or `git pull` in a copy of the repository. Start it with the command that you
+started with, such as `docker compose up -d`. Accounts, sessions and API tokens keep working.
+
+## Restore a backup
+
+This brings back a backup made as [above](#upgrade), on this computer or another. Use the
+version that it is from, or a newer one. In a new, empty folder, put its `compose.yaml` and
+your `.env`. If this computer had a Sophidora before, `docker compose down -v` removes it
+**with all its data**. Then fill the empty database before Sophidora starts:
+
+```bash
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U sophidora -d sophidora --exit-on-error < sophidora.dump
+docker compose up -d
+```
+
+Everyone signs in as before. The backup is only complete if your files are in the database:
+see [above](#where-files-are-stored) for a bucket. CI checks an upgrade and a restore on every change.
+
 ## Develop
 
 You need Go, Node.js 26 and PostgreSQL 18 or later.

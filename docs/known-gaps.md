@@ -62,6 +62,8 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | P5 | Nobody can change an archived page, comment on it or add files. | Bring it back first. |
 | P5 | Nothing leaves the trash by itself. | Delete it for good on the page "Trash and archive" of the space. |
 | P5 | A page that comes back goes to where it was, or to the end if that place is gone. The pages that moved up when it went stay where they are. | Move them. |
+| R1 | Nothing checks that a restored database and a bucket have the same files. | Copy the database first and then the bucket. |
+| R1 | The programs for macOS and Windows aren't signed, so these systems warn about them. | The release says how to check where a file is from. |
 | E7 | How an export has labels is partly a guess. If it is wrong, they are missing. | The report counts pages with labels. I7 tries a real export. |
 | E7 | Spaces and files have no labels, and nobody can rename a label everywhere at once. | Change it on each page. The search finds them. |
 | E7 | The history doesn't say who changed labels. | It shows changes of the title and the text. |
