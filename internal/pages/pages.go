@@ -18,6 +18,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/links"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
 
@@ -177,7 +178,7 @@ func textOf(id *int64) *string {
 }
 
 // show is the page as Confluence's API has it. With its document it has a body.
-func (s *Service) show(r *http.Request, p *page) (api.Page, error) {
+func (s *Service) show(r *http.Request, u auth.User, p *page) (api.Page, error) {
 	base := s.Origin(r)
 	out := api.Page{
 		Id: text(p.id), SpaceId: text(p.space), Status: api.PageStatus(p.status), Title: p.title, ParentId: textOf(p.parent), Position: int(p.place),
@@ -190,15 +191,15 @@ func (s *Service) show(r *http.Request, p *page) (api.Page, error) {
 	}
 	if p.document != nil {
 		var err error
-		if out.Body.Storage, err = InStorage(p.document); err != nil {
+		if out.Body.Storage, err = InStorage(r.Context(), s.DB, u.ID, p.id, p.document); err != nil {
 			return out, err
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) answer(w http.ResponseWriter, r *http.Request, status int, p *page) error {
-	out, err := s.show(r, p)
+func (s *Service) answer(w http.ResponseWriter, r *http.Request, u auth.User, status int, p *page) error {
+	out, err := s.show(r, u, p)
 	if err != nil {
 		return err
 	}
@@ -227,7 +228,7 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, u auth.User) error
 	if err != nil {
 		return err
 	}
-	return s.answer(w, r, http.StatusOK, p)
+	return s.answer(w, r, u, http.StatusOK, p)
 }
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -311,7 +312,9 @@ func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q 
 
 	base := s.Origin(r)
 	answer := api.Pages{Results: []api.Page{}, UnderscoreLinks: api.ListLinks{Base: &base}}
-	var last *page
+	// The links in them are looked up later, when this query is done. Otherwise
+	// each request would need two connections, and many could wait for each other.
+	var found []*page
 	size := 0
 	for rows.Next() {
 		p, err := scan(rows, body)
@@ -320,20 +323,24 @@ func (s *Service) listed(w http.ResponseWriter, r *http.Request, u auth.User, q 
 		}
 		// Long pages make a shorter part, so that one answer never fills the memory.
 		size += len(p.document)
-		if len(answer.Results) == limit || last != nil && size > maxInAnswer {
+		if n := len(found); n == limit || n > 0 && size > maxInAnswer {
+			last := found[n-1]
 			next := q.Next(w, r, httpapi.Cursor{Sort: sort, Value: by.value(last), ID: last.id})
 			answer.UnderscoreLinks.Next = &next
 			break
 		}
-		out, err := s.show(r, p)
-		if err != nil {
-			return err
-		}
-		answer.Results, last = append(answer.Results, out), p
+		found = append(found, p)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
+	}
+	for _, p := range found {
+		out, err := s.show(r, u, p)
+		if err != nil {
+			return err
+		}
+		answer.Results = append(answer.Results, out)
 	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
@@ -449,7 +456,7 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return titleTaken(err)
 	}
-	return s.answer(w, r, http.StatusOK, p)
+	return s.answer(w, r, u, http.StatusOK, p)
 }
 
 func optionalID(field string, value *string, problems map[string]string) (*int64, error) {
@@ -479,7 +486,10 @@ func add(ctx context.Context, tx pgx.Tx, space int64, parent *int64, title strin
 		return 0, err
 	}
 	_, err = tx.Exec(ctx, "INSERT INTO page_versions (page_id, number, title, document, author_id) VALUES ($1, 1, $2, $3::text::jsonb, $4)", id, title, string(document), user)
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	return id, links.Index(ctx, tx, id)
 }
 
 // AddHome gives a new space its first page.
@@ -518,8 +528,13 @@ func publishFrom(ctx context.Context, tx pgx.Tx, p *page, number int, title stri
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, "UPDATE pages SET version = version + 1, title = $2, modified_at = now() WHERE id = $1", p.id, title)
-	return err
+	if _, err = tx.Exec(ctx, "UPDATE pages SET version = version + 1, title = $2, modified_at = now() WHERE id = $1", p.id, title); err != nil {
+		return err
+	}
+	if doc == nil && number == p.latest {
+		return links.Same(ctx, tx, p.id)
+	}
+	return links.Index(ctx, tx, p.id)
 }
 
 // keepComments keeps the comments on their text when a page gets the document of
@@ -673,7 +688,7 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return err
 	}
-	return s.answer(w, r, http.StatusOK, p)
+	return s.answer(w, r, u, http.StatusOK, p)
 }
 
 func (s *Service) rename(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -701,7 +716,7 @@ func (s *Service) rename(w http.ResponseWriter, r *http.Request, u auth.User) er
 	if err != nil {
 		return err
 	}
-	return s.answer(w, r, http.StatusOK, p)
+	return s.answer(w, r, u, http.StatusOK, p)
 }
 
 func (s *Service) delete(w http.ResponseWriter, r *http.Request, u auth.User) error {
@@ -788,7 +803,7 @@ func (s *Service) answerDocument(w http.ResponseWriter, r *http.Request, u auth.
 	if comments == nil {
 		comments = []api.CommentMarker{}
 	}
-	data, err := WithContent(p.document)
+	data, err := WithContent(r.Context(), s.DB, u.ID, p.id, p.document)
 	if err != nil {
 		return err
 	}
@@ -804,9 +819,14 @@ func (s *Service) answerNewest(w http.ResponseWriter, r *http.Request, u auth.Us
 	return s.answerDocument(w, r, u, p, nil)
 }
 
-// WithContent adds the list of parts to an empty document. It is stored without
-// one, but editors need it.
-func WithContent(document []byte) (json.RawMessage, error) {
+// WithContent is a stored document of a page as person reads it. Its links lead
+// somewhere, and an empty one has a list of parts: it is stored without one, but
+// editors need it.
+func WithContent(ctx context.Context, db *pgxpool.Pool, person string, page int64, document []byte) (json.RawMessage, error) {
+	document, err := links.Fill(ctx, db, person, page, document)
+	if err != nil {
+		return nil, err
+	}
 	var doc struct {
 		Type    string            `json:"type"`
 		Content []json.RawMessage `json:"content"`
@@ -826,6 +846,7 @@ func checkDocument(doc *storageformat.Node, problems map[string]string) {
 	} else if len(storageformat.ToStorage(doc)) > maxStorage {
 		problems["document"] = "A page can have at most 5 MB."
 	}
+	links.Clean(doc)
 }
 
 func (s *Service) getDocument(w http.ResponseWriter, r *http.Request, u auth.User) error {

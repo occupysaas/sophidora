@@ -71,6 +71,7 @@ func requests(space, page, home string) []request {
 		{"getPageInlineComments", "view", "GET", p + "/inline-comments", ""},
 		{"copyPage", "create", "POST", o + "/copy", `{"parentId":"` + home + `","title":"Copy"}`},
 		{"deletePage", "delete", "DELETE", p, ""},
+		{"getLinksHere", "view", "GET", o + "/links-here", ""},
 		{"getSpacePermissions", "administer", "GET", own + "/spaces/" + space + "/permissions", ""},
 		{"setSpacePermission", "administer", "PUT", own + "/spaces/" + space + "/permissions", `{"kind":"everyone","allows":[]}`},
 		{"updateSpace", "administer", "PUT", own + "/spaces/" + space, `{"name":"New"}`},

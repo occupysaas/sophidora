@@ -9,6 +9,7 @@ import CommentsSection from '../comments/CommentsSection.vue'
 import { fresh } from '../files/files'
 import FilesDialog from '../files/FilesDialog.vue'
 import HistoryDialog from '../history/HistoryDialog.vue'
+import LinksHereDialog from '../links/LinksHereDialog.vue'
 import RestrictionsDialog from '../permissions/RestrictionsDialog.vue'
 import { useTreeStore } from '../stores/tree'
 import AppButton from '../ui/AppButton.vue'
@@ -40,6 +41,7 @@ const deleting = ref(false)
 const restricting = ref(false)
 const history = ref(false)
 const files = ref(false)
+const linksHere = ref(false)
 const editing = ref(false)
 const comments = useTemplateRef('comments')
 /** Stays when the dialog closes, which still has to save the draft. */
@@ -107,6 +109,7 @@ const isHome = computed(() => space.value?.homepageId === page.value?.id)
 const actions = computed(() => [
   { value: 'history' as const, label: t('history.title') },
   { value: 'files' as const, label: t('files.title') },
+  { value: 'links' as const, label: t('links.here') },
   ...changes.value,
 ])
 const changes = computed(() => [
@@ -115,8 +118,9 @@ const changes = computed(() => [
   ...(document_.value?.canCreate ? [{ value: 'copy' as const, label: t('page.copy') }] : []),
   ...(isHome.value || !document_.value?.canDelete ? [] : [{ value: 'delete' as const, label: t('page.delete') }]),
 ])
-function ask(action: 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
+function ask(action: 'links' | 'files' | 'history' | 'create' | 'rename' | 'move' | 'copy' | 'restrict' | 'delete') {
   if (action === 'files') files.value = true
+  else if (action === 'links') linksHere.value = true
   else if (action === 'history') history.value = true
   else if (action === 'move') moving.value = true
   else if (action === 'restrict') restricting.value = true
@@ -170,6 +174,7 @@ function deleted() {
     <TitleDialog v-model:open="titleOpen" :action="asking" :page="page!" @saved="saved" />
     <MoveDialog v-model:open="moving" :page="page!" @saved="moved" />
     <RestrictionsDialog v-model:open="restricting" :page="page!" @saved="moved" />
+    <LinksHereDialog v-model:open="linksHere" :page="page!" />
     <FilesDialog v-model:open="files" :page="page!" :can-edit="document_!.canEdit" />
     <HistoryDialog v-model:open="history" :page="page!" :can-edit="document_!.canEdit" @restored="moved" />
     <DeleteDialog v-model:open="deleting" :page="page!" @deleted="deleted" />

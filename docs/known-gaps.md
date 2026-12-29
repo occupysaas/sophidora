@@ -47,3 +47,7 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E3 | A list of child pages has one level, and only those of its own page. Others show their settings as text. | The settings are kept. |
 | E3 | The settings of other macros can't be changed in the editor. | Change them in storage format. |
 | E3 | In the editor, the table of contents and the list of child pages only show their name. | Publish to see them. |
+| E5 | Nobody is told that they were mentioned. | Send them the address of the page. |
+| E5 | How an export names people in mentions is a guess. If it is wrong, they show "Unknown person". | The text keeps what it had. I7 tries a real export. |
+| E5 | If another page takes over an earlier title, links with that title in comments, drafts and old versions lead to the new one. | Links in published pages stay right. |
+| E5 | Links in comments don't count for "Pages that link here". | Search for the title. |

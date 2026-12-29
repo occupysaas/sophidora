@@ -20,6 +20,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/links"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
 
@@ -114,6 +115,9 @@ func indexSome(ctx context.Context, tx pgx.Tx) (more bool, err error) {
 		}
 		err := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
 			if w.Page != nil {
+				if err := links.Index(ctx, tx, *w.Page); err != nil {
+					return err
+				}
 				return indexPage(ctx, tx, *w.Page)
 			}
 			return indexFile(ctx, tx, *w.File)

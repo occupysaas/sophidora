@@ -38,6 +38,8 @@ export const layoutNames = {
 } as const
 
 export interface Heading { id: string; level: number; text: string }
+/** The name of a heading in an address. */
+export const addressOf = (text: string) => 'h-' + text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80)
 /** The headings of a page in order, each with a name for its address. */
 export function headingsOf(doc: Doc): Map<Node, Heading> {
   const found = new Map<Node, Heading>()
@@ -46,7 +48,7 @@ export function headingsOf(doc: Doc): Map<Node, Heading> {
     if (node.type !== 'heading') return void node.content?.forEach(look)
     const text = allText(node).trim()
     if (!text) return
-    const name = 'h-' + text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 80)
+    const name = addressOf(text)
     let id = name
     for (let n = 2; used.has(id); n++) id = `${name}-${n}`
     used.add(id)

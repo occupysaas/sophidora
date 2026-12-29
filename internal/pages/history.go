@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,10 +11,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/occupysaas/sophidora/internal/access"
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/links"
 	"github.com/occupysaas/sophidora/internal/storageformat"
 )
 
@@ -80,6 +83,7 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 	defer rows.Close()
 	base := s.Origin(r)
 	answer := api.PageVersions{Results: []api.PageVersion{}, UnderscoreLinks: api.ListLinks{Base: &base}}
+	var documents [][]byte
 	size := 0
 	for rows.Next() {
 		var v api.PageVersion
@@ -94,22 +98,30 @@ func (s *Service) versions(w http.ResponseWriter, r *http.Request, u auth.User) 
 			break
 		}
 		v.Page.Id = text(id)
-		if doc != nil {
-			if v.Page.Body.Storage, err = InStorage(doc); err != nil {
-				return err
-			}
-		}
-		answer.Results = append(answer.Results, v)
+		answer.Results, documents = append(answer.Results, v), append(documents, doc)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	for i, doc := range documents {
+		if doc == nil {
+			continue
+		}
+		if answer.Results[i].Page.Body.Storage, err = InStorage(r.Context(), s.DB, u.ID, id, doc); err != nil {
+			return err
+		}
+	}
 	httpapi.JSON(w, http.StatusOK, answer)
 	return nil
 }
 
-func InStorage(document []byte) (*api.BodyValue, error) {
+// InStorage is a stored document of a page in storage format, as person reads it.
+func InStorage(ctx context.Context, db *pgxpool.Pool, person string, page int64, document []byte) (*api.BodyValue, error) {
+	document, err := links.Fill(ctx, db, person, page, document)
+	if err != nil {
+		return nil, err
+	}
 	var doc storageformat.Node
 	if err := json.Unmarshal(document, &doc); err != nil {
 		return nil, err
@@ -202,7 +214,7 @@ type draft struct {
 
 const draftColumns = "based_on, title, document::text, saved_at"
 
-func answerDraft(w http.ResponseWriter, row pgx.Row, missing error) error {
+func (s *Service) answerDraft(w http.ResponseWriter, r *http.Request, u auth.User, page int64, row pgx.Row, missing error) error {
 	var d draft
 	var document []byte
 	err := row.Scan(&d.BasedOn, &d.Title, &document, &d.SavedAt)
@@ -212,7 +224,7 @@ func answerDraft(w http.ResponseWriter, row pgx.Row, missing error) error {
 	if err != nil {
 		return err
 	}
-	if d.Document, err = WithContent(document); err != nil {
+	if d.Document, err = WithContent(r.Context(), s.DB, u.ID, page, document); err != nil {
 		return err
 	}
 	httpapi.JSON(w, http.StatusOK, d)
@@ -227,7 +239,7 @@ func (s *Service) getDraft(w http.ResponseWriter, r *http.Request, u auth.User) 
 	if _, err := find(r.Context(), s.DB, u.ID, id, false, ""); err != nil {
 		return err
 	}
-	return answerDraft(w, s.DB.QueryRow(r.Context(), "SELECT "+draftColumns+" FROM page_drafts WHERE page_id = $1 AND user_id = $2", id, u.ID), errDraft)
+	return s.answerDraft(w, r, u, id, s.DB.QueryRow(r.Context(), "SELECT "+draftColumns+" FROM page_drafts WHERE page_id = $1 AND user_id = $2", id, u.ID), errDraft)
 }
 
 // saveDraft also takes a draft of an old version: that someone else published
@@ -272,7 +284,7 @@ func (s *Service) saveDraft(w http.ResponseWriter, r *http.Request, u auth.User)
 	if err != nil {
 		return err
 	}
-	return answerDraft(w, s.DB.QueryRow(r.Context(), `INSERT INTO page_drafts (page_id, user_id, based_on, title, document)
+	return s.answerDraft(w, r, u, id, s.DB.QueryRow(r.Context(), `INSERT INTO page_drafts (page_id, user_id, based_on, title, document)
 		SELECT id, $2, $3, $4, $5::text::jsonb FROM pages WHERE id = $1 AND status <> 'trashed'
 		ON CONFLICT (page_id, user_id) DO UPDATE SET based_on = excluded.based_on, title = excluded.title, document = excluded.document, saved_at = now()
 		RETURNING `+draftColumns, id, u.ID, body.BasedOn, body.Title, string(document)), errTrashed)

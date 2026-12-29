@@ -12,6 +12,7 @@ import (
 	"github.com/occupysaas/sophidora/internal/api"
 	"github.com/occupysaas/sophidora/internal/auth"
 	"github.com/occupysaas/sophidora/internal/httpapi"
+	"github.com/occupysaas/sophidora/internal/links"
 )
 
 // gap is the distance between neighbours. Twenty moves to the same spot fit in
@@ -352,7 +353,7 @@ func (s *Service) copy(w http.ResponseWriter, r *http.Request, u auth.User) erro
 	if err != nil {
 		return err
 	}
-	return s.answer(w, r, http.StatusCreated, made)
+	return s.answer(w, r, u, http.StatusCreated, made)
 }
 
 // duplicate copies the newest version of a page and its restriction to a new one,
@@ -384,7 +385,10 @@ func duplicate(ctx context.Context, tx pgx.Tx, from int64, parent *int64, title,
 			WHERE a.page_id = $1 AND a.status = 'current'),
 		new AS (INSERT INTO attachments (page_id, title) SELECT $2, title FROM old RETURNING id, title)
 		INSERT INTO attachment_versions (attachment_id, number, file_id, author_id, comment) SELECT new.id, 1, old.file_id, $3, old.comment FROM new JOIN old USING (title)`, from, id, user)
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	return id, links.Copy(ctx, tx, from, id)
 }
 
 // freeTitle adds a number to a title that another page has, and shortens it to fit.

@@ -30,6 +30,10 @@ func Words(doc *Node) string {
 		case "hardBreak":
 			b.WriteByte('\n')
 			return
+		case "resourceLink":
+			if r := get[*resource](n.Attrs, "resource"); r != nil {
+				b.WriteString(r.Attrs["ri:content-title"])
+			}
 		case "image":
 			b.WriteString(str(n, "alt"))
 			return

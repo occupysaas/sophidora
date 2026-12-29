@@ -27,7 +27,7 @@ test('someone writes a page', async ({ page }) => {
   await page.keyboard.press('Enter')
   await page.keyboard.type('Monday, **9 to 18**. ')
   await tool('Link').click()
-  await dialog.getByLabel('Address').fill('example.com')
+  await dialog.getByLabel('Or an address').fill('example.com')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await page.keyboard.type('- Pads')
@@ -135,7 +135,7 @@ for (const [locale, theme] of [['en', 'light'], ['de', 'dark'], ['he', 'light']]
     await expect(text.locator('ol')).toHaveCSS('direction', 'rtl')
     await checkPage(page)
     await dialog.locator('[role=toolbar] button').nth(4).click()
-    await expect(dialog.locator('input[inputmode=url]')).toBeFocused()
+    await expect(dialog.locator('[role=combobox]')).toBeFocused()
     await checkPage(page)
   })
 }

@@ -249,6 +249,17 @@ export const handlers: Handlers = {
     results: state.people.filter((u) => body.accountIds.includes(u.id)).map((u) => ({ accountId: u.id, displayName: u.name, publicName: u.name, email: u.email, accountStatus: 'active', accountType: 'atlassian' })),
     _links: { base: origin },
   }),
+  findPages: ({ state, query }) => {
+    const text = (query.get('query') ?? '').toLowerCase()
+    const all = state.pages.map((p) => ({ p, title: latest(p.versions).title })).filter(({ p, title }) => p.status === 'current' && title.toLowerCase().includes(text))
+    return { results: all.slice(0, Number(query.get('limit') ?? 25)).map(({ p, title }) => ({ id: p.id, title, spaceKey: spaceIn(state, p.spaceId).key, spaceName: spaceIn(state, p.spaceId).name })) }
+  },
+  // Every page that is in the same space, as the mock doesn't read links.
+  getLinksHere: (c) => {
+    const to = pageIn(c.state, c.params.id)
+    const { key, name } = spaceIn(c.state, to.spaceId)
+    return part(c, `/api/sophidora/1/pages/${to.id}/links-here`, c.state.pages.filter((p) => p.spaceId === to.spaceId && p.id !== to.id && p.status === 'current').map((p) => ({ id: p.id, title: latest(p.versions).title, spaceKey: key, spaceName: name })))
+  },
   findSpaces: ({ state, query }) => {
     const text = (query.get('query') ?? '').toLowerCase()
     return { results: state.spaces.filter((s) => s.name.toLowerCase().includes(text) || s.key.toLowerCase().startsWith(text)).slice(0, Number(query.get('limit') ?? 25)).map(({ id, key, name }) => ({ id, key, name })) }
