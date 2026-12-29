@@ -32,3 +32,5 @@ The parser of the search query language in internal/query/ is adapted from Gidor
 the same commit.
 
 The scripts in compat/clients/ are adapted from Gidora at the same commit.
+
+docs/security.md is adapted from Gidora at the same commit.

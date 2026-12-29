@@ -77,3 +77,6 @@ What doesn't work yet and isn't an item on the [roadmap](paths/README.md) by its
 | E7 | How an export has labels is partly a guess. If it is wrong, they are missing. | The report counts pages with labels. I7 tries a real export. |
 | E7 | Spaces and files have no labels, and nobody can rename a label everywhere at once. | Change it on each page. The search finds them. |
 | E7 | The history doesn't say who changed labels. | It shows changes of the title and the text. |
+| R2 | API tokens don't expire. | `sophidora set-password -revoke-tokens` ends all of an account. |
+| R2 | Whoever adds a space learns whether a hidden one has its key. | Don't put a secret in a key. |
+| R2 | Nobody but the author of most of the code has reviewed its security. | [The review](reviews/2026-12-29-security.md) says where to look first. |

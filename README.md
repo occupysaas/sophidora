@@ -20,6 +20,9 @@ docker compose run --rm sophidora add-user -email you@example.com -name "Your na
 Then open <http://127.0.0.1:8080>. `docker compose run --rm sophidora help` lists
 the settings, including single sign-on and email.
 
+Before others can reach it, read [Running Sophidora safely](docs/security.md). It also says how to lock
+someone out who leaves.
+
 To move a Confluence space, export it as XML. Administrators can then upload, check and
 import the file on the page "Import from Confluence". An upload can have up to 2048 MiB:
 `SOPHIDORA_IMPORT_MB` changes that, and 0 turns uploads off. Larger files can be put into

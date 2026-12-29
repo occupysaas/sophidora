@@ -43,8 +43,24 @@ type Service struct {
 }
 
 func (s *Service) Routes(mux *http.ServeMux, accounts *auth.Service) {
-	mux.HandleFunc("GET "+auth.Path+"/search", accounts.Require(s.search))
-	mux.HandleFunc("GET /wiki/rest/api/search", accounts.Require(s.compatible))
+	mux.HandleFunc("GET "+auth.Path+"/search", accounts.Require(inTime(patience, s.search)))
+	mux.HandleFunc("GET /wiki/rest/api/search", accounts.Require(inTime(patience, s.compatible)))
+}
+
+// patience is how long one search may keep the database busy. Someone could
+// otherwise stop everybody's work with a few that are hard to answer.
+const patience = 20 * time.Second
+
+func inTime(most time.Duration, next func(http.ResponseWriter, *http.Request, auth.User) error) func(http.ResponseWriter, *http.Request, auth.User) error {
+	return func(w http.ResponseWriter, r *http.Request, u auth.User) error {
+		ctx, cancel := context.WithTimeout(r.Context(), most)
+		defer cancel()
+		err := next(w, r.WithContext(ctx), u)
+		if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return httpapi.Fail(http.StatusServiceUnavailable, "The search took too long. Ask for less at once.")
+		}
+		return err
+	}
 }
 
 // Run reads what changed every second until ctx ends. After an error it waits longer.

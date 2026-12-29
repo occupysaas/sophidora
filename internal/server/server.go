@@ -70,7 +70,8 @@ func New(c Config) (http.Handler, error) {
 // send one, and a redirect would lose the body of a request.
 func withoutSlash(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if path, found := strings.CutSuffix(r.URL.Path, "/"); found && strings.HasPrefix(path, "/wiki/") {
+		// An encoded slash at the end belongs to a name, such as a label's.
+		if path, found := strings.CutSuffix(r.URL.Path, "/"); found && strings.HasPrefix(path, "/wiki/") && strings.HasSuffix(r.URL.EscapedPath(), "/") {
 			// The two forms of the address must stay the same.
 			changed := *r.URL
 			changed.Path, changed.RawPath = path, strings.TrimSuffix(r.URL.RawPath, "/")
