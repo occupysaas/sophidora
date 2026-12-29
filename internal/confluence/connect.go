@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/occupysaas/sophidora/internal/labels"
 )
 
 // record is a page, comment or file, or one of their old versions.
@@ -20,13 +22,16 @@ type record struct {
 	created, begun                                time.Time
 	creator                                       string
 	children, old, comments, files, texts         []string
-	properties                                    []string
+	properties, labels                            []string
 }
 
 type restriction struct {
 	Permission
 	set string
 }
+
+// labelled says that some content has a label.
+type labelled struct{ label, content string }
 
 // raw has what the file says, until connect puts it together.
 type raw struct {
@@ -41,13 +46,16 @@ type raw struct {
 	keyOf                         map[string]string            // of a person, by name
 	property                      map[string][2]string         // name and value, by its id
 	properties                    map[string]map[string]string // the same by whose they are
+	labels                        map[string][2]string         // namespace and name
+	labelled                      map[string]labelled
 }
 
 func newRaw() *raw {
 	return &raw{spaces: map[string]*Space{}, descriptions: map[string]string{}, pages: map[string]*record{}, posts: map[string]*record{}, comments: map[string]*record{},
 		files: map[string]*record{}, texts: map[string]*Text{}, textOf: map[string]*Text{}, about: map[string]*record{}, sets: map[string]string{},
 		permissions: map[string][]Permission{}, keyOf: map[string]string{},
-		property: map[string][2]string{}, properties: map[string]map[string]string{}}
+		property: map[string][2]string{}, properties: map[string]map[string]string{},
+		labels: map[string][2]string{}, labelled: map[string]labelled{}}
 }
 
 // commentProperties are named in the public documentation of Confluence's Java API.
@@ -84,7 +92,7 @@ func (e *Export) keep(o *object, texts io.Writer) error {
 			message: first("versionComment", "comment"), mediaType: first("contentType"), position: first("position"), number: number(first("version", "attachmentVersion")), size: size,
 			created: e.time(first("lastModificationDate", "creationDate")), children: append(o.lists["children"], o.lists["childrens"]...), old: o.lists["historicalVersions"],
 			comments: o.lists["comments"], files: o.lists["attachments"], texts: o.lists["bodyContents"],
-			begun: e.time(first("creationDate")), creator: first("creator", "creatorName"), properties: o.lists["contentProperties"]}
+			begun: e.time(first("creationDate")), creator: first("creator", "creatorName"), properties: o.lists["contentProperties"], labels: o.lists["labellings"]}
 		into := map[string]map[string]*record{"Page": e.raw.pages, "BlogPost": e.raw.posts, "Comment": e.raw.comments, "Attachment": e.raw.files, "SpaceDescription": e.raw.about}[o.class]
 		into[o.id] = r
 	case "BodyContent":
@@ -130,6 +138,10 @@ func (e *Export) keep(o *object, texts io.Writer) error {
 		e.raw.permissions[id] = append(e.raw.permissions[id], Permission{Type: first("type"), Person: first("userSubject", "userName"), Group: first("group"), Everyone: first("allUsersSubject") == "anonymous-users"})
 	case "ContentPermission":
 		e.raw.restrictions = append(e.raw.restrictions, restriction{Permission{Type: first("type"), Person: first("userSubject", "userName"), Group: first("groupName")}, first("owningSet")})
+	case "Label":
+		e.raw.labels[o.id] = [2]string{strings.ToLower(first("namespace")), first("name")}
+	case "Labelling":
+		e.raw.labelled[o.id] = labelled{first("label"), first("content", "lableable", "labelable")}
 	case "ContentPermissionSet":
 		e.raw.sets[o.id] = first("owningContent")
 	default:
@@ -280,6 +292,7 @@ func (e *Export) connect() {
 	pages := e.connectPages(spaces)
 	e.connectComments(pages)
 	e.connectFiles(pages)
+	e.connectLabels(pages)
 	for _, r := range raw.restrictions {
 		if at := newest(raw.pages, raw.sets[r.set]); at != nil && pages[at.id] != nil {
 			r.Person = e.who(r.Person)
@@ -479,6 +492,43 @@ func (e *Export) connectComments(pages map[string]*Page) {
 	}
 	for _, id := range slices.SortedFunc(keys(pages), byID) {
 		e.connectReplies(pages[id])
+	}
+}
+
+func (e *Export) connectLabels(pages map[string]*Page) {
+	raw := e.raw
+	for _, page := range raw.pages {
+		for _, id := range page.labels {
+			if l, ok := raw.labelled[id]; ok && l.content == "" {
+				raw.labelled[id] = labelled{l.label, page.id}
+			}
+		}
+	}
+	for _, id := range slices.SortedFunc(keys(raw.labelled), byID) {
+		l := raw.labelled[id]
+		label, ok := raw.labels[l.label]
+		p := pages[l.content]
+		switch {
+		case p == nil:
+			// Pages that were left out are noted already, and old versions don't matter.
+			if raw.pages[l.content] == nil {
+				e.note("Labels of something other than a page. They are left out.", label[1])
+			}
+		case !ok:
+			e.note("Labels that are named, but aren't in the export.", p.Title)
+		case label[0] != "" && label[0] != "global" && label[0] != "team":
+			e.note("Labels that only one person or Confluence itself uses. They are left out.", p.Title)
+		default:
+			name, ok := labels.Fit(label[1])
+			if !ok {
+				e.note("Labels that are empty or too long. They are left out.", p.Title)
+			} else if !slices.Contains(p.Labels, name) {
+				p.Labels = append(p.Labels, name)
+			}
+		}
+	}
+	for _, p := range pages {
+		slices.Sort(p.Labels)
 	}
 }
 

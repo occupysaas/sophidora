@@ -91,6 +91,8 @@ type Page struct {
 	Files        []*File
 	Comments     []*Comment
 	Restrictions []Permission
+	// Labels are in order, each once.
+	Labels []string
 }
 
 func (p *Page) Newest() Version { return p.Versions[len(p.Versions)-1] }

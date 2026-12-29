@@ -246,6 +246,9 @@ func (im *importer) page(ctx context.Context, p *Page) error {
 	}
 	im.ids[p.ID] = id
 	im.batch.Queue("INSERT INTO imported_pages (page_id, space_id, source_id) VALUES ($1, $2, $3)", id, im.space, p.ID)
+	if len(p.Labels) > 0 {
+		im.batch.Queue("INSERT INTO page_labels (page_id, name) SELECT $1, unnest($2::text[])", id, p.Labels)
+	}
 	if err := im.restrict(ctx, id, p, who); err != nil {
 		return err
 	}
